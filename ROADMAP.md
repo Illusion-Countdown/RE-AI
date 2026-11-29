@@ -206,9 +206,11 @@
 
 ## 5. 当前状态
 
+> 当前 5 区是运行时层演示，最终关卡数量与编成以首发范围为准。
+
 已完成：
 
-- 5 区 18 战 + 5 Boss 房
+- 5 区 13 普通战 + 5 Boss 房（18 个正式房）
 - 4 节教程
 - 16 张卡牌、14 个模块、5 条 Boss 规则
 - 引用图 / refcount / GC 级联
@@ -271,7 +273,7 @@
 
 ## 9. 文档关系
 
-- 世界观与层设定：[`docs/worldbuilding/RE-AI_世界观设定.md`](docs/worldbuilding/RE-AI_世界观设定.md)
+- 世界观与层设定：[`docs/worldbuilding/RE-AI_设定总稿.docx`](docs/worldbuilding/RE-AI_设定总稿.docx)
 - 当前内容清单：[`docs/CONTENT.md`](docs/CONTENT.md)
 - 代码结构与分工：[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)
 - 协作与 Issue 流程：[`docs/COLLABORATION.md`](docs/COLLABORATION.md)

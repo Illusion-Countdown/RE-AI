@@ -12,6 +12,10 @@ class GcMixin:
             dmg *= 1.15
         if n.data.get("weak_mark"):
             dmg *= 1.35
+        if n.data.get("fracture", 0):
+            dmg *= 1.0 + 0.08 * int(n.data["fracture"])
+        if n.data.get("vuln_t", 0) > 0:
+            dmg *= 1.25
         if n.data.get("shield_t", 0) > 0:
             dmg *= 0.55
         if n.data.get("boss") == "gc" and any(

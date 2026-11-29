@@ -54,6 +54,9 @@ b.cycle_card(-1)
 assert b.selected == first
 print("hand rotation ok")
 
+# 基础回收规则用非 DeepSeek 角色验证（DeepSeek 有额外回收）
+b.run.girl_id = "claude"
+
 # first use returns to pile; second use retires for this room
 card = b.hand.slots[0]
 b.hand.take_slot(0)
@@ -258,3 +261,75 @@ print("melee parry ok")
 
 print("MECHANICS OK")
 pygame.quit()
+
+# ---------------------------------------------------------------- DeepSeek 复用（回收两次）
+b.run.girl_id = "deepseek"
+b.build_room()
+_card = b.deck.cards[0]
+b.card_uses.clear()
+b.reuse_extra = 0
+r1 = b.recycle_after_use(_card)
+assert r1 == "returned", "第一次使用应回收"
+r2 = b.recycle_after_use(_card)
+assert r2 == "returned", "DeepSeek 第二次使用仍应回收"
+assert b.reuse_extra == 1, "额外回收计数应 +1"
+r3 = b.recycle_after_use(_card)
+assert r3 == "retired", "第三次使用应退役"
+
+# 每房最多多回收 3 张
+b.build_room()
+b.reuse_extra = 3
+_c2 = b.deck.cards[min(1, len(b.deck.cards) - 1)]
+b.recycle_after_use(_c2)
+assert b.recycle_after_use(_c2) == "retired", "额外额度用完后只回收一次"
+
+# 其他角色只回收一次
+b.run.girl_id = "claude"
+b.build_room()
+_c3 = b.deck.cards[0]
+b.card_uses.clear()
+b.recycle_after_use(_c3)
+assert b.recycle_after_use(_c3) == "retired", "其他角色第二次使用应退役"
+print("[ok] DeepSeek reuse")
+
+# ---------------------------------------------------------------- Claude 裂纹
+from memory_run.core.cards import Card as _C
+
+b.run.girl_id = "claude"
+b.build_room()
+assert b.fracture_used == 0
+_t = [n for n in b.graph.nodes if n.hostile and n.alive][0]
+_t.data["barrier"] = True
+_t.data.pop("fracture", None)
+for _ in range(2):
+    b.fracture_hit(_t)
+assert _t.data["fracture"] == 2 and b.fracture_used == 0, "两层不崩解"
+b.fracture_hit(_t)
+assert _t.data["fracture"] == 3, "第三层满"
+assert b.fracture_used == 1, "崩解计数"
+assert _t.data["barrier"] is False, "崩解应拆屏障"
+assert _t.data["vuln_t"] > 0, "崩解应给易伤"
+
+# 易伤与裂纹增伤
+_hp0 = _t.hp
+b.apply_damage(_t, 100.0)
+_got = _hp0 - _t.hp
+assert 140 < _got < 180, f"三层裂纹+易伤伤害异常: {_got}"
+
+# 每房上限 2 次
+_t2 = [n for n in b.graph.nodes if n.hostile and n.alive and n is not _t][0]
+for _ in range(3):
+    b.fracture_hit(_t2)
+assert b.fracture_used == 2, "每房最多 2 次"
+_t3 = [n for n in b.graph.nodes if n.hostile and n.alive and n not in (_t, _t2)][0]
+for _ in range(3):
+    b.fracture_hit(_t3)
+assert b.fracture_used == 2, "超过上限不再崩解"
+
+# 其他角色没有裂纹
+b.run.girl_id = "deepseek"
+_t4 = [n for n in b.graph.nodes if n.hostile and n.alive][0]
+_before = _t4.data.get("fracture", 0)
+b.fracture_hit(_t4)
+assert _t4.data.get("fracture", 0) == _before, "其他角色不应叠裂纹"
+print("[ok] Claude fracture")

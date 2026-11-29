@@ -92,7 +92,36 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
 
     # ================================================================ 构建
 
+    # ---------------------------------------------------------- 裂纹（Claude）
+    def fracture_hit(self, n):
+        """WRITE 命中叠裂纹；三层崩解：拆屏障/护盾 + 3 秒易伤。"""
+        if self.run.girl_id != "claude" or n is None:
+            return
+        if not n.alive or n.kind == "ROOT" or n.data.get("boss") == "gc":
+            return
+        if n.data.get("barrier") is False and n.data.get("barrier_used") is None:
+            pass
+        lv = int(n.data.get("fracture", 0)) + 1
+        n.data["fracture"] = min(lv, 3)
+        if lv < 3:
+            return
+        if getattr(self, "fracture_used", 0) >= 2:
+            return
+        self.fracture_used = getattr(self, "fracture_used", 0) + 1
+        n.data["barrier"] = False
+        n.data["barrier_used"] = True
+        n.data["shield_t"] = 0.0
+        n.data["vuln_t"] = 3.0
+        self.toast("裂纹崩解：" + n.name + " 的结构断了", 1.4)
+
+    def tick_fracture(self, dt):
+        for n in self.graph.nodes:
+            if n.data.get("vuln_t", 0) > 0:
+                n.data["vuln_t"] = max(0.0, n.data["vuln_t"] - dt)
+
     def build_room(self):
+        self.reuse_extra = 0
+        self.fracture_used = 0
         g = self.graph
         specs = self.room["nodes"]
         by_id = {}
@@ -277,15 +306,21 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         return card
 
     def recycle_after_use(self, card):
-        """第一次使用后随机放回牌堆；第二次使用后本房不再回收。"""
+        """默认每张牌每房回收一次；DeepSeek 可回收两次，每房最多多回收 3 张。"""
         uses = self.card_uses.get(card.uid, 0) + 1
         self.card_uses[card.uid] = uses
-        if card in self.deck.cards and uses == 1:
+        limit = 1
+        if self.run.girl_id == "deepseek" and self.reuse_extra < 3:
+            limit = 2
+        if card in self.deck.cards and uses <= limit:
             if self.run.has_rule("reg"):
                 self.pile.append(card)      # 回收置顶
             else:
                 self.pile.insert(self.run.rng.randint(0, len(self.pile)), card)
             self.returned += 1
+            if uses == 2:
+                self.reuse_extra += 1
+                self.toast("复用：" + getattr(card, "name", "") + " 还能再用一次", 1.4)
             return "returned"
         self.used.append(card)
         return "retired"
@@ -322,6 +357,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             self.focus = min(self.focus_max, self.focus + dt * 0.45)
         wdt = dt * (0.35 if self.plan else 1.0) * self.clock.time_scale()
         self.time += wdt
+        self.tick_fracture(wdt)
         self.update_player(wdt, inp)
         self.update_work(wdt)
         self.update_status(wdt)

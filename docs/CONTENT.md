@@ -4,6 +4,7 @@
 > 范围：只统计当前代码实际存在的内容，不把设计稿里未实现的东西写成“已完成”。
 > 数据源：`memory_run/content/*`、`memory_run/battle/*`、`memory_run/platform/audio.py`
 > 结构/分工/接口：`DEVELOPMENT.md`
+> 说明：本清单是当前演示版内容，不代表最终关卡编成。
 
 ---
 

@@ -101,7 +101,11 @@ b.update_boss(core, 0.01)
 pylons2 = [n for n in b.graph.nodes if n.kind == "PYLON" and n.alive]
 assert len(pylons2) == 3, f"二阶段应生成 3 塔，实际 {len(pylons2)}"
 assert core.data.get("phase2") and core.data.get("invuln"), "二阶段核心应免疫"
+# 二阶段节奏：每 4 秒召唤、每 6 秒全屏
+assert abs(core.timers["phase"] - 4.0) < 1e-6, core.timers["phase"]
+assert abs(core.timers["special"] - 6.0) < 1e-6, core.timers["special"]
 
+proj0 = len(b.projectiles)
 for p in pylons2:
     b.apply_damage(p, 99999, source="test")
 core.hp = core.max_hp * 0.2
@@ -110,7 +114,68 @@ all_pylons = [n for n in b.graph.nodes if n.kind == "PYLON"]
 assert len(all_pylons) == 5, f"半血只应生成一次 3 塔，累计 {len(all_pylons)}"
 assert not [n for n in all_pylons if n.alive], "二阶段塔应已被拆完"
 assert not core.data.get("invuln"), "无塔后核心应暴露"
-print("[ok] GC_CORE 2 pylons -> 3 pylons, invuln while up, only once")
+assert len(b.projectiles) > proj0, "塔全破应触发核心暴露爆发"
+
+# 无塔：不再召唤 MINION
+minions0 = len([n for n in b.graph.nodes if n.kind == "MINION"])
+for _ in range(3):
+    b.update_boss(core, 2.0)
+minions1 = len([n for n in b.graph.nodes if n.kind == "MINION"])
+assert minions1 == minions0, f"无塔不应继续召唤，{minions0} -> {minions1}"
+print("[ok] GC_CORE 2 -> 3 pylons, 4s summon / 6s ring, burst, no summon after")
+
+# ---------------------------------------------------------------- 6b. CLIP 剪边上限与返还
+from memory_run.core.model import STRONG
+
+
+def _clip_battle():
+    rr = RunState(seed=9, girl_id="claude")
+    rr.step = TUTORIAL_COUNT + codes.index("R01")
+    rr.begin_room()
+    bb = create_battle(rr)
+    bb.state = "playing"
+    target = bb.by_id["m1"]
+    for src in (bb.by_id["m2"], bb.by_id["m3"], bb.by_id["hub"]):
+        bb.graph.add_edge(src, target, STRONG, unique=False)
+    return bb, target
+
+
+bb, target = _clip_battle()
+ins = bb.graph.incoming(target, STRONG)
+assert len(ins) >= 4, len(ins)
+assert bb.do_clip(target, up=False)
+dead = len([e for e in ins if not e.alive])
+assert dead == 2, f"CLIP 最多剪 2 条 STRONG 入边，实际 {dead}"
+
+bb2, target2 = _clip_battle()
+bb2.work_used = 3.0
+ins2 = bb2.graph.incoming(target2, STRONG)
+assert bb2.do_clip(target2, up=True)
+dead2 = len([e for e in ins2 if not e.alive])
+assert dead2 == min(4, len(ins2)), f"CLIP++ 最多剪 4 条，实际 {dead2}"
+assert abs(bb2.work_used - 2.0) < 1e-6, f"CLIP++ 应返还 1 点工作内存，实际 {bb2.work_used}"
+print("[ok] CLIP 2 / CLIP++ 4 edges, ++ refunds 1 work")
+
+# ---------------------------------------------------------------- 6c. R01 第二波真的会刷
+r5 = RunState(seed=5, girl_id="claude")
+r5.step = TUTORIAL_COUNT + codes.index("R01")
+r5.begin_room()
+b3 = create_battle(r5)
+b3.state = "playing"
+b3.intro_t = 0
+for n in list(b3.graph.nodes):
+    if n.alive and n.hostile:
+        b3.apply_damage(n, 99999, source="test")
+b3.check_clear()
+for _ in range(240):
+    b3.update(1 / 60, {"mouse": (800, 400), "mvx": 0, "mvy": 0})
+    if b3.wave_index >= 2:
+        break
+assert b3.wave_index == 2, b3.wave_index
+assert b3.by_id.get("s1") and b3.by_id.get("s2"), "第二波 SENTINEL 未刷出"
+assert not any(n.alive for n in b3.graph.nodes if n.name == "MINION.11"), \
+    "第一波小怪不应在第二波存活"
+print("[ok] R01 second wave spawns with new enemies")
 
 # ---------------------------------------------------------------- 7. 波间不重置
 r4 = RunState(seed=5, girl_id="claude")

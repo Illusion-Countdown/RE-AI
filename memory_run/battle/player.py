@@ -217,6 +217,7 @@ class PlayerMixin:
                 dmg *= 1.0 + min(0.30, len(self.deck.grid.dead) * 0.03)
             self.apply_damage(best, dmg, CYAN, source="inline" if self.run.has("inline") else "write")
             self.clock.add_hitstop(0.012)
+            self.fracture_hit(best)
         self.bus.emit(events.BATTLE_WRITE_HIT, player=self.player_node,
                       start=(px, py), end=(tx, ty), hit=bool(best))
 

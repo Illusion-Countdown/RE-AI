@@ -20,6 +20,7 @@ TESTS = [
     "drag_test.py",
     "tool_test.py",
     "audio_test.py",
+    "audio_cue_test.py",
 ]
 
 

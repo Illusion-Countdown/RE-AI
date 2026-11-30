@@ -18,6 +18,7 @@ class GcMixin:
             dmg *= 1.25
         if n.data.get("shield_t", 0) > 0:
             dmg *= 0.55
+            self.bus.emit(events.BATTLE_SHIELD_ABSORB, node=n)
         if n.data.get("boss") == "gc" and any(
                 p.alive and p.kind == "PYLON" for p in self.graph.nodes):
             self.bus.emit(events.BATTLE_DAMAGE, node=n, dmg=dmg,

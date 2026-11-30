@@ -34,7 +34,7 @@ class BattleAudio:
             (events.BATTLE_MELEE_WINDUP, self._ui),
             (events.BATTLE_MELEE_HIT, self._hurt),
             (events.BATTLE_ENEMY_SHOT, self._enemy_shot),
-            (events.BATTLE_BOSS_EXPOSED, self._gcstart),
+            (events.BATTLE_BOSS_EXPOSED, self._boss_exposed),
             (events.BATTLE_PLAYER_HURT, self._hurt),
             (events.BATTLE_PLAYER_DIED, self._death),
             (events.BATTLE_DASH, self._dash),
@@ -42,6 +42,14 @@ class BattleAudio:
             (events.BATTLE_NECRO_BOMB, self._boom),
             (events.BATTLE_DEAD_CODE, self._cast),
             (events.BATTLE_ROOM_CLEAR, self._clear),
+            # --- 第一波机制：护盾 / Boss 阶段 / 全屏弹幕 / 核心暴露 ---
+            (events.BATTLE_WARD, self._shield_up),
+            (events.BATTLE_SHIELD_ABSORB, self._shield_hit),
+            (events.BATTLE_SHIELD_BREAK, self._shield_break),
+            (events.BATTLE_BOSS_PHASE, self._boss_phase),
+            (events.BATTLE_PYLON_DOWN, self._pylon_down),
+            (events.BATTLE_BOSS_RING, self._ring_fire),
+            (events.BATTLE_DAMAGE, self._damage),
         )
         for name, handler in handlers:
             bus.subscribe(name, handler)
@@ -85,6 +93,9 @@ class BattleAudio:
     def _gcstart(self, p):
         audio.play("gcstart")
 
+    def _boss_exposed(self, p):
+        audio.play("core_burst")
+
     def _hurt(self, p):
         if p.get("mode") == "alias":
             return
@@ -114,3 +125,27 @@ class BattleAudio:
 
     def _enemy_shot(self, p):
         audio.play("write", 0.35)
+
+    # ---------------------------------------------------------- 第一波机制音效
+    def _shield_up(self, p):
+        audio.play("shield_up", 0.8)
+
+    def _shield_hit(self, p):
+        audio.play("shield_hit", 0.7)
+
+    def _shield_break(self, p):
+        audio.play("shield_break", 0.9)
+
+    def _boss_phase(self, p):
+        audio.play("boss_phase")
+
+    def _pylon_down(self, p):
+        audio.play("pylon_down", 0.9)
+
+    def _ring_fire(self, p):
+        # 预警音（ring_warn）暂不接：gc_ring 目前是瞬发，没有独立的预警帧。
+        audio.play("ring_fire", 0.85)
+
+    def _damage(self, p):
+        if p.get("mode") == "immune":
+            audio.play("boss_invuln", 0.45)

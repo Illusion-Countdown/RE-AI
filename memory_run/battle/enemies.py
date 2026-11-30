@@ -353,6 +353,7 @@ class EnemiesMixin:
         n.timers["special"] = 6.0
         n.timers["phase"] = 4.0
         self.clock.slow(0.4, 0.4)
+        self.bus.emit(events.BATTLE_BOSS_PHASE, node=n)
         self.toast("核心进入第二阶段：三根塔架生成", 2.0)
 
     def update_boss(self, n, dt):
@@ -389,6 +390,7 @@ class EnemiesMixin:
                 # 最后一根塔架断裂：一次短促的核心暴露爆发。
                 n.data["pylons_up"] = False
                 n.data["exposed_announced"] = True
+                self.bus.emit(events.BATTLE_PYLON_DOWN, node=n)
                 self.gc_ring(n)
                 self.clock.slow(0.25, 0.35)
                 self.toast("核心暴露爆发", 1.6)

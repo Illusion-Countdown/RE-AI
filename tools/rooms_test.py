@@ -22,22 +22,23 @@ def clear_room(step):
     b.state = "playing"
     b.intro_t = 0
     room = r.room
-    # B1: pylons first, then core
-    for n in list(b.graph.nodes):
-        if n.alive and n.hostile:
-            if n.kind in ("GC_CORE", "AUDITOR", "KERNEL"):
-                continue
-            b.apply_damage(n, 99999, source="test")
-    for n in list(b.graph.nodes):
-        if n.alive and n.hostile:
-            b.apply_damage(n, 99999, source="test")
-    if b.state == "playing":
-        b.check_clear()
-    for _ in range(300):
-        b.update(1 / 60, {"mouse": (800, 400), "mvx": 0, "mvy": 0})
+    inp = {"mouse": (800, 400), "mvx": 0, "mvy": 0}
+    # #72 起 R01/R02/R03/B1 有第二波：逐帧清掉当前波，直到 finished。
+    # 先清小怪再打 Boss（B1 一阶段 GC_CORE 有塔时无敌；GC_CORE 半血会再生成 3 座塔）。
+    for _ in range(3600):
+        for n in list(b.graph.nodes):
+            if n.alive and n.hostile and n.kind not in ("GC_CORE", "AUDITOR", "KERNEL"):
+                b.apply_damage(n, 99999, source="test")
+        for n in list(b.graph.nodes):
+            if n.alive and n.hostile:
+                b.apply_damage(n, 99999, source="test")
+        if b.state == "playing":
+            b.check_clear()
+        b.update(1 / 60, inp)
         if b.finished:
             break
-    assert b.finished, (room["code"], b.state, [n.name for n in b.graph.nodes if n.alive])
+    assert b.finished, (room["code"], b.state, b.wave_index,
+                        [n.name for n in b.graph.nodes if n.alive])
     assert b.result and b.result.get("cleared"), (room["code"], b.result)
     print(room["code"], "ok", b.result["score"])
 

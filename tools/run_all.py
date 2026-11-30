@@ -21,6 +21,7 @@ TESTS = [
     "tool_test.py",
     "audio_test.py",
     "audio_cue_test.py",
+    "docs_sync_test.py",
 ]
 
 

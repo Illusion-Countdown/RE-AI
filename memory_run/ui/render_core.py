@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .render_deps import *
+from memory_run.ui import theme as T
 from .render_world import WorldMixin
 from .render_hud import HudMixin
 from .render_hand import HandMixin
@@ -27,6 +28,10 @@ class BattleRenderer(WorldMixin, HudMixin, HandMixin):
         self.hand_switch_t0 = -10.0
         self.hand_switch_dir = 1
         self.cam_offset = (0, 0)
+        # 每场战斗第一帧：终端代码 → 战斗界面的转场
+        self._bt_obj = None
+        self._intro_t0 = None
+        self._code_lines = []
 
     def _make_bg(self):
         """整张屏幕都是战场：没有左右栏，也没有顶栏底板。"""
@@ -81,25 +86,27 @@ class BattleRenderer(WorldMixin, HudMixin, HandMixin):
         surf = self.world
         band = b.quality_band()
         if band >= 1:
-            factor = {1: 0.58, 2: 0.30, 3: 0.11}[band]
+            # 四档画质：越差越糊、越脏、撕裂越明显（UI 不受影响）
+            factor = {1: 0.88, 2: 0.62, 3: 0.40}[band]
             size = (max(1, int(W * factor)), max(1, int(H * factor)))
-            if band >= 3:
-                # 最低画质：最近邻降采样，像素块要肉眼可见
+            if band >= 2:
+                # 低画质用最近邻，像素块肉眼可见
                 small = pygame.transform.scale(surf, size)
             else:
                 small = pygame.transform.smoothscale(surf, size)
             surf = pygame.transform.scale(small, (W, H))
+            ov = pygame.Surface((W, H), pygame.SRCALPHA)
+            ov.fill((10, 28, 24, 16 if band == 1 else (46 if band == 2 else 88)))
+            surf.blit(ov, (0, 0))
             if band >= 2:
-                ov = pygame.Surface((W, H), pygame.SRCALPHA)
-                ov.fill((10, 26, 24, 38 if band == 2 else 74))
-                surf.blit(ov, (0, 0))
                 self._tear(surf, band)
+                self._slice_shift(surf, band)
             if band >= 3:
                 surf.blit(self.pixel_overlay, (0, 0))
-                for _ in range(18):
+                for _ in range(30):
                     rr = pygame.Rect(random.randint(0, W - 80),
                                      random.randint(0, H - 80),
-                                     random.randint(18, 90), random.randint(2, 8))
+                                     random.randint(18, 110), random.randint(2, 10))
                     pygame.draw.rect(surf, random.choice(
                         [(20, 40, 38), (8, 16, 20), (40, 30, 20)]), rr)
         screen.blit(surf, (0, 0))
@@ -110,23 +117,67 @@ class BattleRenderer(WorldMixin, HudMixin, HandMixin):
 
         self.draw_ui(screen, b, mouse)
         self.draw_drag_ghost(screen, b, mouse)
+        self._intro(screen, b)
+
+    def _battle_code(self, b):
+        room = b.room.get("code", "R00") if b.room else "R00"
+        return [
+            "> attach ui/runtime",
+            "> spawn nodes ...... %02d" % len(b.graph.nodes),
+            "> bind player ...... hp %d" % int(b.hp),
+            "> load hand ........ %d" % b.hand.total(),
+            "> enter room ....... %s" % room,
+            "> ready",
+        ]
+
+    def _intro(self, screen, b):
+        # 第一帧先正常出画面（截图工具只画一帧），从第二帧起才播加载转场
+        if b is not self._bt_obj:
+            self._bt_obj = b
+            self._intro_t0 = None
+            self._intro_frames = 0
+            self._code_lines = self._battle_code(b)
+            return
+        self._intro_frames = getattr(self, "_intro_frames", 0) + 1
+        if self._intro_t0 is None:
+            if self._intro_frames < 2:
+                return
+            self._intro_t0 = self.t
+        T.code_loading(screen, self.t - self._intro_t0, 1.10,
+                       self._code_lines, hold=0.64)
 
     def draw_drag_ghost(self, screen, b, mouse):
         if not getattr(b, "drag_active", False) or not b.aim:
             return
         card = b.aim["card"]
         mx, my = mouse
-        r = pygame.Rect(mx - 72, my - 94, 144, 82)
-        draw_card(screen, r, card.key, card.up, selected=True, alpha=225)
-        blit_text(screen, "松开放下", (r.centerx, r.y - 14), 10,
-                  card.color, anchor="center", mono=True)
+        r = pygame.Rect(mx - 107, my - 150, 214, 124)
+        s = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
+        T.card_face(s, pygame.Rect(0, 0, r.w, r.h), card, selected=True)
+        s.set_alpha(220)
+        screen.blit(s, r.topleft)
+        T.txt(screen, "松开放下", (r.centerx, r.y - 16), 8, card.color,
+              anchor="midtop", mono=True)
+
+    def _slice_shift(self, surf, band):
+        """横向条带错位：低画质时的压缩伪影。"""
+        for _ in range(3 if band == 2 else 7):
+            y = random.randint(0, H - 24)
+            h = random.randint(4, 20)
+            dx = random.randint(-26, 26)
+            try:
+                strip = surf.subsurface((0, y, W, h)).copy()
+                surf.fill((6, 8, 8), (0, y, W, h))
+                surf.blit(strip, (dx, y))
+            except Exception:
+                pass
 
     def _tear(self, surf, band):
-        n = 4 if band == 2 else 10
+        n = 7 if band == 2 else 16
         for _ in range(n):
             y = random.randint(0, H - 20)
-            h = random.randint(2, 10)
-            dx = random.randint(-14, 14)
+            h = random.randint(2, 12)
+            dx = random.randint(-30, 30)
             try:
                 strip = surf.subsurface((0, y, W, h)).copy()
                 surf.blit(strip, (dx, y))

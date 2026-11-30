@@ -7,6 +7,7 @@ Battle 只发事实，不 import UI；这里把事实翻译成原来的 FX 调�
 from memory_run import events
 from memory_run.battle.constants import NODE_COLOR
 from memory_run.const import *
+import pygame
 
 
 class BattleFx:
@@ -74,14 +75,23 @@ class BattleFx:
 
     def _deck_online(self, p):
         n = p["player"]
-        self.fx.add_text(n.x, n.y - 40, "DECK ONLINE", CYAN, 18, 1.2)
+        self._online_ms = pygame.time.get_ticks()
+        # 开场三张牌会同时各飘一条名字，叠在一起看不清：开场只留 DECK ONLINE
+        self.fx.floaters = []
+        self.fx.add_text(n.x, n.y - 150, "DECK ONLINE", CYAN, 18, 1.0)
 
     def _draw(self, p):
         n, card = p["player"], p["card"]
+        # 开场三张牌同时入手，名字会和 DECK ONLINE 叠在一起：开场只留后者
+        if pygame.time.get_ticks() - getattr(self, "_online_ms", -99999) < 900:
+            return
         self.fx.add_text(n.x, n.y - 54, card.name, card.color, 14, 0.8)
 
     def _card_cast(self, p):
         card, n, work = p["card"], p["player"], p["work"]
+        # 左上角“上一次使用”的牌面：纯表现，不改战斗状态
+        self.fx.last_cast_card = card
+        self.fx.last_cast_ms = pygame.time.get_ticks()
         self.fx.add_flash(0.025, card.color, 11)
         self.fx.add_shake(1.2, 9)
         if work:

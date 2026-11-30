@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .render_deps import *
+from memory_run.ui import theme as T
 
 class WorldMixin:
     def draw_world(self, surf, b, cam, mouse):
@@ -179,17 +180,29 @@ class WorldMixin:
             pygame.draw.line(surf, with_alpha(col, 70), (x, y), (ex, ey), 1)
             pygame.draw.circle(surf, with_alpha(col, 120),
                                (int(mx), int(my)), 4, 1)
-        # 径向脉冲
-        pulse = 0.5 + 0.5 * math.sin(self.t * 3)
-        glow(surf, x, y, 54, col, 0.38 + 0.10 * pulse)
-        pygame.draw.circle(surf, with_alpha(col, 60), (int(x), int(y)),
-                           int(28 + pulse * 6), 1)
-        # 本体：AI 娘
-        draw_girl(surf, x, y + 2, 0.70, col, girl["hair"], 0, self.t)
+        # 朝向 / 移动状态（决定用哪套动作帧）
+        vx = getattr(n, "vx", 0.0)
+        vy = getattr(n, "vy", 0.0)
+        moving = math.hypot(vx, vy) > 40
+        if moving:
+            if abs(vx) > abs(vy):
+                facing = "left" if vx < 0 else "right"
+            else:
+                facing = "up" if vy < 0 else "down"
+            self._player_facing = facing
+        else:
+            facing = getattr(self, "_player_facing", "down")
+        # 本体：AI 娘（动作帧，无光圈）
+        # 无敌帧不再画白圈，改成角色本体闪烁，避免残影圈
+        alpha = 255
+        if b.iframe > 0:
+            alpha = 110 + int(105 * (0.5 + 0.5 * math.sin(self.t * 34)))
+        draw_girl(surf, x, y + 2, 0.70, col, girl["hair"], 0, self.t,
+                  gid=girl["id"], facing=facing, moving=moving, alpha=alpha)
         # 头顶手牌球：左=上一张，中=当前选中，右=下一张
         order = b.hand_order()
         orbs = [order[2][1], order[0][1], order[1][1]]
-        spots = [(-60, -50), (0, -76), (60, -50)]
+        spots = [(-68, -120), (0, -158), (68, -120)]
         for i, (card, (dx, dy)) in enumerate(zip(orbs, spots)):
             oxp, oyp = x + dx, y + dy
             if card is None:
@@ -197,33 +210,37 @@ class WorldMixin:
                                    9, 1)
                 continue
             c = card.color
-            glow(surf, oxp, oyp, 30, c, 0.36)
-            pygame.draw.circle(surf, dim(c, 0.35), (int(oxp), int(oyp)), 9)
-            pygame.draw.circle(surf, c, (int(oxp), int(oyp)), 9, 2)
-            pygame.draw.circle(surf, mix(c, WHITE, 0.55),
-                               (int(oxp), int(oyp)), 3)
             if i == 1:
-                pygame.draw.circle(surf, GOLD, (int(oxp), int(oyp)), 13, 2)
-        # 角色旁选中牌回声：不低头也能确认当前牌名
+                glow(surf, oxp, oyp, 36, c, 0.50)
+                pygame.draw.circle(surf, c, (int(oxp), int(oyp)), 9)
+                pygame.draw.circle(surf, (8, 7, 6), (int(oxp), int(oyp)), 4)
+                rr = pygame.Rect(int(oxp - 15), int(oyp - 15), 30, 30)
+                for (cx2, cy2, sx, sy) in ((rr.x, rr.y, 1, 1),
+                                           (rr.right, rr.y, -1, 1),
+                                           (rr.x, rr.bottom, 1, -1),
+                                           (rr.right, rr.bottom, -1, -1)):
+                    pygame.draw.line(surf, GOLD, (cx2, cy2),
+                                     (cx2 + sx * 7, cy2), 2)
+                    pygame.draw.line(surf, GOLD, (cx2, cy2),
+                                     (cx2, cy2 + sy * 7), 2)
+            else:
+                pygame.draw.circle(surf, (8, 7, 6), (int(oxp), int(oyp)), 9)
+                pygame.draw.circle(surf, dim(c, 0.75), (int(oxp), int(oyp)),
+                                   9, 2)
+        # 角色旁选中牌回声：像素标签，躲弹幕时不用低头
         sel = b.hand.slots[b.selected]
         if sel is not None:
-            name = sel.name
-            pw = text_w(name, 10, bold=True) + 34
-            pill = pygame.Rect(int(x - pw / 2), int(y - 108), pw, 20)
-            pygame.draw.rect(surf, (7, 11, 16, 200), pill, border_radius=5)
-            pygame.draw.rect(surf, sel.color, pill, 1, border_radius=5)
-            icon = pygame.Rect(pill.x + 4, pill.y + 3, 14, 14)
-            draw_card_mini(surf, icon, sel.key, sel.up)
-            blit_text(surf, name, (pill.x + 22, pill.y + 3), 10,
-                      WHITE, bold=True)
-        if b.iframe > 0:
-            a = int(120 + 100 * math.sin(self.t * 20))
-            pygame.draw.circle(surf, with_alpha(WHITE, a), (int(x), int(y)),
-                               R + 7, 1)
+            label = f"{sel.name} {sel.d['en']}"
+            tw = T.txt_w(label, 8)
+            pill = pygame.Rect(int(x - tw / 2 - 12), int(y - 194), tw + 24, 28)
+            pygame.draw.rect(surf, (8, 7, 6), pill)
+            pygame.draw.rect(surf, sel.color, pill, 1)
+            pygame.draw.rect(surf, sel.color, (pill.x, pill.y, 3, pill.h))
+            T.txt(surf, label, (pill.x + 12, pill.y + 6), 8, sel.color)
         if b.alias_pool:
-            blit_text(surf, "ALIASED", (x, y - 126), 10, MAGENTA,
+            blit_text(surf, "ALIASED", (x, y - 186), 10, MAGENTA,
                       anchor="midtop", mono=True)
-        blit_text(surf, girl["name"], (x, y + 42), 10, dim(col, 0.9),
+        blit_text(surf, girl["name"], (x, y + 24), 10, dim(col, 0.9),
                   anchor="midtop", mono=True)
 
     def draw_node(self, surf, b, n, ox, oy, hover=False):
@@ -261,7 +278,7 @@ class WorldMixin:
             self.shape_ward(surf, n, x, y, col, hover)
         elif n.kind == "BOMB":
             self.shape_bomb(surf, n, x, y, col, hover)
-        elif n.kind in ("GC_CORE", "AUDITOR", "KERNEL"):
+        elif n.kind in ("GC_CORE", "AUDITOR", "KERNEL", "CHECKER"):
             self.shape_boss(surf, n, x, y, col, hover)
         elif n.kind == "ERASER":
             self.shape_eraser(surf, n, x, y, col, hover)

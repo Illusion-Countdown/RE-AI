@@ -1,16 +1,23 @@
 # -*- coding: utf-8 -*-
+"""底部手牌：弧形排布 + 选中高亮 + 角色头顶手牌指示。"""
 from .render_deps import *
+from memory_run.ui import theme as T
+
+CARD_W, CARD_H = 188, 108
+SIDE_X = 234
+BASE_Y = 704
 
 
 class HandMixin:
     def draw_hand(self, screen, b, mouse):
         cx = W // 2
-        cy = H - 122
-        cw, ch = 204, 100
-        # [选中, 下一张, 上一张] -> 屏幕位置 [中, 右, 左]
-        positions = [cx - cw // 2,
-                     cx + 228 - cw // 2,
-                     cx - 228 - cw // 2]
+        order = b.hand_order()          # [选中, 下一张, 上一张]
+        # 屏幕位置：中、右、左
+        slots = (
+            (order[0], cx, BASE_Y - 24, True),
+            (order[1], cx + SIDE_X, BASE_Y + 24, False),
+            (order[2], cx - SIDE_X, BASE_Y + 24, False),
+        )
 
         if self.hand_last_selected is None:
             self.hand_last_selected = b.selected
@@ -19,57 +26,52 @@ class HandMixin:
             self.hand_switch_dir = 1 if delta == 1 else -1
             self.hand_last_selected = b.selected
             self.hand_switch_t0 = self.t
-        p = clamp((self.t - self.hand_switch_t0) / 0.24, 0.0, 1.0)
+        p = clamp((self.t - self.hand_switch_t0) / 0.22, 0.0, 1.0)
         ease = math.sin(math.pi * p) if p < 1 else 0.0
-        rise = 16 * (1 - ease_out(p)) if p < 1 else 0.0
 
-        order = b.hand_order()
-        items = list(zip(order, positions))
-        # 选中牌最后画，动画时压在其余牌上面
-        items.sort(key=lambda pair: pair[0][0] == b.selected)
-        for n, ((idx, card), x) in enumerate(items):
-            selected = idx == b.selected and card is not None
-            ox = self.hand_switch_dir * 18 * ease
-            oy = rise if selected else 0
-            rect = pygame.Rect(int(x + ox), int(cy + oy), cw, ch)
+        # 先画两侧，再画选中，保证选中压在其余牌上
+        for (idx, card), x, y, selected in sorted(
+                slots, key=lambda s: s[3]):
+            ox = self.hand_switch_dir * 16 * ease if selected else 0
+            rect = pygame.Rect(int(x - CARD_W // 2 + ox), int(y), CARD_W, CARD_H)
             hover = bool(card) and rect.collidepoint(mouse)
             if card is None:
-                pygame.draw.rect(screen, (10, 14, 20), rect, border_radius=7)
-                pygame.draw.rect(screen, (36, 46, 58), rect, 1,
-                                 border_radius=7)
-                blit_text(screen, "EMPTY", (rect.centerx, rect.centery), 11,
-                          (40, 50, 62), mono=True, anchor="center")
+                T.dashed_rect(screen, rect, T.UI_AMBER_X)
+                T.txt_px(screen, "EMPTY", (rect.centerx, rect.centery), 8,
+                      T.UI_AMBER_X, anchor="center", mono=True)
             else:
-                draw_card(screen, rect, card.key, card.up,
-                          selected=selected, hover=hover)
+                T.card_face(screen, rect, card, selected=selected, hover=hover)
                 if selected:
-                    blit_text(screen, "SELECTED", (rect.centerx, rect.y - 14),
-                              9, GOLD, mono=True, anchor="midtop", bold=True)
+                    T.txt_px(screen, "SELECTED",
+                             (rect.centerx, rect.bottom + 6), 7,
+                             T.UI_AMBER, anchor="midtop", mono=True,
+                             bloom=0.3)
                     if p < 1:
                         sx = (rect.x + int(rect.w * p) if self.hand_switch_dir > 0
                               else rect.right - int(rect.w * p))
-                        pygame.draw.line(screen, GOLD, (sx, rect.y + 6),
-                                         (sx, rect.bottom - 6), 2)
-                        glow(screen, sx, rect.centery, 26, GOLD, 0.35)
-                # 槽位编号放在卡牌上方，避免压住圆角描边
-                bx, by = rect.x + 16, rect.y - 14
-                pygame.draw.circle(screen, (9, 13, 19), (bx, by), 11)
-                pygame.draw.circle(screen, GOLD if selected else DIM2,
-                                   (bx, by), 11, 1)
-                blit_text(screen, str(idx + 1), (bx, by), 9,
-                          WHITE if selected else DIM,
-                          mono=True, anchor="center", bold=selected)
+                        pygame.draw.line(screen, T.UI_AMBER,
+                                         (sx, rect.y + 8), (sx, rect.bottom - 8), 2)
+                # 槽位编号
+                bx, by = rect.x + 16, rect.y - 20
+                pygame.draw.rect(screen, (9, 8, 6), (bx - 10, by - 9, 20, 18))
+                pygame.draw.rect(screen, T.UI_AMBER if selected else T.UI_AMBER_L,
+                                 (bx - 10, by - 9, 20, 18), 1)
+                T.txt_px(screen, str(idx + 1), (bx, by), 8,
+                      T.UI_WHITE if selected else T.UI_AMBER_M,
+                      anchor="center", mono=True)
             self.hand_rects.append((rect, ("slot", idx), card))
 
         if p < 1:
-            blit_text(screen, "←" if self.hand_switch_dir < 0 else "→",
-                      (cx, H - 196), 18, GOLD,
-                      anchor="midtop", alpha=int(220 * (1 - p)))
-        blit_text(screen, "1 2 3 选牌   ·   SHIFT 上一张   ·   SPACE 下一张",
-                  (cx, H - 168), 10, DIM, mono=True, anchor="midtop")
-        # FOCUS 与冲刺提示：放在右下角，不再占用顶部/左侧
-        blit_text(screen, "FOCUS", (W - 238, H - 52), 9, DIM, mono=True)
-        bar(screen, pygame.Rect(W - 238, H - 36, 174, 4),
-            b.focus / max(1, b.focus_max), PURPLE)
-        blit_text(screen, "中键减速   ·   E 冲刺",
-                  (W - 24, H - 24), 10, DIM2, mono=True, anchor="topright")
+            T.txt(screen, "←" if self.hand_switch_dir < 0 else "→",
+                  (cx, BASE_Y - 86), 14, T.UI_AMBER,
+                  anchor="midtop", alpha=int(200 * (1 - p)))
+
+        T.txt(screen, "1/2/3 选牌   SHIFT 上一张   SPACE 下一张   "
+                      "左键划线 CUT   右键 WRITE",
+              (cx, H - 40), 8, T.UI_AMBER_L, anchor="midtop")
+        # FOCUS
+        T.txt_px(screen, "FOCUS", (W - 238, H - 76), 8, T.UI_AMBER_L, mono=True)
+        T.seg_bar(screen, W - 238, H - 60, 174, b.focus / max(1, b.focus_max),
+                  PURPLE, segs=10, h=6)
+        T.txt(screen, "中键减速 · E 冲刺", (W - 24, H - 40), 8, T.UI_AMBER_X,
+              anchor="topright", mono=True)

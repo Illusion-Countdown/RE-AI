@@ -244,6 +244,10 @@ class GcMixin:
             if not n.alive or not n.hostile or n.kind == "ROOT":
                 continue
             return
+        if self.extra_waves:
+            if self.wave_wait <= 0:
+                self.wave_wait = 1.5
+            return
         self.state = "clear"
         self.ending = "clear"
         self.end_t = 1.8

@@ -83,6 +83,72 @@ class EnemiesMixin:
         if self.wave_t <= 0:
             self.spawn_wave()
 
+    def _make_wave_node(self, spec, by_id):
+        kind = spec["kind"]
+        n = Node(kind, 0, 0, spec.get("name") or kind)
+        hp = spec.get("hp")
+        n.hp = n.max_hp = float(hp if hp is not None else DEFAULT_HP.get(kind, 40))
+        n.data.update({k: v for k, v in spec.items()
+                       if k not in ("id", "kind", "p", "name", "hp")})
+        if kind == "ROOT":
+            n.immortal = True
+            n.collectible = False
+            n.hostile = False
+            n.targetable = False
+            n.r = 15
+        elif kind == "BOMB":
+            n.r = 22
+            n.data["destructor"] = True
+        elif kind in ("GC_CORE", "AUDITOR", "KERNEL"):
+            n.r = 40
+            n.data["boss"] = n.data.get("boss", kind.lower())
+            n.collectible = kind == "KERNEL"
+            n.immortal = kind != "KERNEL"
+        elif kind == "PYLON":
+            n.r = 24
+        elif kind == "CRAWLER":
+            n.r = 26
+            n.data["necro"] = True
+        elif kind == "ERASER":
+            n.r = 32
+        else:
+            n.r = 24 if n.max_hp < 100 else 28
+        px, py = spec.get("p", (0.5, 0.5))
+        n.x = PLAY.x + px * PLAY.w
+        n.y = PLAY.y + py * PLAY.h
+        n.timers["atk"] = self.run.rng.uniform(1.8, 3.0)
+        n.timers["special"] = self.run.rng.uniform(2.0, 5.0)
+        n.timers["phase"] = 0.0
+        n.data["barrier_used"] = False
+        n.born_anim = 0.45
+        self.graph.add_node(n)
+        by_id[spec["id"]] = n
+        return n
+
+    def spawn_extra_wave(self):
+        if not self.extra_waves:
+            return
+        room = self.extra_waves.pop(0)
+        by_id = {}
+        for spec in room["nodes"]:
+            self._make_wave_node(spec, by_id)
+        for a, b, kind in room["edges"]:
+            if a in by_id and b in by_id:
+                self.graph.add_edge(by_id[a], by_id[b], kind, unique=False)
+        self.by_id.update(by_id)
+        self.root = by_id.get("scope", self.root)
+        self.room = room
+        self.wave_index += 1
+        self.wave_wait = 0.0
+        self.toast(f"WAVE {self.wave_index} / {self.wave_index + len(self.extra_waves)}", 1.6)
+
+    def update_extra_wave(self, dt):
+        if self.wave_wait <= 0:
+            return
+        self.wave_wait -= dt
+        if self.wave_wait <= 0:
+            self.spawn_extra_wave()
+
     def update_enemies(self, dt):
         for n in list(self.graph.nodes):
             if not n.alive or not n.hostile or n.kind == "ROOT":
@@ -255,33 +321,81 @@ class EnemiesMixin:
         self.graph.add_edge(parent, m, STRONG, unique=False)
         self.bus.emit(events.BATTLE_MINION_SPAWN, x=x, y=y)
 
+    def gc_ring(self, n):
+        """GC_CORE 的全屏/核心暴露环形弹幕。"""
+        for i in range(10):
+            ang = i * math.tau / 10 + self.time * 0.2
+            self.projectiles.append(Projectile(
+                n.x, n.y, math.cos(ang) * 150, math.sin(ang) * 150,
+                7, 5.0, MAGENTA))
+        self.bus.emit(events.BATTLE_BOSS_RING, node=n)
+
+    def spawn_gc_pylons(self, n):
+        """二阶段固定三角生成 3 根 80 HP 塔架。"""
+        positions = ((0.20, 0.62), (0.50, 0.72), (0.80, 0.62))
+        for i, (px, py) in enumerate(positions):
+            p = Node("PYLON", PLAY.x + px * PLAY.w, PLAY.y + py * PLAY.h,
+                     f"PHASE.PYLON.{i + 1}", hp=80)
+            p.r = 24
+            p.hostile = True
+            p.targetable = True
+            p.timers["atk"] = self.run.rng.uniform(1.8, 3.0)
+            p.spawn_t = 0.0
+            p.born_anim = 0.45
+            self.graph.add_node(p)
+            if self.root:
+                self.graph.add_edge(self.root, p, STRONG, unique=False)
+            self.graph.add_edge(n, p, STRONG, unique=False)
+        n.data["pylons_up"] = True
+        n.data["phase2"] = True
+        n.data["exposed_announced"] = False
+        n.data["invuln"] = True
+        n.timers["special"] = 6.0
+        n.timers["phase"] = 4.0
+        self.clock.slow(0.4, 0.4)
+        self.toast("核心进入第二阶段：三根塔架生成", 2.0)
+
     def update_boss(self, n, dt):
         boss = n.data.get("boss")
         if boss == "gc":
             alive_pylons = [p for p in self.graph.nodes if p.alive and p.kind == "PYLON"]
+            if "pylons_up" not in n.data:
+                n.data["pylons_up"] = bool(alive_pylons)
+
+            # 半血：旧塔架理论上已被拆完；生成第二阶段 3 根塔架。
+            if (not n.data.get("phase2") and n.hp <= n.max_hp * 0.5
+                    and not alive_pylons):
+                self.spawn_gc_pylons(n)
+                return
+
             if alive_pylons:
                 n.data["invuln"] = True
+                n.data["pylons_up"] = True
+                # 有塔架时持续召唤；GC_CORE 每 4 秒召唤 1 只。
+                n.timers["phase"] = n.timers.get("phase", 0.0) - dt
+                if n.timers["phase"] <= 0:
+                    n.timers["phase"] = 4.0
+                    self.spawn_minion(n)
+                # 第二阶段 + 有塔架：周期性全屏弹幕。
+                if n.data.get("phase2"):
+                    n.timers["special"] -= dt
+                    if n.timers["special"] <= 0:
+                        n.timers["special"] = 6.0
+                        self.gc_ring(n)
                 return
+
             n.data["invuln"] = False
-            if not n.data.get("exposed_announced"):
+            if n.data.get("pylons_up", True):
+                # 最后一根塔架断裂：一次短促的核心暴露爆发。
+                n.data["pylons_up"] = False
                 n.data["exposed_announced"] = True
-                self.clock.slow(0.5, 0.5)
-                self.toast("三根塔架已断：核心失去免疫")
+                self.gc_ring(n)
+                self.clock.slow(0.25, 0.35)
+                self.toast("核心暴露爆发", 1.6)
                 self.bus.emit(events.BATTLE_BOSS_EXPOSED, node=n)
-            n.timers["special"] -= dt
-            if n.timers["special"] <= 0:
-                n.timers["special"] = 4.0
-                for i in range(10):
-                    ang = i * math.tau / 10 + self.time * 0.2
-                    self.projectiles.append(Projectile(
-                        n.x, n.y, math.cos(ang) * 150, math.sin(ang) * 150,
-                        7, 5.0, MAGENTA))
-                self.bus.emit(events.BATTLE_BOSS_RING, node=n)
-            n.timers["phase"] -= dt
-            if n.timers["phase"] <= 0:
-                n.timers["phase"] = 8.0
-                self.spawn_minion(n)
-            self.enemy_attack(n, dt, 2.4, 220, 6.0, MAGENTA)
+
+            # 无塔架：低攻击欲，不召唤、不放周期性全屏。
+            self.enemy_attack(n, dt, 3.2, 220, 6.0, MAGENTA)
         elif boss == "auditor":
             self.enemy_attack(n, dt, 2.4, 210, 6.0, AMBER)
             n.timers["special"] -= dt

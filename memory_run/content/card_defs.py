@@ -6,7 +6,7 @@ CARD_DEFS = {
         "cn": "单剪", "en": "CUT", "shape": (1, 2), "color": CYAN,
         "target": "edge", "rarity": 0, "work": 1,
         "desc": "消耗 1 工作内存，按住左键划过引用线，剪断划到的第一条边；引用归零会触发 GC 级联。",
-        "up": "一次划过剪断前 2 条边；仍然只消耗 1 工作内存。",
+        "up": "单场可使用 3 次；每次仍然只剪 1 条边。",
     },
     "LINK": {
         "cn": "硬链", "en": "LINK", "shape": (1, 2), "color": BLUE,
@@ -22,13 +22,13 @@ CARD_DEFS = {
     },
     "CLIP": {
         "cn": "连剪", "en": "CLIP", "shape": (1, 3), "color": TEAL,
-        "target": "node", "rarity": 1, "work": 0,
-        "desc": "点一个对象，剪断它的全部入边。",
-        "up": "剪断全部入边，并返还 1 点工作内存。",
+        "target": "node", "rarity": 1, "work": 2,
+        "desc": "点一个对象，剪断它至多 2 条 STRONG 入边。",
+        "up": "至多剪断 4 条 STRONG 入边，并返还 1 点工作内存。",
     },
     "SWEEP": {
         "cn": "横扫", "en": "SWEEP", "shape": (2, 1), "color": GREEN,
-        "target": "area", "rarity": 1, "work": 0,
+        "target": "area", "rarity": 1, "work": 2,
         "desc": "在鼠标处横扫，剪断半径 150 内最多 3 条边。",
         "up": "最多剪断 5 条边。",
     },
@@ -103,5 +103,29 @@ CARD_DEFS = {
 SHAPE_NAMES = {(1, 1): "1×1", (1, 2): "1×2", (1, 3): "1×3",
                (2, 1): "2×1", (2, 2): "2×2", (2, 3): "2×3",
                (3, 2): "3×2"}
+
+# 单场战斗可使用次数（基础, ++）。与“回收次数”区分：
+# 2 次表示这张牌一场战斗内最多打出 2 次。
+CARD_USES = {
+    "CUT": (2, 3),
+    "LINK": (2, 2),
+    "WEAK": (2, 2),
+    "CLIP": (2, 2),
+    "SWEEP": (2, 2),
+    "WEAKEN": (2, 2),
+    "ALIAS": (2, 2),
+    "VOID": (2, 2),
+    "TRUNC": (2, 2),
+    "DELAY": (2, 2),
+    "REFLECT": (2, 2),
+    "STEAL": (2, 2),
+    "COMPRESS": (2, 2),
+    "ECC": (2, 2),
+    "LOSSY": (1, 1),
+    "DOWN": (2, 2),
+}
+for _key, (_base, _up) in CARD_USES.items():
+    CARD_DEFS[_key]["uses"] = _base
+    CARD_DEFS[_key]["uses_up"] = _up
 
 RARITY_CN = ["基础", "进阶", "稀有"]

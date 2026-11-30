@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import copy
+
 from .deps import *
 from .input import InputMixin
 from .actions import ActionsMixin
@@ -16,6 +18,10 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.clock = fx           # Battle 只使用时间控制接口
         self.bus = bus
         self.room = run.room
+        # 关卡波次：当前房间是第一波；extra_waves 是后续波次。
+        self.extra_waves = copy.deepcopy((run.room or {}).get("extra_waves", []))
+        self.wave_wait = 0.0
+        self.wave_index = 1
         self.graph = Graph()
         self.time = 0.0
         self.state = "intro"
@@ -120,7 +126,6 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                 n.data["vuln_t"] = max(0.0, n.data["vuln_t"] - dt)
 
     def build_room(self):
-        self.reuse_extra = 0
         self.fracture_used = 0
         g = self.graph
         specs = self.room["nodes"]
@@ -306,21 +311,18 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         return card
 
     def recycle_after_use(self, card):
-        """默认每张牌每房回收一次；DeepSeek 可回收两次，每房最多多回收 3 张。"""
+        """每张牌按 CARD_USES 的单场次数回收；DeepSeek 无额外复用。"""
         uses = self.card_uses.get(card.uid, 0) + 1
         self.card_uses[card.uid] = uses
-        limit = 1
-        if self.run.girl_id == "deepseek" and self.reuse_extra < 3:
-            limit = 2
-        if card in self.deck.cards and uses <= limit:
+        max_uses = card_max_uses(card)
+        if card in self.deck.cards and uses < max_uses:
             if self.run.has_rule("reg"):
                 self.pile.append(card)      # 回收置顶
             else:
                 self.pile.insert(self.run.rng.randint(0, len(self.pile)), card)
             self.returned += 1
-            if uses == 2:
-                self.reuse_extra += 1
-                self.toast("复用：" + getattr(card, "name", "") + " 还能再用一次", 1.4)
+            left = max_uses - uses
+            self.toast(f"{getattr(card, 'name', '卡牌')} 还可使用 {left} 次", 1.2)
             return "returned"
         self.used.append(card)
         return "retired"
@@ -363,6 +365,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.update_status(wdt)
         self.update_enemies(wdt)
         self.update_waves(wdt)
+        self.update_extra_wave(wdt)
         self.update_projectiles(wdt)
         self.update_aliases(dt)
         self.update_pending(wdt)
@@ -382,3 +385,4 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             self.state = "clear"
         else:
             self.state = "dead"
+

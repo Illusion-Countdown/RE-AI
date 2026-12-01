@@ -80,6 +80,8 @@ class PlayerMixin:
                     n.data.get("weak_forced", False))
                 if n.data.get("shield_t", 0) > 0:
                     n.data["shield_t"] = max(0.0, n.data["shield_t"] - dt)
+                    if n.data["shield_t"] <= 0:
+                        self.bus.emit(events.BATTLE_SHIELD_BREAK, node=n)
             if n.stun > 0:
                 n.stun -= dt
             if n.hit_flash > 0:

@@ -149,6 +149,12 @@ class RunState:
     def advance(self):
         """推进到下一关；Boss 后做扩容。返回是否还有房间。"""
         room = self.room
+        if room:
+            # v0.6 临时回血：普通关卡完成 +10 HP；Boss 关卡完成回满。
+            if room.get("boss"):
+                self.hp = self.max_hp
+            else:
+                self.hp = min(self.max_hp, self.hp + 10)
         if room and room.get("boss"):
             self.bosses_cleared += 1
             self._expand_after_boss()

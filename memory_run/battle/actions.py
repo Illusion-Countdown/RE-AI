@@ -85,7 +85,8 @@ class ActionsMixin:
             edges = [e for e in edges if e is not None]
             if not edges:
                 return False
-            n = 2 if up else 1
+            # CUT++ 改为使用次数升级，不再双剪。
+            n = 1
             cut = 0
             for e in edges[:n]:
                 if self.cut_edge(e):
@@ -285,8 +286,10 @@ class ActionsMixin:
         if not ins:
             self.nope("它没有强引用入边")
             return False
+        # 连剪只剪至多 2 / 4 条 STRONG 入边，不再无条件全剪。
+        limit = 4 if up else 2
         cut = 0
-        for e in list(ins):
+        for e in list(ins)[:limit]:
             if self.cut_edge(e):
                 cut += 1
         if cut and up:
@@ -434,3 +437,4 @@ class ActionsMixin:
         return True
 
     # ================================================================ 伤害
+

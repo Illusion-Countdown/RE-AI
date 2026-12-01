@@ -28,6 +28,15 @@ if not ok:
     pygame.quit()
     sys.exit(1)
 
+# 第一波机制音效必须全部合成成功（触发点由 UI/战斗层接）
+REQUIRED = ("shield_up", "shield_hit", "shield_break", "boss_phase",
+            "boss_invuln", "ring_warn", "ring_fire", "core_burst", "pylon_down")
+missing = [n for n in REQUIRED if n not in audio._sounds]
+if missing:
+    print("缺少音效:", missing)
+    pygame.quit()
+    sys.exit(1)
+
 for name in ("select", "cut", "weak", "alias", "win"):
     audio.play(name, 1.0, gap=0)
     time.sleep(0.12)

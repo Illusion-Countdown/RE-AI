@@ -67,7 +67,7 @@
 
 ```bat
 python -m pip install -r requirements.txt
-python run.py --windowed
+python run.py
 ```
 
 或双击 `start.bat`（`gameStart.bat` 也保留，内容相同）。
@@ -81,11 +81,13 @@ python run.py --windowed --resolution 2k
 
 游戏使用原生 1920×1080 逻辑坐标；2K 窗口按 1.333 输出，角色和 UI 使用同一套高清源。全屏按 16:9 等比缩放居中，两侧/上下留黑边，不拉伸画面。DeepSeek 的战斗角色在 1080P 下约 154px，在 2K 下约 205px。
 
-全屏运行：
+无边框全屏：
 
 ```bat
-python run.py
+python run.py --fullscreen
 ```
+
+默认窗口模式，避免切换桌面分辨率影响其他窗口；F11 可随时切换。
 
 无头生成截图：
 

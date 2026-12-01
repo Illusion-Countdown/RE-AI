@@ -72,6 +72,15 @@ python run.py --windowed
 
 或双击 `gameStart.bat`。
 
+窗口分辨率：
+
+```bat
+python run.py --windowed --resolution 1080p
+python run.py --windowed --resolution 2k
+```
+
+游戏内部布局仍是 1600×900 逻辑坐标，1080P/2K 是窗口输出；全屏使用桌面分辨率。
+
 全屏运行：
 
 ```bat

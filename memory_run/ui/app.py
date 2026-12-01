@@ -27,8 +27,9 @@ TITLE = "悬垂：内存远征  DANGLING RUN"
 
 
 class App:
-    def __init__(self, fullscreen=True, headless=False):
+    def __init__(self, fullscreen=True, headless=False, scale=1.0):
         self.headless = headless
+        self.scale = float(scale)
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
             os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -36,14 +37,26 @@ class App:
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
         pygame.display.set_caption(TITLE)
-        flags = pygame.SCALED
-        if fullscreen and not headless:
-            flags |= pygame.FULLSCREEN
-        try:
-            self.screen = pygame.display.set_mode((W, H), flags)
-        except Exception:
-            self.screen = pygame.display.set_mode((W, H))
         self.fullscreen = fullscreen and not headless
+        flags = pygame.SCALED
+        if self.fullscreen:
+            flags |= pygame.FULLSCREEN
+        # 窗口模式可以输出 1080P / 2K；内部布局仍按 1600×900 绘制。
+        if self.scale != 1.0 and not self.fullscreen:
+            flags = 0
+        size = ((int(W * self.scale), int(H * self.scale))
+                if self.scale != 1.0 and not self.fullscreen else (W, H))
+        try:
+            self.window = pygame.display.set_mode(size, flags)
+        except Exception:
+            self.window = pygame.display.set_mode((W, H))
+            self.scale = 1.0
+        self.canvas = None
+        if self.scale != 1.0:
+            self.canvas = pygame.Surface((W, H))
+            self.screen = self.canvas
+        else:
+            self.screen = self.window
         self.audio_ok = audio.init()
         audio.play("gcstart", 0.38, gap=0)
         self.clock = pygame.time.Clock()
@@ -226,7 +239,33 @@ class App:
         self.editor.say("教程奖励：纠错码 ×1，碎片 +1。调整卡组后出发。")
 
     # ================================================================ 输入
+    def _map_event(self, ev):
+        """把 1080P/2K 窗口坐标映射回 1600×900 逻辑坐标。"""
+        if self.scale == 1.0 or not hasattr(ev, "dict"):
+            return ev
+        data = dict(ev.dict)
+        if "pos" in data:
+            data["pos"] = (int(data["pos"][0] / self.scale),
+                           int(data["pos"][1] / self.scale))
+        if "rel" in data:
+            data["rel"] = (int(data["rel"][0] / self.scale),
+                           int(data["rel"][1] / self.scale))
+        return pygame.event.Event(ev.type, data)
+
+    def _mouse_pos(self):
+        pos = pygame.mouse.get_pos()
+        if self.scale == 1.0:
+            return pos
+        return (int(pos[0] / self.scale), int(pos[1] / self.scale))
+
+    def _present(self):
+        if self.canvas is not None:
+            pygame.transform.smoothscale(self.canvas, self.window.get_size(),
+                                         self.window)
+        pygame.display.flip()
+
     def handle_event(self, ev):
+        ev = self._map_event(ev)
         if ev.type == pygame.QUIT:
             self.quit()
         if ev.type == pygame.KEYDOWN:
@@ -650,7 +689,7 @@ class App:
         plan = pygame.mouse.get_pressed()[1]
         return {"mvx": mvx, "mvy": mvy, "dash": dash,
                 "plan": plan,
-                "mouse": self.renderer.screen_to_world(pygame.mouse.get_pos())}
+                "mouse": self.renderer.screen_to_world(self._mouse_pos())}
 
     # ================================================================ 绘制
     def draw(self):
@@ -691,7 +730,7 @@ class App:
         elif not self.audio_ok:
             blit_text(self.screen, "NO AUDIO · 按 F2 测试设备", (W // 2, H - 6),
                       9, RED, anchor="midbottom", mono=True)
-        pygame.display.flip()
+        self._present()
 
     def draw_deck(self):
         self.editor.draw(self.screen, self.t)
@@ -707,7 +746,7 @@ class App:
         self.ui = dict(self.editor.buttons)
 
     def draw_battle(self):
-        mouse = pygame.mouse.get_pos()
+        mouse = self._mouse_pos()
         self.renderer.draw(self.screen, self.battle, mouse, 1 / 60)
         if self.notice_t > 0:
             tab = pygame.Rect(W // 2 - 180, 80, 360, 28)
@@ -753,11 +792,23 @@ class App:
         if self.headless:
             return
         self.fullscreen = not self.fullscreen
+        if self.canvas is not None:
+            size = (W, H) if self.fullscreen else (int(W * self.scale),
+                                                   int(H * self.scale))
+            flags = pygame.FULLSCREEN if self.fullscreen else 0
+            try:
+                self.window = pygame.display.set_mode(size, flags)
+            except Exception:
+                self.window = pygame.display.set_mode(size)
+            self.screen = self.canvas
+            return
         flags = pygame.SCALED | (pygame.FULLSCREEN if self.fullscreen else 0)
         try:
             self.screen = pygame.display.set_mode((W, H), flags)
+            self.window = self.screen
         except Exception:
             self.screen = pygame.display.set_mode((W, H))
+            self.window = self.screen
 
     def quit(self):
         pygame.quit()
@@ -803,8 +854,13 @@ def main(argv=None):
     ap.add_argument("--windowed", action="store_true")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--shots", action="store_true")
+    ap.add_argument("--resolution", choices=("1600x900", "1080p", "2k"),
+                    default="1600x900",
+                    help="窗口输出分辨率；1080p/2k 自动使用窗口模式")
     args = ap.parse_args(argv)
-    app = App(fullscreen=not args.windowed, headless=args.headless)
+    scale = {"1600x900": 1.0, "1080p": 1.2, "2k": 1.6}[args.resolution]
+    windowed = args.windowed or scale != 1.0
+    app = App(fullscreen=not windowed, headless=args.headless, scale=scale)
     if args.shots:
         app.make_shots(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))), "screenshots"))

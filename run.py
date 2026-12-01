@@ -3,6 +3,8 @@
 
     python run.py            全屏
     python run.py --windowed 窗口
+    python run.py --windowed --resolution 1080p
+    python run.py --windowed --resolution 2k
     python run.py --shots    无头生成截图
     python run.py --editor   打开关卡编辑器
 """

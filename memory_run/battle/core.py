@@ -148,9 +148,9 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             elif kind == "GC_CORE":
                 n.r = 40
                 n.data["boss"] = n.data.get("boss", "gc")
-                # Boss 现在是自定义关卡里的普通强敌，可被击杀/归零。
-                n.collectible = True
-                n.immortal = False
+                # Boss 是强敌：可以被伤害击杀，但不能被一次 CUT 触发 GC 直接抹掉。
+                n.collectible = False
+                n.immortal = True
             elif kind == "PYLON":
                 n.r = 24
             else:

@@ -46,6 +46,10 @@ def main():
     b = create_battle(r0)
     assert b.room["code"] == level["code"]
     assert any(n.kind == "ROOT" for n in b.graph.nodes)
+    boss = next(n for n in b.graph.nodes if n.kind == "GC_CORE")
+    for edge in [e for e in b.graph.edges if e.dst is boss and e.alive]:
+        b.cut_edge(edge)
+    assert boss.alive, "boss must not be erased by cutting its in-edge"
 
     from tools.level_editor import LevelEditor
     ed = LevelEditor()

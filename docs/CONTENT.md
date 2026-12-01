@@ -69,7 +69,7 @@
 | `CYCLER` | 循环引用，可重建强引用环 |
 | `ALLOCATOR` | 分配者，会召唤小怪 |
 | `QUANTIZER` | 量化者，压制画质 |
-| `GC_CORE` | 回收核心；当前可被击杀，不再免疫 |
+| `GC_CORE` | 回收核心；可被伤害击杀，但不能被一次 CUT 触发 GC 直接抹掉 |
 
 已删除的敌人：`SENTINEL`、`BOMB`、`CRAWLER`、`ERASER`、`AUDITOR`、`KERNEL`、`GLITCH`、`TEAR`、`SLASHER`、`LUNGER`、`EXECUTOR`。
 

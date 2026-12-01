@@ -70,7 +70,7 @@ python -m pip install -r requirements.txt
 python run.py --windowed
 ```
 
-或双击 `gameStart.bat`。
+或双击 `start.bat`（`gameStart.bat` 也保留，内容相同）。
 
 窗口分辨率：
 

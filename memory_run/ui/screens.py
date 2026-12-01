@@ -135,13 +135,11 @@ def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
               mono=True, anchor="center")
 
     buttons = {}
-    buttons["start"] = button(screen, (90, 330, 310, 62), "开始远征",
-                              CYAN, "2 名 AI 娘 · 5 区 18 战", size=24)
-    buttons["tutorial"] = button(screen, (90, 406, 310, 52), "新手教程",
-                                 GREEN, "4 个短房间，逐条教机制", size=20)
-    buttons["help"] = button(screen, (90, 470, 310, 42), "操作与规则",
+    buttons["start"] = button(screen, (90, 330, 310, 62), "进入自定义关卡",
+                              CYAN, "放置工具关卡 · 自由选卡", size=22)
+    buttons["help"] = button(screen, (90, 406, 310, 42), "操作与规则",
                              DIM, size=16)
-    buttons["quit"] = button(screen, (90, 524, 310, 42), "退出",
+    buttons["quit"] = button(screen, (90, 460, 310, 42), "退出",
                              DIM, size=16)
     # AI 娘选择：自机不是数据结构
     blit_text(screen, "选择 AI 娘", (90, 600), 12, DIM, mono=True)
@@ -171,6 +169,82 @@ def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
     return buttons
 
 
+def draw_level_select(screen, levels, selected, t=0.0):
+    """选择一张自定义关卡。"""
+    draw_title_bg(screen, t)
+    blit_text(screen, "CUSTOM // LEVELS", (90, 70), 12, CYAN, mono=True)
+    blit_text(screen, "选择自定义关卡", (86, 96), 56, WHITE, bold=True)
+    blit_text(screen, "关卡来自 memory_run/content/levels/*.json", (90, 164),
+              13, DIM2, mono=True)
+    buttons = {}
+    y = 210
+    for i, level in enumerate(levels):
+        r = pygame.Rect(90, y, 760, 78)
+        on = i == selected
+        pygame.draw.rect(screen, (13, 18, 26) if on else (9, 12, 18), r,
+                         border_radius=6)
+        pygame.draw.rect(screen, CYAN if on else (38, 48, 60), r,
+                         2 if on else 1, border_radius=6)
+        if on:
+            glow(screen, r.x + 30, r.centery, 120, CYAN, 0.12)
+        blit_text(screen, level.get("code", "?"), (r.x + 22, r.y + 14), 20,
+                  CYAN if on else WHITE, bold=True, mono=True)
+        blit_text(screen, level.get("cn") or level.get("title", ""),
+                  (r.x + 150, r.y + 12), 22, WHITE if on else DIM, bold=True)
+        blit_text(screen, level.get("title", ""), (r.x + 150, r.y + 44), 11,
+                  DIM2, mono=True)
+        blit_text(screen, f"{len(level.get('nodes', []))} NODES", (r.right - 20, r.y + 16),
+                  10, DIM, mono=True, anchor="topright")
+        buttons[i] = r
+        y += 92
+    if not levels:
+        blit_text(screen, "没有关卡。先运行 tools/level_editor.py 创建 JSON。",
+                  (90, 230), 18, AMBER)
+    buttons["start"] = button(screen, (900, 660, 280, 58), "选卡",
+                              CYAN, size=22)
+    buttons["back"] = button(screen, (1210, 660, 180, 58), "返回",
+                             DIM, size=16)
+    blit_text(screen, "↑/↓ 或点击选择关卡", (900, 610), 12, DIM2, mono=True)
+    return buttons
+
+
+def draw_card_select(screen, counts, level, t=0.0):
+    """自由选卡：允许重复，允许 0 张。"""
+    screen.fill((6, 8, 12))
+    draw_title_bg(screen, t)
+    blit_text(screen, "CUSTOM // DECK", (70, 46), 12, CYAN, mono=True)
+    blit_text(screen, "选择手牌", (66, 70), 48, WHITE, bold=True)
+    blit_text(screen, f"{level.get('code', '?')}  ·  {level.get('cn') or level.get('title', '')}",
+              (70, 126), 16, DIM, mono=True)
+    blit_text(screen, "可以重复，也可以一张都不选。", (70, 152), 12, DIM2)
+    buttons = {}
+    keys = list(CARD_DEFS.keys())
+    y = 190
+    for key in keys:
+        d = CARD_DEFS[key]
+        r = pygame.Rect(70, y, 720, 82)
+        pygame.draw.rect(screen, (11, 15, 22), r, border_radius=6)
+        pygame.draw.rect(screen, dim(d["color"], 0.45), r, 1, border_radius=6)
+        blit_text(screen, d["cn"], (r.x + 18, r.y + 10), 22, d["color"], bold=True)
+        blit_text(screen, d["en"], (r.x + 18, r.y + 42), 10, DIM2, mono=True)
+        draw_wrap(screen, d.get("desc", ""), (r.x + 230, r.y + 16), 10,
+                  DIM, 360, 14)
+        blit_text(screen, str(counts.get(key, 0)), (r.right - 118, r.centery),
+                  26, WHITE, bold=True, anchor="center", mono=True)
+        buttons[f"minus_{key}"] = button(screen, (r.right - 170, r.y + 22, 38, 38),
+                                         "-", DIM, size=18)
+        buttons[f"plus_{key}"] = button(screen, (r.right - 66, r.y + 22, 38, 38),
+                                        "+", CYAN, size=18)
+        y += 94
+    total = sum(counts.values())
+    blit_text(screen, f"共 {total} 张", (70, 690), 18, WHITE, mono=True)
+    buttons["start"] = button(screen, (820, 760, 280, 58), "开始战斗",
+                              GREEN, size=22)
+    buttons["back"] = button(screen, (1130, 760, 180, 58), "返回",
+                             DIM, size=16)
+    return buttons
+
+
 def draw_help(screen):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 1.0)
@@ -187,22 +261,22 @@ def draw_help(screen):
     left = [
         ("移动 / 冲刺", "WASD / 方向键；E 向鼠标方向冲刺"),
         ("卡片", "1/2/3 选牌；SHIFT 上一张；SPACE 下一张"),
-        ("目标", "按住卡拖过引用线/对象；红色攻击边用 CUT 剪断 = 振刀"),
+        ("目标", "按住卡拖过引用线/对象；CUT 剪断目标入边"),
         ("释放", "ECC / 压缩等自身卡：左键点战场任意处"),
         ("WRITE", "右键，朝鼠标方向打一发，不耗卡"),
         ("手牌", "固定 3 张；用 1 抽 1；牌堆空后停抽"),
         ("减速", "按住中键减速；E 冲刺"),
-        ("整备", "奖励后进入；装卡、免费 ++、进商店"),
+        ("整备/商店", "代码保留，当前自定义关卡暂不接入口"),
     ]
     right = [
         ("refcount", "只数入边中的 STRONG 数量"),
         ("GC", "refcount 归零立刻级联；清子节点会缩小冲击波"),
-        ("WEAK", "不计 refcount；目标受伤 +35%，对玩家伤害 -35%"),
-        ("LINK", "从自己拖到敌人 = 争夺：它停火，替你分摊 15%/条，上限 45%"),
+        ("WEAK", "弱边不计 refcount；CUT 只认 STRONG 边"),
         ("CUT", "消耗 1 工作内存；鼠标划过的那条边被剪断"),
-        ("CAST", "剥掉析构器和类型免疫，再 CUT 才安全"),
-        ("ALIAS", "共享血池；炸弹和硬壳别名 = 一次引爆"),
-        ("画质", "100−50×负载/总−50×工作/空闲，修格/删卡会回升"),
+        ("SWEEP", "在鼠标处横扫，一次剪断最多 3 条边"),
+        ("ECC", "修复坏死格，画质会回升"),
+        ("COMPRESS", "把工作内存拉到 90%，短时间提高伤害"),
+        ("LOSSY", "范围伤害，代价是永久毁掉空闲格"),
     ]
     T.txt_px(screen, "> 操作", (80, 196), 9, T.UI_AMBER_M)
     y = 226
@@ -219,9 +293,9 @@ def draw_help(screen):
     # 左下：组合作战提示，补掉空白
     T.txt_px(screen, "> 提示", (80, 570), 9, T.UI_AMBER_M)
     tips = [
-        ("振刀", "CUT 剪掉红色攻击边，敌人进入停火"),
-        ("开团", "LINK 拖到敌人身上，让它替你分摊伤害"),
+        ("剪线", "CUT 剪断目标的 STRONG 入边，打断它的引用"),
         ("清场", "把 refcount 打到 0，整条引用链一起级联"),
+        ("修画质", "ECC 修坏死格；画质回升后才能继续抽牌"),
     ]
     ty = 600
     for k, v in tips:
@@ -335,7 +409,7 @@ def draw_shop(screen, run, items):
     T.panel_block(screen, frame, (8, 7, 6, 232), T.UI_AMBER_L)
     T.txt_px(screen, "> BLACK MARKET // TERMINAL", (78, 58), 9, T.UI_AMBER_M)
     blit_text(screen, "黑市", (74, 82), 40, GOLD, bold=True)
-    blit_text(screen, "只卖卡牌与规则增幅；修复请回整备。", (78, 140), 12, DIM)
+    blit_text(screen, "当前商店只卖手牌；修复请回整备。", (78, 140), 12, DIM)
     # 右上：碎片余额 + 返回
     T.txt_px(screen, "SHARDS", (1250, 78), 8, T.UI_AMBER_L, anchor="topright")
     blit_text(screen, str(run.shards), (1250, 96), 32, GOLD, bold=True,
@@ -554,7 +628,7 @@ def draw_end(screen, run, victory, t=0.0):
         ("最终得分", str(s["score"])),
         ("清房", f"{s['rooms']} 间"),
         ("完美", f"{s['perfects']} 次"),
-        ("模块", f"{s['modules']} 个"),
+        ("卡牌", f"{len(run.deck.cards)} 张"),
         ("GC 擦除", str(s["gc"])),
         ("剪断", str(s["cuts"])),
         ("战斗时间", f"{int(s['time'] // 60)}:{int(s['time'] % 60):02d}"),
@@ -565,15 +639,6 @@ def draw_end(screen, run, victory, t=0.0):
         y = 232 + (i % 4) * 74
         blit_text(screen, k, (x, y), 12, DIM, mono=True)
         blit_text(screen, v, (x, y + 22), 24, WHITE, bold=True, mono=True)
-
-    # 本局构筑（模块）
-    blit_text(screen, "> BUILD", (866, 232), 11, T.UI_AMBER_M, mono=True)
-    mods = [m.get("name", "?") for m in getattr(run, "modules", [])]
-    if not mods:
-        blit_text(screen, "（没有模块）", (866, 254), 12, DIM2)
-    for i, nm in enumerate(mods[:9]):
-        blit_text(screen, "· " + str(nm), (866, 256 + i * 24), 13, WHITE,
-                  mono=False)
 
     # 最终网格
     blit_text(screen, "> FINAL GRID", (76, 540), 11, T.UI_AMBER_M, mono=True)

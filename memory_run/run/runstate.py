@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""一局远征的持久状态：牌组、生命、碎片、模块、Boss 规则与关卡进度。"""
+"""一局自定义关卡的状态：牌组、生命、碎片与经济接口。"""
 import random
 
 from memory_run.core.cards import Deck, CARD_DEFS
 from memory_run.content import (
-    ROOMS, TUTORIALS, TUTORIAL_COUNT, room_for_step, CARD_POOL_ZONE,
-    MODULE_POOL, MODULES, MODULE_BY_ID, BOSS_RULES, RUN_ROOMS, ZONE_NAMES,
+    ROOMS, CARD_POOL_ZONE, ZONE_NAMES,
     GIRLS, GIRL_BY_ID, GIRL_BASE_STATS, DEFAULT_GIRL_ID,
 )
 from memory_run.const import clamp
@@ -13,18 +12,21 @@ from memory_run.const import clamp
 MAX_HP = 100
 REF_START = 3
 EXPANSIONS = [(5, 5), (6, 6), (6, 7), (7, 7), (7, 7), (7, 7)]
+DEFAULT_DECK = ("CUT", "SWEEP", "ECC")
 
 
 class RunState:
-    def __init__(self, tutorial=False, seed=None, girl_id=DEFAULT_GIRL_ID):
-        self.tutorial = tutorial
+    def __init__(self, tutorial=False, seed=None, girl_id=DEFAULT_GIRL_ID,
+                 level=None, deck_keys=None):
+        self.tutorial = False
         self.seed = seed if seed is not None else random.randrange(1, 10 ** 8)
         self.rng = random.Random(self.seed)
         self.girl = GIRL_BY_ID.get(girl_id, GIRLS[0])
         self.girl_id = self.girl["id"]
+        self.level = level if level is not None else (ROOMS[0] if ROOMS else None)
         self.deck = Deck()
-        self.deck.start()
-        # Deck.start 已放 2 CUT / 1 LINK / 1 WEAK；共 7 格占用，留 18 格。
+        keys = DEFAULT_DECK if deck_keys is None else deck_keys
+        self.deck.start(keys)
         # 四名 AI 娘当前共享基础属性；数据结构不再参与自机选择。
         self.max_hp = GIRL_BASE_STATS["hp"]
         self.hp = self.max_hp
@@ -33,7 +35,7 @@ class RunState:
         self.refs = REF_START
         self.shards = 0
         self.score = 0
-        self.step = 0 if tutorial else TUTORIAL_COUNT
+        self.step = 0
         self.modules = []
         self.rules = []
         self.bosses_cleared = 0
@@ -56,38 +58,27 @@ class RunState:
     # ------------------------------------------------------------ 查询
     @property
     def room(self):
-        return room_for_step(self.step)
+        return self.level
 
     @property
     def zone(self):
         r = self.room
-        return r["zone"] if r else 3
+        return r.get("zone", 3) if r else 3
 
     @property
     def zone_name(self):
         return ZONE_NAMES.get(self.zone, ("未知", "UNKNOWN"))[0]
 
-    def has(self, mid):
-        return any(m["id"] == mid for m in self.modules)
-
-    def has_rule(self, rid):
-        return any(r["id"] == rid for r in self.rules)
-
-    def add_module(self, mid):
-        m = MODULE_BY_ID.get(mid)
-        if m and not self.has(mid):
-            self.modules.append(m)
-            return True
+    def has(self, _mid):
         return False
 
-    def add_rule(self, rid):
-        for r in BOSS_RULES:
-            if r["id"] == rid and not self.has_rule(rid):
-                self.rules.append(r)
-                if rid == "grid":
-                    self.grid_bonus += 1
-                    self._expand(1, 1)
-                return True
+    def has_rule(self, _rid):
+        return False
+
+    def add_module(self, _mid):
+        return False
+
+    def add_rule(self, _rid):
         return False
 
     # ------------------------------------------------------------ 房间生命周期
@@ -124,20 +115,17 @@ class RunState:
         self.room_clear_score = 0
         if not cleared:
             return {"cleared": False, "perfect": False, "score": 0, "shards": 0}
-        base = 120 + 40 * self.bosses_cleared + int(time_used) * 2
+        base = 120 + int(time_used) * 2
         if self.room.get("boss"):
             base += 400
         self.score += base
         self.stats["score"] = self.score
-        got_shards = 3 if self.room.get("boss") else 1
-        self.shards += got_shards
+        # 当前版本通关不发碎片、不给奖励；商店代码保留但暂不接入口。
+        got_shards = 0
         perfect = (damage <= 0 and quality >= 75.0 and new_dead <= 0)
         if perfect:
             self.perfects += 1
             self.stats["perfects"] += 1
-            bonus = 2 * (2 if self.has_rule("perfect") else 1)
-            self.shards += bonus
-            got_shards += bonus
             self.score += 150
         r.update({"cleared": True, "perfect": perfect, "score": base,
                   "quality": quality, "damage": damage,
@@ -147,21 +135,9 @@ class RunState:
         return r
 
     def advance(self):
-        """推进到下一关；Boss 后做扩容。返回是否还有房间。"""
-        room = self.room
-        if room:
-            # v0.6 临时回血：普通关卡完成 +10 HP；Boss 关卡完成回满。
-            if room.get("boss"):
-                self.hp = self.max_hp
-            else:
-                self.hp = min(self.max_hp, self.hp + 10)
-        if room and room.get("boss"):
-            self.bosses_cleared += 1
-            self._expand_after_boss()
-        self.step += 1
-        if self.tutorial and self.step >= TUTORIAL_COUNT:
-            self.tutorial_done = True
-        return self.room is not None
+        """自定义关卡只有一关；不再生成下一关。"""
+        self.level = None
+        return False
 
     def _expand_after_boss(self):
         idx = min(len(EXPANSIONS) - 1, self.bosses_cleared)
@@ -286,34 +262,23 @@ class RunState:
         return card
 
     def make_shop_items(self):
-        """商店：卡牌与规则增幅，碎片是唯一货币。"""
+        """当前商店只卖手牌；模块/规则商品已删除。"""
         pool, _weights = self.card_pool()
         self.rng.shuffle(pool)
         items = []
         for key in pool[:3]:
             price = 2 + CARD_DEFS[key]["rarity"] * 2
             items.append({"kind": "card", "key": key, "price": price})
-        mods = [m for m in MODULE_POOL if not self.has(m)]
-        self.rng.shuffle(mods)
-        for mid in mods[:2]:
-            items.append({"kind": "module", "id": mid, "price": 5})
         return items
 
     def buy_shop_item(self, item):
         if not item or self.shards < item["price"]:
             return False, "碎片不足"
         if item["kind"] == "card":
-            card = self.add_card(item["key"])
+            self.add_card(item["key"])
             self.shards -= item["price"]
             return True, f"{CARD_DEFS[item['key']]['cn']} 已入库"
-        if item["kind"] == "module":
-            if self.has(item["id"]):
-                return False, "已经拥有这个增幅"
-            if not self.add_module(item["id"]):
-                return False, "无效增幅"
-            self.shards -= item["price"]
-            return True, "增幅已安装"
-        return False, "未知商品"
+        return False, "当前商店只卖手牌"
 
     def card_sell_price(self, card):
         base = 2 + int(CARD_DEFS[card.key].get("rarity", 0)) * 2
@@ -334,16 +299,13 @@ class RunState:
         self.shards += price
         return price
 
-    def make_module_rewards(self, count=3):
-        """只返回尚未拥有的模块；后期池不足时允许少于 3 个。"""
-        pool = [m for m in MODULE_POOL if not self.has(m)]
-        self.rng.shuffle(pool)
-        return pool[:count]
+    def make_module_rewards(self, _count=3):
+        """模块奖励已删除；保留空接口，商店/整备代码还能被复用。"""
+        return []
 
     def make_rule_rewards(self):
-        pool = [r["id"] for r in BOSS_RULES if not self.has_rule(r["id"])]
-        self.rng.shuffle(pool)
-        return pool[:3]
+        """Boss 规则奖励已删除。"""
+        return []
 
     def tutorial_line(self):
         r = self.room

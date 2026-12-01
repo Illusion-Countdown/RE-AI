@@ -5,6 +5,18 @@ Alpha 阶段不保证存档/接口兼容。
 
 ## [Unreleased]
 
+### Changed（2026-12-01 内容精简）
+
+- 删除旧 22 个固定房间、旧教程和 5 区流程，改为 `memory_run/content/levels/*.json` 自定义关卡
+- 新增 `tools/level_editor.py`：放置敌人、数量、Boss 标记、手动 `STRONG` / `WEAK` 连边、保存/加载/校验
+- 卡牌精简为 `CUT` / `SWEEP` / `COMPRESS` / `ECC` / `LOSSY`；允许重复、允许 0 张，开局自由选卡
+- 敌人精简为 `MINION` / `PYLON` / `WARD` / `CYCLER` / `ALLOCATOR` / `QUANTIZER` / `GC_CORE`
+- `GC_CORE` 改为可击杀的 Boss 实体，不再免疫
+- 删除振刀 / `PARRY` 机制、红色攻击边和相关 UI/事件
+- 删除 Boss 奖励、网格扩容、通关回血、碎片奖励、模块与 Boss 规则
+- 商店只保留卖手牌代码，整备/商店暂不接自定义关卡入口
+- 更新 `docs/CONTENT.md`、README、ROADMAP 与分工文档
+
 ### Added
 
 - 新增事件命名规范 `docs/EVENT_NAMING.md`、唯一注册表 `memory_run/events.py` 与自动检查 `tools/events_test.py`

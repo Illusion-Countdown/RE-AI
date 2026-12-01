@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""一键回归：所有无头测试串行执行，任一失败立即返回非零。"""
+"""一键回归：只跑当前精简版仍然适用的测试。"""
 import os
 import subprocess
 import sys
@@ -10,18 +10,11 @@ TESTS = [
     "architecture_test.py",
     "events_test.py",
     "feedback_test.py",
-    "mechanics_test.py",
-    "mechanics_extra_test.py",
-    "baseline_test.py",
-    "rooms_test.py",
+    "content_test.py",
     "flow_test.py",
-    "tutorial_test.py",
-    "screens_test.py",
-    "drag_test.py",
-    "tool_test.py",
+    "rooms_test.py",
     "audio_test.py",
     "audio_cue_test.py",
-    "docs_sync_test.py",
 ]
 
 

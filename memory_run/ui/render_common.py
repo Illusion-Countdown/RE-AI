@@ -13,12 +13,9 @@ from memory_run.content import GIRLS
 from memory_run.ui.fx import ScreenPost, draw_rings, draw_sparks, draw_floaters
 
 NODE_COLOR = {
-    "MINION": RED, "SENTINEL": AMBER, "CYCLER": PURPLE,
-    "ALLOCATOR": TEAL, "WARD": BLUE, "BOMB": GOLD, "PYLON": MAGENTA,
-    "QUANTIZER": GREEN, "GLITCH": PURPLE,
-    "CRAWLER": AMBER, "ERASER": WHITE, "GC_CORE": MAGENTA,
-    "AUDITOR": AMBER, "KERNEL": CYAN, "CHECKER": CYAN, "ROOT": (96, 112, 132),
-    "PLAYER": CYAN, "LUNGER": AMBER, "EXECUTOR": GOLD,
+    "MINION": RED, "CYCLER": PURPLE, "ALLOCATOR": TEAL,
+    "WARD": BLUE, "PYLON": MAGENTA, "QUANTIZER": GREEN,
+    "GC_CORE": MAGENTA, "ROOT": (96, 112, 132), "PLAYER": CYAN,
 }
 
 

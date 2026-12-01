@@ -154,14 +154,10 @@ class Deck:
         self.rd_cap = 100
 
     # ------------------------------------------------------------ 起始
-    def start(self):
-        # v0.6 TEST 初始牌组：单剪 / 连剪 / 横扫 / 硬链
-        for key in ("CUT", "CLIP", "SWEEP", "LINK"):
-            self.cards.append(Card(key))
-        # 自动放进网格；4 张起始牌必须全部有锚点，否则战斗牌堆会少牌。
-        for card in self.cards:
-            if not self.grid.auto_place(card):
-                self.vault.append(card)
+    def start(self, keys=()):
+        """按玩家选择的卡牌建初始牌组；允许重复，也允许空牌组。"""
+        for key in keys:
+            self.add(key)
 
     def add(self, key, up=False, auto=True):
         card = Card(key, up)

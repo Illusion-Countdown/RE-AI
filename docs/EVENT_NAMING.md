@@ -10,7 +10,7 @@
 本规范只管**跨层、跨模块的语义事件**，例如：
 
 - `battle` 告诉 `ui`：某个节点被 GC 了
-- `battle` 告诉音频层：振刀成功
+- `battle` 告诉音频层：CUT 成功
 - `run` 告诉 `ui`：商店刷新了
 - `ui` 告诉战斗层：某个按钮被点击
 
@@ -20,8 +20,8 @@
 |---|---|
 | Pygame 输入事件（`KEYDOWN` / `MOUSEBUTTONDOWN`） | 直接用 `pygame`，不要注册 |
 | 音效 cue（`cut` / `gc` / `select`） | `memory_run/platform/audio.py` 的 `_build()`，它是资源键，不是语义事件 |
-| 卡牌 / 敌人 / 房间 / 模块 ID | 对应内容表，例如 `content/card_defs.py`、`content/rooms.py` |
-| 屏幕上的 `CUT!` / `PARRY` / `WEAKEN` | UI 文案，不是事件名 |
+| 卡牌 / 敌人 / 关卡 ID | 对应内容表，例如 `content/card_defs.py`、`content/rooms.py`、`content/levels/*.json` |
+| 屏幕上的 `CUT!` / `WEAKEN` | UI 文案，不是事件名 |
 | 命令（“使用卡牌”“选择目标”） | 方法调用，例如 `battle.use_card(...)`，不要叫事件 |
 
 事件描述**已经发生的事实**，不是命令，也不是“请帮我做某事”。

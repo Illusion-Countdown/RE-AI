@@ -84,6 +84,14 @@ python run.py
 python run.py --shots
 ```
 
+### 关卡编辑
+
+```bash
+python run.py --editor
+```
+
+在左侧选择敌人，左键放置，`Tab` 手动连 `STRONG/WEAK` 边，`Ctrl+S` 保存。也可以直接运行 `python tools/level_editor.py`。
+
 如果音频设备异常：
 
 - `F2`：播放测试和弦

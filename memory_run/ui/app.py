@@ -306,6 +306,15 @@ class App:
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
             self.state = "title"
             return
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_UP, pygame.K_DOWN):
+            if self.levels:
+                step = -1 if ev.key == pygame.K_UP else 1
+                self.level_index = (self.level_index + step) % len(self.levels)
+            return
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_SPACE):
+            self.card_counts = {key: 0 for key in CARD_DEFS}
+            self.state = "cards"
+            return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
             audio.play("ui")

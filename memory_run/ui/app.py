@@ -886,11 +886,11 @@ def main(argv=None):
     ap.add_argument("--windowed", action="store_true")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--shots", action="store_true")
-    ap.add_argument("--resolution", choices=("1600x900", "1080p", "2k"),
-                    default="1600x900",
-                    help="窗口输出分辨率；1080p/2k 自动使用窗口模式")
+    ap.add_argument("--resolution", choices=("1080p", "2k"),
+                    default="1080p",
+                    help="窗口输出分辨率；1080p 为原生 1920×1080，2k 为 2560×1440")
     args = ap.parse_args(argv)
-    scale = {"1600x900": 1.0, "1080p": 1.2, "2k": 1.6}[args.resolution]
+    scale = {"1080p": 1.0, "2k": 4.0 / 3.0}[args.resolution]
     windowed = args.windowed or scale != 1.0
     app = App(fullscreen=not windowed, headless=args.headless, scale=scale)
     if args.shots:

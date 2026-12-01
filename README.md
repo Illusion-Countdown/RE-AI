@@ -1,6 +1,6 @@
 # 悬垂：内存远征 / DANGLING RUN
 
-**单人实时卡牌肉鸽 · pygame-ce · 1600×900 · 全程序化美术与音频**
+**单人实时卡牌肉鸽 · pygame-ce · 原生 1920×1080 · 全程序化美术与音频**
 
 [![CI](https://github.com/Illusion-Countdown/RE-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Illusion-Countdown/RE-AI/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -79,7 +79,7 @@ python run.py --windowed --resolution 1080p
 python run.py --windowed --resolution 2k
 ```
 
-游戏内部布局仍是 1600×900 逻辑坐标，1080P/2K 是窗口输出；全屏使用桌面分辨率，但按 16:9 等比缩放居中，两侧/上下留黑边，不拉伸画面。DeepSeek 的战斗角色在 1080P 输出下约 154px，在 2K 窗口下约 205px（同一套高清源）。
+游戏使用原生 1920×1080 逻辑坐标；2K 窗口按 1.333 输出，角色和 UI 使用同一套高清源。全屏按 16:9 等比缩放居中，两侧/上下留黑边，不拉伸画面。DeepSeek 的战斗角色在 1080P 下约 154px，在 2K 下约 205px。
 
 全屏运行：
 

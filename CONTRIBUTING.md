@@ -55,7 +55,7 @@ python tools/run_all.py
 - 架构/事件/内容/流程/房间/音频测试通过
 - 不新增 `crash.log`
 - 不破坏 `memory_run/content/levels/*.json` 的加载
-- 不破坏 4 节教程
+- 不破坏自定义关卡加载
 
 如果只改文档，可以只跑相关检查，但仍建议跑一次 `run_all.py`。
 
@@ -67,7 +67,7 @@ python tools/run_all.py
    - 玩家在什么情况下使用
    - 触发条件、费用、目标
    - 成功/失败分别发生什么
-   - 与 WEAK / LINK / GC / 护盾 / 画质等机制的交互
+   - 与 CUT / SWEEP / COMPRESS / ECC / LOSSY / GC / 画质等机制的交互
    - 验收标准
 2. 维护者确认范围和优先级（标签规则见 [`docs/LABELS.md`](docs/LABELS.md)）。
 3. 需要跨层时拆成 A/B/C/D 小任务（内容、战斗、UI、测试）。
@@ -181,7 +181,7 @@ python tools/architecture_test.py
 - 不在内容数据里写 `if room.code == ...` 战斗分支
 - 能进内容表的数值不要散落在逻辑里
 - 新公开字段写进接口文档
-- 保持 1600×900 布局兼容
+- 保持 1600×900 设计坐标兼容（1080P/2K 输出缩放）
 
 ---
 

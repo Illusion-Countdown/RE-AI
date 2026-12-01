@@ -99,7 +99,16 @@ memory_run/content/levels/*.json
     {"id": "scope", "kind": "ROOT", "p": [0.5, 0.07], "name": "SCOPE"},
     {"id": "m1", "kind": "MINION", "p": [0.3, 0.5], "name": "MINION.01", "hp": 24}
   ],
-  "edges": [["scope", "m1", "STRONG"]]
+  "edges": [["scope", "m1", "STRONG"]],
+  "extra_waves": [
+    {
+      "wait": 1.5,
+      "nodes": [
+        {"id": "w2", "kind": "MINION", "p": [0.4, 0.5], "name": "WAVE.02", "hp": 24}
+      ],
+      "edges": []
+    }
+  ]
 }
 ```
 
@@ -109,6 +118,8 @@ memory_run/content/levels/*.json
 - 至少一个 `ROOT`；
 - 边只能是 `STRONG` / `WEAK`；
 - 不允许自环、重复边、未知 kind；
+- `extra_waves` 是后续波次，每项包含 `nodes` / `edges` / `wait`；
+- 第一波清空后按 `wait` 秒刷下一波；最后一波清空才结算；
 - `boss` 字段只是关卡标记；Boss 实体不再有独立奖励。
 
 编辑器：
@@ -119,7 +130,7 @@ python tools/level_editor.py --load memory_run/content/levels/custom_01.json
 python tools/level_editor.py --check
 ```
 
-编辑器支持快捷栏 + 背包选敌人、放置、拖动、删除、Boss 标记、手动 `STRONG` / `WEAK` 连边、保存/加载。游戏内从选关界面进入，也可以运行 `python run.py --editor`。
+编辑器支持快捷栏 + 背包选敌人、放置、拖动、删除、Boss 标记、手动 `STRONG` / `WEAK` 连边、波次切换/新增/删除、保存/加载。游戏内从选关界面进入，也可以运行 `python run.py --editor`。
 
 ---
 

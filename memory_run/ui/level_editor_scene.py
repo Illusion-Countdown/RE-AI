@@ -29,6 +29,8 @@ class LevelEditorScene:
         self.hotbar = [None] * 9
         self.hotbar[0] = "MINION"
         self.hot_index = 0
+        self.wave_index = 0
+        self.level.setdefault("extra_waves", [])
         self.inventory_open = False
         self.mode = "place"          # place / link
         self.edge_kind = "STRONG"
@@ -46,6 +48,39 @@ class LevelEditorScene:
     def kind(self):
         return self.hotbar[self.hot_index]
 
+    def _wave(self):
+        if self.wave_index <= 0:
+            self.level.setdefault("nodes", [])
+            self.level.setdefault("edges", [])
+            return self.level
+        waves = self.level.setdefault("extra_waves", [])
+        while len(waves) < self.wave_index:
+            waves.append({"nodes": [], "edges": [], "wait": 1.5})
+        waves[self.wave_index - 1].setdefault("nodes", [])
+        waves[self.wave_index - 1].setdefault("edges", [])
+        return waves[self.wave_index - 1]
+
+    def _wave_count(self):
+        return 1 + len(self.level.get("extra_waves", []))
+
+    def _add_wave(self):
+        self.level.setdefault("extra_waves", []).append(
+            {"nodes": [], "edges": [], "wait": 1.5})
+        self.wave_index = self._wave_count() - 1
+        self.selected = None
+        self.edge_start = None
+        self.status = "新增波次 %d" % self._wave_count()
+
+    def _delete_wave(self):
+        if self.wave_index <= 0:
+            self.status = "第一波不能删除"
+            return
+        self.level["extra_waves"].pop(self.wave_index - 1)
+        self.wave_index = max(0, self.wave_index - 1)
+        self.selected = None
+        self.edge_start = None
+        self.status = "已删除波次"
+
     # ------------------------------------------------------------ 坐标
     def _screen_pos(self, node):
         px, py = node["p"]
@@ -58,16 +93,17 @@ class LevelEditorScene:
 
     def _node_at(self, pos):
         best, best_d = None, 28
-        for n in self.level["nodes"]:
+        for n in self._wave()["nodes"]:
             d = vdist(pos[0], pos[1], *self._screen_pos(n))
             if d < best_d:
                 best, best_d = n, d
         return best
 
     def _edge_at(self, pos):
-        by_id = {n["id"]: n for n in self.level["nodes"]}
+        w = self._wave()
+        by_id = {n["id"]: n for n in w["nodes"]}
         best, best_d = None, 9
-        for i, (a, b, _kind) in enumerate(self.level["edges"]):
+        for i, (a, b, _kind) in enumerate(w["edges"]):
             if a not in by_id or b not in by_id:
                 continue
             d = _seg_dist(pos, self._screen_pos(by_id[a]),
@@ -78,7 +114,7 @@ class LevelEditorScene:
 
     def _sync_next_id(self):
         nums = []
-        for n in self.level.get("nodes", []):
+        for n in self._wave().get("nodes", []):
             nid = str(n.get("id", ""))
             if nid.startswith("n") and nid[1:].isdigit():
                 nums.append(int(nid[1:]))
@@ -86,7 +122,7 @@ class LevelEditorScene:
 
     # ------------------------------------------------------------ 编辑
     def _root(self):
-        return next((n for n in self.level["nodes"]
+        return next((n for n in self._wave()["nodes"]
                      if n["kind"] == ROOT_KIND), None)
 
     def _place(self, p):
@@ -108,10 +144,11 @@ class LevelEditorScene:
                 node["barrier"] = True
             if kind == "GC_CORE":
                 node["boss"] = True
-            self.level["nodes"].append(node)
+            w = self._wave()
+            w["nodes"].append(node)
             root = self._root()
             if root is not None and root["id"] != nid:
-                self.level["edges"].append([root["id"], nid, "STRONG"])
+                w["edges"].append([root["id"], nid, "STRONG"])
             self.selected = node
         self.status = "放置 %s" % kind
 
@@ -122,16 +159,16 @@ class LevelEditorScene:
             self.status = "ROOT 不能删除"
             return
         nid = node["id"]
-        self.level["nodes"] = [n for n in self.level["nodes"] if n["id"] != nid]
-        self.level["edges"] = [e for e in self.level["edges"]
-                               if e[0] != nid and e[1] != nid]
+        w = self._wave()
+        w["nodes"] = [n for n in w["nodes"] if n["id"] != nid]
+        w["edges"] = [e for e in w["edges"] if e[0] != nid and e[1] != nid]
         if self.selected is node:
             self.selected = None
         self.status = "删除 " + nid
 
     def _delete_edge(self, idx):
         if idx is not None:
-            self.level["edges"].pop(idx)
+            self._wave()["edges"].pop(idx)
             self.status = "删除边"
 
     def _add_edge(self, a, b):
@@ -141,14 +178,18 @@ class LevelEditorScene:
         if a["id"] == b["id"]:
             self.status = "重复节点"
             return
-        if any(e[0] == a["id"] and e[1] == b["id"] for e in self.level["edges"]):
+        w = self._wave()
+        if any(e[0] == a["id"] and e[1] == b["id"] for e in w["edges"]):
             self.status = "重复边"
             return
-        self.level["edges"].append([a["id"], b["id"], self.edge_kind])
+        w["edges"].append([a["id"], b["id"], self.edge_kind])
         self.status = "%s %s → %s" % (self.edge_kind, a["id"], b["id"])
 
     def _save(self):
-        self.level["boss"] = any(bool(n.get("boss")) for n in self.level["nodes"])
+        all_nodes = list(self.level.get("nodes", []))
+        for wave in self.level.get("extra_waves", []):
+            all_nodes.extend(wave.get("nodes", []))
+        self.level["boss"] = any(bool(n.get("boss")) for n in all_nodes)
         errors = validate_level(self.level)
         if errors:
             self.status = "保存失败: " + "；".join(errors[:2])
@@ -164,11 +205,15 @@ class LevelEditorScene:
     # ------------------------------------------------------------ 输入
     def _button_rects(self):
         return {
-            "save": pygame.Rect(500, 14, 110, 36),
-            "inventory": pygame.Rect(622, 14, 110, 36),
-            "mode": pygame.Rect(744, 14, 160, 36),
-            "edge": pygame.Rect(916, 14, 130, 36),
-            "back": pygame.Rect(1058, 14, 100, 36),
+            "save": pygame.Rect(360, 14, 104, 36),
+            "inventory": pygame.Rect(468, 14, 92, 36),
+            "mode": pygame.Rect(564, 14, 150, 36),
+            "edge": pygame.Rect(718, 14, 124, 36),
+            "wave_prev": pygame.Rect(846, 14, 76, 36),
+            "wave_next": pygame.Rect(926, 14, 76, 36),
+            "wave_add": pygame.Rect(1006, 14, 76, 36),
+            "wave_del": pygame.Rect(1086, 14, 76, 36),
+            "back": pygame.Rect(1166, 14, 100, 36),
         }
 
     def handle(self, ev):
@@ -206,6 +251,22 @@ class LevelEditorScene:
                 self.selected = None
                 self.status = "当前: " + (self.kind or "空")
                 return True
+            if ev.key == pygame.K_LEFTBRACKET:
+                if self.wave_index > 0:
+                    self.wave_index -= 1
+                    self.selected = None
+                    self.edge_start = None
+                    self.status = "波次 %d/%d" % (self.wave_index + 1,
+                                                  self._wave_count())
+                return True
+            if ev.key == pygame.K_RIGHTBRACKET:
+                if self.wave_index + 1 < self._wave_count():
+                    self.wave_index += 1
+                    self.selected = None
+                    self.edge_start = None
+                    self.status = "波次 %d/%d" % (self.wave_index + 1,
+                                                  self._wave_count())
+                return True
             return True
         if ev.type == pygame.MOUSEBUTTONDOWN:
             if ev.button == 3:
@@ -228,6 +289,18 @@ class LevelEditorScene:
                         self.edge_start = None
                     elif key == "edge":
                         self.edge_kind = "WEAK" if self.edge_kind == "STRONG" else "STRONG"
+                    elif key == "wave_prev" and self.wave_index > 0:
+                        self.wave_index -= 1
+                        self.selected = None
+                        self.edge_start = None
+                    elif key == "wave_next" and self.wave_index + 1 < self._wave_count():
+                        self.wave_index += 1
+                        self.selected = None
+                        self.edge_start = None
+                    elif key == "wave_add":
+                        self._add_wave()
+                    elif key == "wave_del":
+                        self._delete_wave()
                     elif key == "back":
                         self.done = True
                         return False
@@ -313,8 +386,9 @@ class LevelEditorScene:
         for y in range(0, PLAY.h + 1, 80):
             pygame.draw.line(s, (13, 18, 25), (0, y), (W, y), 1)
         pygame.draw.rect(s, (48, 64, 82), PLAY, 1)
-        by_id = {n["id"]: n for n in self.level["nodes"]}
-        for a, b, kind in self.level["edges"]:
+        w = self._wave()
+        by_id = {n["id"]: n for n in w["nodes"]}
+        for a, b, kind in w["edges"]:
             if a not in by_id or b not in by_id:
                 continue
             p1, p2 = self._screen_pos(by_id[a]), self._screen_pos(by_id[b])
@@ -323,7 +397,7 @@ class LevelEditorScene:
                 _dashed(s, color, p1, p2)
             else:
                 pygame.draw.line(s, dim(color, 0.75), p1, p2, 2)
-        for n in self.level["nodes"]:
+        for n in w["nodes"]:
             x, y = self._screen_pos(n)
             col = ENEMY_COLORS.get(n["kind"], WHITE)
             if n["kind"] == ROOT_KIND:
@@ -349,14 +423,22 @@ class LevelEditorScene:
         blit_text(s, "关卡编辑  //  " + self.level.get("code", "?"),
                   (20, 18), 17, WHITE, bold=True)
         blit_text(s, self.level.get("cn", ""), (20, 42), 10, DIM2)
+        labels = {
+            "save": "保存", "inventory": "背包 E",
+            "mode": "连边" if self.mode == "link" else "放置",
+            "edge": self.edge_kind,
+            "wave_prev": "<", "wave_next": ">",
+            "wave_add": "+波", "wave_del": "-波",
+            "back": "返回 Esc",
+        }
         for key, r in self._button_rects().items():
-            label = {"save": "保存 Ctrl+S", "inventory": "背包 E",
-                     "mode": "模式: " + ("连边" if self.mode == "link" else "放置"),
-                     "edge": "边: " + self.edge_kind,
-                     "back": "返回 Esc"}[key]
             pygame.draw.rect(s, (12, 18, 26), r, border_radius=4)
             pygame.draw.rect(s, CYAN if key != "back" else DIM2, r, 1, border_radius=4)
-            blit_text(s, label, r.center, 10, WHITE, mono=True, anchor="center")
+            blit_text(s, labels[key], r.center, 9 if key.startswith("wave") else 10,
+                      WHITE, mono=True, anchor="center")
+        blit_text(s, "WAVE %d/%d  [ ]" % (self.wave_index + 1,
+                                         self._wave_count()),
+                  (1280, 16), 11, AMBER, mono=True)
 
     def _draw_hotbar(self, s):
         panel(s, pygame.Rect(0, H - 112, W, 112), (7, 10, 15), (36, 48, 62), 0,

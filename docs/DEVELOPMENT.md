@@ -342,34 +342,32 @@ python tools/run_all.py
 
 - 分层依赖
 - 事件命名与注册表
-- 事件总线、监听器接线与旧表现等价
-- 机制（含 weak_net / cow / tail_rec / WEAK++ / overload / KERNEL）
-- 手牌拖拽 CUT++、震屏坐标
-- 18 关清场
-- 教程
-- 完整流程
-- 全界面
-- 拖拽
-- 音频
+- 事件总线、监听器接线
+- 5 张手牌与 7 种敌人
+- 自定义关卡 JSON 校验
+- 标题 → 选关 → 自由选卡 → 战斗
+- 示例关卡清场
+- 音频与音效 cue
 
 单独跑：
 
 ```powershell
 python tools/events_test.py
 python tools/feedback_test.py
-python tools/mechanics_test.py
-python tools/mechanics_extra_test.py
+python tools/content_test.py
+python tools/flow_test.py
 python tools/rooms_test.py
-python tools/screens_test.py
 python tools/audio_test.py
+python tools/audio_cue_test.py
+python tools/level_editor.py --check
 ```
 
 验收：
 
-- 22 房可加载
-- 18 正式关可通
-- 4 教程可完成
-- 商店/整备/卖卡/++/修格可用
+- `custom_01.json` 可加载
+- 示例关卡可清场
+- 0 张/重复卡组都能进入战斗
+- 编辑器可放置敌人、连边、保存
 - 无新增 `crash.log`
 
 ---
@@ -393,7 +391,7 @@ content/procgen/
 
 阶段：
 
-1. 固定 18 关 + 种子选择商店/奖励
+1. 自定义关卡 + 种子选择商店/奖励
 2. 模板 + 遭遇槽位随机
 3. 房间图变体
 4. 整局 `RunPlan`

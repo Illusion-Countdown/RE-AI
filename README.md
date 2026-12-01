@@ -105,6 +105,7 @@ python run.py --editor
 - `E` 打开敌人背包，点击一种敌人放进当前快捷栏；
 - 左键放置，右键删除；
 - `Tab` 切换放置/连边，`R` 切换 `STRONG/WEAK`；
+- `[` / `]` 切换波次，顶部 `+波/-波` 新增/删除后续波次；
 - `Ctrl+S` 保存。
 
 也可以直接运行 `python tools/level_editor.py`。

@@ -28,6 +28,10 @@ def main():
     before = len(app.editor_scene.level["nodes"])
     app.editor_scene._place((0.35, 0.45))
     assert len(app.editor_scene.level["nodes"]) == before + 1
+    app.editor_scene._add_wave()
+    assert app.editor_scene.wave_index == 1
+    app.editor_scene._place((0.45, 0.45))
+    assert len(app.editor_scene.level["extra_waves"][0]["nodes"]) == 1
     app.editor_scene.draw(app.screen)
 
     app.card_counts["CUT"] = 2

@@ -8,6 +8,10 @@ import pygame
 # ---------------------------------------------------------------- 画布
 W, H = 1600, 900
 FPS = 60
+# 战斗角色在 1080P 输出下高 154px；1600×900 设计画布按 1.2 输出，
+# 因此设计稿里的高度是 154 / 1.2。2K 窗口按 1.6 输出时约为 205px。
+GIRL_BATTLE_HEIGHT_1080 = 154
+GIRL_BATTLE_SCALE = GIRL_BATTLE_HEIGHT_1080 / (168.0 * 1.2)
 
 TOPBAR = pygame.Rect(0, 0, W, 72)
 LEFTPANEL = pygame.Rect(0, 0, 0, 0)

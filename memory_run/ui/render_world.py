@@ -188,7 +188,7 @@ class WorldMixin:
         alpha = 255
         if b.iframe > 0:
             alpha = 110 + int(105 * (0.5 + 0.5 * math.sin(self.t * 34)))
-        draw_girl(surf, x, y + 2, 0.70, col, girl["hair"], 0, self.t,
+        draw_girl(surf, x, y + 2, GIRL_BATTLE_SCALE, col, girl["hair"], 0, self.t,
                   gid=girl["id"], facing=facing, moving=moving, alpha=alpha)
         # 头顶手牌球：左=上一张，中=当前选中，右=下一张
         order = b.hand_order()

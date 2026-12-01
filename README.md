@@ -79,7 +79,7 @@ python run.py --windowed --resolution 1080p
 python run.py --windowed --resolution 2k
 ```
 
-游戏内部布局仍是 1600×900 逻辑坐标，1080P/2K 是窗口输出；全屏使用桌面分辨率。
+游戏内部布局仍是 1600×900 逻辑坐标，1080P/2K 是窗口输出；全屏使用桌面分辨率。DeepSeek 的战斗角色在 1080P 输出下约 154px，在 2K 窗口下约 205px（同一套高清源）。
 
 全屏运行：
 

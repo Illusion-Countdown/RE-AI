@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """战斗渲染：引用图、AI 娘、卡牌 HUD、画质降级与全屏特效。"""
 import math
+import os
 import random
 
 import pygame
@@ -16,7 +17,7 @@ NODE_COLOR = {
     "ALLOCATOR": TEAL, "WARD": BLUE, "BOMB": GOLD, "PYLON": MAGENTA,
     "QUANTIZER": GREEN, "GLITCH": PURPLE,
     "CRAWLER": AMBER, "ERASER": WHITE, "GC_CORE": MAGENTA,
-    "AUDITOR": AMBER, "KERNEL": CYAN, "ROOT": (96, 112, 132),
+    "AUDITOR": AMBER, "KERNEL": CYAN, "CHECKER": CYAN, "ROOT": (96, 112, 132),
     "PLAYER": CYAN, "LUNGER": AMBER, "EXECUTOR": GOLD,
 }
 
@@ -112,69 +113,142 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
             pygame.draw.rect(screen, col, r, 1, border_radius=1)
 
 
-def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
-              mood=0, t=0.0, portrait=False, alpha=255):
-    """程序化 AI 娘：全息投影的几何少女，无外部素材。"""
-    bob = math.sin(t * 2.0) * (3 if portrait else 1.5) * scale
-    cx = int(cx)
-    cy = int(cy + bob)
-    s = scale
-    if portrait:
-        # 背后的全息圆环
-        for i in range(3):
-            r = (56 + i * 12) * s
-            ring(screen, with_alpha(color, 30 - i * 8), cx, cy - 8 * s, r, 1)
-        glow(screen, cx, cy, 150 * s, color, 0.18)
-    # 头发外轮廓（三角/弧）
-    hair_col = dim(hair, 0.85)
-    pts = [(cx - 25 * s, cy - 18 * s), (cx - 18 * s, cy - 40 * s),
-           (cx, cy - 48 * s), (cx + 18 * s, cy - 40 * s),
-           (cx + 25 * s, cy - 18 * s), (cx + 18 * s, cy + 18 * s),
-           (cx - 18 * s, cy + 18 * s)]
-    pygame.draw.polygon(screen, dim(hair_col, 0.6), pts)
-    pygame.draw.lines(screen, hair_col, True, pts, max(1, int(2 * s)))
-    # 脸
-    face = pygame.Rect(cx - 15 * s, cy - 26 * s, 30 * s, 30 * s)
-    pygame.draw.ellipse(screen, (10, 13, 19), face)
-    pygame.draw.ellipse(screen, with_alpha(color, 180), face, max(1, int(1.5 * s)))
-    # 眼睛
-    ey = cy - 14 * s
-    ecol = color if mood >= 0 else AMBER
-    for ex in (cx - 7 * s, cx + 7 * s):
-        pygame.draw.ellipse(screen, ecol, (ex - 2.2 * s, ey - 4 * s, 4.4 * s, 7 * s))
-        pygame.draw.ellipse(screen, WHITE, (ex - 1.1 * s, ey - 3 * s, 1.6 * s, 2.2 * s))
-    # 嘴：情绪 0 平，-1 下弯，1 上弯
-    if mood > 0:
-        pygame.draw.arc(screen, ecol, (cx - 5 * s, cy - 4 * s, 10 * s, 8 * s),
-                        3.5, 6.0, max(1, int(1.2 * s)))
-    elif mood < 0:
-        pygame.draw.arc(screen, AMBER, (cx - 5 * s, cy - 1 * s, 10 * s, 8 * s),
-                        0.2, 2.8, max(1, int(1.2 * s)))
-    else:
-        pygame.draw.line(screen, dim(ecol, 0.8), (cx - 4 * s, cy - 1 * s),
-                         (cx + 4 * s, cy - 1 * s), max(1, int(s)))
-    # 耳机 / 数据接口
-    pygame.draw.arc(screen, color, (cx - 23 * s, cy - 34 * s, 46 * s, 44 * s),
-                    -0.7, 0.7, max(1, int(1.6 * s)))
-    pygame.draw.circle(screen, ecol, (int(cx - 22 * s), int(cy - 8 * s)),
-                       max(1, int(2.4 * s)))
-    pygame.draw.circle(screen, ecol, (int(cx + 22 * s), int(cy - 8 * s)),
-                       max(1, int(2.4 * s)))
-    # 身体 / 悬浮衣领
-    body = [(cx - 14 * s, cy + 20 * s), (cx, cy + 12 * s),
-            (cx + 14 * s, cy + 20 * s), (cx + 9 * s, cy + 32 * s),
-            (cx - 9 * s, cy + 32 * s)]
-    pygame.draw.polygon(screen, dim(color, 0.18), body)
-    pygame.draw.lines(screen, with_alpha(color, 170), True, body, max(1, int(1.5 * s)))
-    # 浮游数据点
-    for i in range(4 if portrait else 2):
-        a = t * (1.1 + i * 0.2) + i * 1.7
-        rr = (30 + i * 7) * s
-        px = cx + math.cos(a) * rr
-        py = cy - 6 * s + math.sin(a) * rr * 0.5
-        pygame.draw.circle(screen, with_alpha(color, 120), (int(px), int(py)),
-                           max(1, int(1.5 * s)))
+# ---------------------------------------------------------------- AI 娘形象
+# 立绘与动作帧来源：https://github.com/hunmer/aboutme-pets
+#   pets/dsh、pets/claude 的 avatar.webp 与 spritesheet（原地左转奔跑 / 原地漂浮踏步）。
+# 帧图已离线抽成 front / side / back / idle 四条横向序列，运行时只做缩放与切片。
+_ASSET_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "assets", "pets")
+_PET_IMG = {}
+_PET_SCALED = {}
+_PET_STRIPS = {}
+_FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4}
 
+
+def _pet_image(gid):
+    """角色立绘（大图用）。"""
+    if gid in _PET_IMG:
+        return _PET_IMG[gid]
+    surf = None
+    path = os.path.join(_ASSET_DIR, "%s.png" % gid)
+    if os.path.exists(path):
+        try:
+            surf = pygame.image.load(path).convert_alpha()
+        except Exception:
+            surf = None
+    _PET_IMG[gid] = surf
+    return surf
+
+
+def _pet_scaled(gid, h):
+    key = (gid, h)
+    hit = _PET_SCALED.get(key)
+    if hit is not None:
+        return hit
+    img = _pet_image(gid)
+    if img is None:
+        return None
+    w = max(1, int(round(h * img.get_width() / max(1, img.get_height()))))
+    try:
+        surf = pygame.transform.smoothscale(img, (w, h))
+    except Exception:
+        surf = pygame.transform.scale(img, (w, h))
+    _PET_SCALED[key] = surf
+    return surf
+
+
+def _pet_strip(gid, pose, h, flip=False):
+    """动作帧序列（横向 N 帧），返回 (surface, 单帧宽)。"""
+    key = (gid, pose, h, flip)
+    hit = _PET_STRIPS.get(key)
+    if hit is not None:
+        return hit
+    path = os.path.join(_ASSET_DIR, "frames", "%s_%s.png" % (gid, pose))
+    if not os.path.exists(path):
+        return None
+    try:
+        img = pygame.image.load(path).convert_alpha()
+    except Exception:
+        return None
+    n = _FRAME_COUNT.get(pose, 3)
+    fw = max(1, img.get_width() // n)
+    nw = max(1, int(round(fw * h / max(1, img.get_height()))))
+    target = (nw * n, h)
+    try:
+        surf = pygame.transform.smoothscale(img, target)
+    except Exception:
+        surf = pygame.transform.scale(img, target)
+    if flip:
+        surf = pygame.transform.flip(surf, True, False)
+    _PET_STRIPS[key] = (surf, nw)
+    return _PET_STRIPS[key]
+
+
+def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
+              mood=0, t=0.0, portrait=False, alpha=255, gid="deepseek",
+              facing="down", moving=False):
+    """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
+
+    portrait=True 用 avatar 大图（标题、选人）；
+    战斗里按 facing 取 front / side / back 帧，移动时播放跑步循环，
+    静止时播放 idle 漂浮帧。左右方向用镜像。
+    """
+    s = float(scale)
+    cx = int(cx)
+    cy = int(cy)
+
+    if portrait:
+        surf = _pet_scaled(gid, max(10, int(round(84 * s))))
+        if surf is None:
+            pygame.draw.circle(screen, dim(color, 0.45), (cx, cy),
+                               max(3, int(16 * s)))
+            return
+        rect = surf.get_rect(midbottom=(cx, int(cy + 26 * s)))
+        if alpha < 255:
+            tmp = surf.copy()
+            tmp.set_alpha(int(alpha))
+            screen.blit(tmp, rect)
+        else:
+            screen.blit(surf, rect)
+        return
+
+    # 战斗里的朝向与动作
+    if facing in ("left", "right"):
+        pose = "side"
+    elif facing == "up":
+        pose = "back"
+    elif facing == "down":
+        pose = "front"
+    else:
+        pose = "front"
+    if not moving:
+        # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
+        if facing not in ("left", "right"):
+            pose = "idle"
+        fps = 2.0
+    else:
+        fps = 9.0
+
+    h = max(12, int(round(168 * s)))
+    got = _pet_strip(gid, pose, h, flip=(facing == "right"))
+    if got is None:
+        pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
+                           max(3, int(16 * s)))
+        return
+    strip, fw = got
+    n = _FRAME_COUNT.get(pose, 3)
+    idx = int(t * fps) % n
+    if not moving and facing in ("left", "right"):
+        idx = int(t * fps) % 2
+    frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
+    rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
+    if alpha < 255:
+        tmp = frame.copy()
+        tmp.set_alpha(int(alpha))
+        screen.blit(tmp, rect)
+    else:
+        screen.blit(frame, rect)
 
 
 def draw_center(screen, s, x, y, size, color, alpha=255, bold=False, mono=False):

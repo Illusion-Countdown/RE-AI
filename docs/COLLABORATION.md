@@ -15,13 +15,13 @@
 
 ## 1. 角色
 
-| 标记 | 负责 | 典型目录 |
-|---|---|---|
-| **A 内容与数值** | 卡牌、敌人、房间、模块、Boss 规则、商店、平衡 | `content/` |
-| **B 战斗与逻辑** | 引用图、GC、卡牌动作、敌人、Boss、事件发送 | `battle/`、`core/` |
-| **C UI 与表现** | 渲染、HUD、整备、商店、拖拽、特效 | `ui/` |
-| **D 测试、音频与文档** | 测试、回归、性能、音频、文档整理 | `tools/`、`platform/audio.py`、`docs/` |
-| **Lead 接口与验收** | 公共接口、事件总线、架构、合并顺序、最终验收 | `app.py`、`const.py`、跨层接口 |
+| 标记 | 成员 | 负责 | 典型目录 |
+|---|---|---|---|
+| **A 战斗与测试** | ZxYxFz0721 | 引用图、GC、卡牌动作、敌人/Boss 机制、房间刷怪逻辑、战斗测试 | `battle/`、`core/`、`content/encounters.py`、`tools/` 战斗测试 |
+| **B UI 与表现** | Aemeath-Y | 渲染、HUD、整备、商店界面、FX、音频、UI/音频测试 | `ui/`、`platform/audio.py` |
+| **C 内容与经济** | wzy071226 | 卡牌数据、房间排布、事件、商店/经济、关卡编辑器 | `content/`、`run/runstate.py`、`tools/level_editor.py` |
+| **D 角色与叙事** | mikusukia | 角色形象、美术、视觉规范、角色技能概念、世界观/剧情 | `assets/`、`docs/worldbuilding/` |
+| **Lead 接口与验收** | Illusion-Countdown | 文档、公共接口、事件总线、架构、CI、合并顺序、最终验收 | `app.py`、`const.py`、`docs/`、根文档 |
 
 实际 GitHub 用户名以仓库协作者为准；正文写 `Owner: B`，通知用 GitHub 右侧的 **Assignees** 指派，不要靠正文 @。
 

@@ -11,22 +11,25 @@ import pygame
 from memory_run.const import *
 from memory_run.platform import audio
 from memory_run.core.cards import CARD_DEFS
-from memory_run.content import TUTORIAL_COUNT, RUN_ROOMS, DEFAULT_GIRL_ID
+from memory_run.content import DEFAULT_GIRL_ID, TUTORIAL_COUNT, RUN_ROOMS
+from memory_run.content.level_schema import load_levels
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import RunState
 from memory_run.ui.deckui import DeckEditor
+from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
-    draw_title, draw_help, draw_pause, draw_reward, draw_end,
-    draw_tutorial_clear, draw_tutorial_end, button, draw_title_bg, draw_shop,
+    draw_title, draw_help, draw_pause, draw_end, button, draw_title_bg,
+    draw_shop, draw_level_select, draw_card_select,
 )
 
 TITLE = "悬垂：内存远征  DANGLING RUN"
 
 
 class App:
-    def __init__(self, fullscreen=True, headless=False):
+    def __init__(self, fullscreen=True, headless=False, scale=1.0):
         self.headless = headless
+        self.scale = float(scale)
         if headless:
             os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
             os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -34,20 +37,42 @@ class App:
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
         pygame.display.set_caption(TITLE)
-        flags = pygame.SCALED
-        if fullscreen and not headless:
-            flags |= pygame.FULLSCREEN
-        try:
-            self.screen = pygame.display.set_mode((W, H), flags)
-        except Exception:
-            self.screen = pygame.display.set_mode((W, H))
         self.fullscreen = fullscreen and not headless
+        # 全屏不拉伸：先铺满桌面，再把 1600×900 画布等比缩放居中，两侧/上下留黑边。
+        if self.fullscreen:
+            info = pygame.display.Info()
+            size = (max(W, info.current_w), max(H, info.current_h))
+            flags = pygame.FULLSCREEN
+        elif self.scale != 1.0:
+            size = (int(W * self.scale), int(H * self.scale))
+            flags = 0
+        else:
+            size = (W, H)
+            flags = pygame.SCALED
+        try:
+            self.window = pygame.display.set_mode(size, flags)
+        except Exception:
+            self.window = pygame.display.set_mode((W, H), pygame.SCALED)
+            self.scale = 1.0
+            self.fullscreen = False
+        self.canvas = None
+        if self.fullscreen or self.scale != 1.0:
+            self.canvas = pygame.Surface((W, H))
+            self.screen = self.canvas
+        else:
+            self.screen = self.window
+        self._update_view()
         self.audio_ok = audio.init()
         audio.play("gcstart", 0.38, gap=0)
         self.clock = pygame.time.Clock()
         self.t = 0.0
         self.state = "title"
         self.girl_id = DEFAULT_GIRL_ID
+        self.levels = load_levels()
+        self.level_index = 0
+        self.card_counts = {key: 0 for key in CARD_DEFS}
+        self.last_deck_keys = []
+        self.editor_scene = None
         self.run = None
         self.battle = None
         self.editor = None
@@ -74,13 +99,25 @@ class App:
         self.card_press = None
 
     # ================================================================ 流程
-    def new_run(self, tutorial=False):
-        self.run = RunState(tutorial=tutorial, girl_id=self.girl_id)
+    def new_run(self, level=None, deck_keys=None):
+        # 兼容旧测试/旧调用：new_run(False) / new_run(True) 都从第一关开始。
+        if isinstance(level, bool):
+            level = None
+        if level is None:
+            if not self.levels:
+                self.notice = "没有可加载的自定义关卡"
+                self.notice_t = 2.0
+                return
+            level = self.levels[0]
+        if deck_keys is None:
+            deck_keys = [key for key, count in self.card_counts.items()
+                         for _ in range(count)]
+        self.last_deck_keys = list(deck_keys)
+        self.run = RunState(level=level, deck_keys=deck_keys,
+                            girl_id=self.girl_id)
         self.safehouse = False
         self.prep_context = "initial"
-        self.state = "deck"
-        self.editor = DeckEditor(self.run)
-        self.editor.say("开始前：确认空闲格 ≥ 3；战斗从整个卡组抽牌，未入网格的卡在 BENCH。")
+        self.start_battle()
 
     def start_battle(self):
         if not self.run or not self.run.room:
@@ -111,19 +148,10 @@ class App:
         res = b.result or {}
         if res.get("cleared"):
             self.run.hp = max(1, int(b.hp))
-            if self.run.tutorial:
-                self.state = "tutorial_clear"
-                self.battle = None
-                return
             self.result = res
-            self.pending_boss = bool(self.run.room.get("boss"))
-            self.pending_module = (not self.pending_boss and
-                                   self.run.rooms_cleared % 2 == 0)
-            self.reward_options = self.run.make_card_rewards(
-                3, rare=bool(res.get("perfect")))
-            self.choice_mode = "card"
-            self.state = "reward"
             self.battle = None
+            # 当前自定义关卡没有通关奖励；直接结算。
+            self.end_run(True)
         else:
             self.death_reason = b.ending or "hp"
             self.run.refs -= 1
@@ -216,7 +244,55 @@ class App:
         self.editor.say("教程奖励：纠错码 ×1，碎片 +1。调整卡组后出发。")
 
     # ================================================================ 输入
+    def _update_view(self):
+        """计算画布在窗口中的等比缩放尺寸和黑边偏移。"""
+        if self.canvas is None:
+            self.view_scale = 1.0
+            self.view_offset = (0, 0)
+            self.view_size = (W, H)
+            return
+        ww, wh = self.window.get_size()
+        s = min(ww / float(W), wh / float(H))
+        vw, vh = max(1, int(round(W * s))), max(1, int(round(H * s)))
+        self.view_scale = s
+        self.view_size = (vw, vh)
+        self.view_offset = ((ww - vw) // 2, (wh - vh) // 2)
+
+    def _map_event(self, ev):
+        """把窗口坐标映射回 1600×900 逻辑坐标（扣除黑边）。"""
+        if self.canvas is None or not hasattr(ev, "dict"):
+            return ev
+        data = dict(ev.dict)
+        ox, oy = self.view_offset
+        if "pos" in data:
+            data["pos"] = (int((data["pos"][0] - ox) / self.view_scale),
+                           int((data["pos"][1] - oy) / self.view_scale))
+        if "rel" in data:
+            data["rel"] = (int(data["rel"][0] / self.view_scale),
+                           int(data["rel"][1] / self.view_scale))
+        return pygame.event.Event(ev.type, data)
+
+    def _mouse_pos(self):
+        pos = pygame.mouse.get_pos()
+        if self.canvas is None:
+            return pos
+        ox, oy = self.view_offset
+        return (int((pos[0] - ox) / self.view_scale),
+                int((pos[1] - oy) / self.view_scale))
+
+    def _present(self):
+        if self.canvas is not None:
+            self.window.fill((0, 0, 0))
+            if self.view_size == (W, H):
+                self.window.blit(self.canvas, self.view_offset)
+            else:
+                scaled = pygame.transform.smoothscale(self.canvas,
+                                                      self.view_size)
+                self.window.blit(scaled, self.view_offset)
+        pygame.display.flip()
+
     def handle_event(self, ev):
+        ev = self._map_event(ev)
         if ev.type == pygame.QUIT:
             self.quit()
         if ev.type == pygame.KEYDOWN:
@@ -245,6 +321,12 @@ class App:
             self.ev_title(ev)
         elif self.state == "help":
             self.ev_help(ev)
+        elif self.state == "level":
+            self.ev_level(ev)
+        elif self.state == "cards":
+            self.ev_cards(ev)
+        elif self.state == "editor":
+            self.ev_editor(ev)
         elif self.state == "deck":
             self.ev_deck(ev)
         elif self.state == "shop":
@@ -253,18 +335,8 @@ class App:
             self.ev_battle(ev)
         elif self.state == "pause":
             self.ev_pause(ev)
-        elif self.state == "reward":
-            self.ev_choice(ev, self.choice_mode)
-        elif self.state == "module":
-            self.ev_choice(ev, "module")
-        elif self.state == "rule":
-            self.ev_choice(ev, "rule")
         elif self.state == "retry":
             self.ev_retry(ev)
-        elif self.state == "tutorial_clear":
-            self.ev_tutorial_clear(ev)
-        elif self.state == "tutorial_end":
-            self.ev_tutorial_end(ev)
         elif self.state == "end":
             self.ev_end(ev)
 
@@ -279,9 +351,11 @@ class App:
             k = self._hit(ev.pos)
             audio.play("ui")
             if k == "start":
-                self.new_run(False)
-            elif k == "tutorial":
-                self.new_run(True)
+                if not self.levels:
+                    self.notice = "没有可加载的自定义关卡"
+                    self.notice_t = 2.0
+                else:
+                    self.state = "level"
             elif k == "help":
                 self.help_from = "title"
                 self.state = "help"
@@ -297,6 +371,75 @@ class App:
                 self.state = self.help_from
         elif ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_SPACE):
             self.state = self.help_from
+
+    def ev_level(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            self.state = "title"
+            return
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_UP, pygame.K_DOWN):
+            if self.levels:
+                step = -1 if ev.key == pygame.K_UP else 1
+                self.level_index = (self.level_index + step) % len(self.levels)
+            return
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_SPACE):
+            self.card_counts = {key: 0 for key in CARD_DEFS}
+            self.state = "cards"
+            return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            k = self._hit(ev.pos)
+            audio.play("ui")
+            if k == "back":
+                self.state = "title"
+            elif k == "start":
+                self.card_counts = {key: 0 for key in CARD_DEFS}
+                self.state = "cards"
+            elif k == "editor":
+                self.open_editor()
+            elif isinstance(k, int) and 0 <= k < len(self.levels):
+                self.level_index = k
+
+    def open_editor(self):
+        if not self.levels:
+            self.notice = "没有可编辑的关卡"
+            self.notice_t = 2.0
+            return
+        self.editor_scene = LevelEditorScene(self.levels[self.level_index])
+        self.state = "editor"
+
+    def ev_editor(self, ev):
+        if self.editor_scene is None:
+            self.state = "level"
+            return
+        if not self.editor_scene.handle(ev):
+            reload_needed = self.editor_scene.reload
+            self.editor_scene = None
+            if reload_needed:
+                self.levels = load_levels()
+                self.level_index = min(self.level_index,
+                                       max(0, len(self.levels) - 1))
+            self.state = "level"
+
+    def ev_cards(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            self.state = "level"
+            return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            k = self._hit(ev.pos)
+            audio.play("ui")
+            if k == "back":
+                self.state = "level"
+            elif k == "start":
+                keys = [key for key, count in self.card_counts.items()
+                        for _ in range(count)]
+                self.new_run(self.levels[self.level_index], keys)
+            elif isinstance(k, str) and k.startswith("plus_"):
+                key = k[5:]
+                if key in self.card_counts:
+                    self.card_counts[key] += 1
+            elif isinstance(k, str) and k.startswith("minus_"):
+                key = k[6:]
+                if key in self.card_counts and self.card_counts[key] > 0:
+                    self.card_counts[key] -= 1
 
     def ev_deck(self, ev):
         if ev.type == pygame.KEYDOWN:
@@ -541,7 +684,8 @@ class App:
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
             if k == "again":
-                self.new_run(False)
+                self.new_run(self.levels[self.level_index],
+                             self.last_deck_keys)
             elif k == "title":
                 self.state = "title"
 
@@ -572,7 +716,7 @@ class App:
         plan = pygame.mouse.get_pressed()[1]
         return {"mvx": mvx, "mvy": mvy, "dash": dash,
                 "plan": plan,
-                "mouse": self.renderer.screen_to_world(pygame.mouse.get_pos())}
+                "mouse": self.renderer.screen_to_world(self._mouse_pos())}
 
     # ================================================================ 绘制
     def draw(self):
@@ -581,6 +725,15 @@ class App:
             self.ui = draw_title(self.screen, self.t, self.girl_id)
         elif self.state == "help":
             self.ui = draw_help(self.screen)
+        elif self.state == "level":
+            self.ui = draw_level_select(self.screen, self.levels,
+                                        self.level_index, self.t)
+        elif self.state == "cards":
+            self.ui = draw_card_select(self.screen, self.card_counts,
+                                       self.levels[self.level_index], self.t)
+        elif self.state == "editor" and self.editor_scene:
+            self.editor_scene.draw(self.screen)
+            self.ui = {}
         elif self.state == "deck":
             self.draw_deck()
         elif self.state == "shop":
@@ -593,15 +746,8 @@ class App:
         elif self.state == "pause":
             self.draw_battle()
             self.ui = draw_pause(self.screen, self.t)
-        elif self.state in ("reward", "module", "rule"):
-            self.ui = draw_reward(self.screen, self.run, self.result,
-                                  self.reward_options, self.choice_mode)
         elif self.state == "retry":
             self.draw_retry()
-        elif self.state == "tutorial_clear":
-            self.ui = draw_tutorial_clear(self.screen, self.run)
-        elif self.state == "tutorial_end":
-            self.ui = draw_tutorial_end(self.screen)
         elif self.state == "end":
             self.ui = draw_end(self.screen, self.run, self.run.victory, self.t)
         self.draw_notice()
@@ -611,14 +757,14 @@ class App:
         elif not self.audio_ok:
             blit_text(self.screen, "NO AUDIO · 按 F2 测试设备", (W // 2, H - 6),
                       9, RED, anchor="midbottom", mono=True)
-        pygame.display.flip()
+        self._present()
 
     def draw_deck(self):
         self.editor.draw(self.screen, self.t)
         # 顶部状态条
         blit_text(self.screen, "SAFEHOUSE" if self.safehouse else "PREPARATION",
                   (W - 30, 26), 10, DIM, mono=True, anchor="topright")
-        blit_text(self.screen, f"STEP {self.run.step + 1:02d}/{TUTORIAL_COUNT + len(RUN_ROOMS)}   "
+        blit_text(self.screen, f"STEP {self.run.step + 1:02d}/{max(1, len(self.levels))}   "
                                f"HP {self.run.hp}/{self.run.max_hp}   "
                                f"REF {self.run.refs}   SHARDS {self.run.shards}",
                   (W - 30, 44), 12, WHITE, mono=True, anchor="topright")
@@ -627,7 +773,7 @@ class App:
         self.ui = dict(self.editor.buttons)
 
     def draw_battle(self):
-        mouse = pygame.mouse.get_pos()
+        mouse = self._mouse_pos()
         self.renderer.draw(self.screen, self.battle, mouse, 1 / 60)
         if self.notice_t > 0:
             tab = pygame.Rect(W // 2 - 180, 80, 360, 28)
@@ -673,11 +819,28 @@ class App:
         if self.headless:
             return
         self.fullscreen = not self.fullscreen
-        flags = pygame.SCALED | (pygame.FULLSCREEN if self.fullscreen else 0)
+        if self.fullscreen:
+            info = pygame.display.Info()
+            size = (max(W, info.current_w), max(H, info.current_h))
+            flags = pygame.FULLSCREEN
+            self.canvas = self.canvas or pygame.Surface((W, H))
+            self.screen = self.canvas
+        elif self.scale != 1.0:
+            size = (int(W * self.scale), int(H * self.scale))
+            flags = 0
+            self.canvas = self.canvas or pygame.Surface((W, H))
+            self.screen = self.canvas
+        else:
+            size = (W, H)
+            flags = pygame.SCALED
+            self.canvas = None
         try:
-            self.screen = pygame.display.set_mode((W, H), flags)
+            self.window = pygame.display.set_mode(size, flags)
         except Exception:
-            self.screen = pygame.display.set_mode((W, H))
+            self.window = pygame.display.set_mode(size)
+        if self.canvas is None:
+            self.screen = self.window
+        self._update_view()
 
     def quit(self):
         pygame.quit()
@@ -697,28 +860,21 @@ class App:
         self.state = "title"
         self.draw()
         pygame.image.save(self.screen, os.path.join(outdir, "01_title.png"))
-        self.run = RunState(tutorial=False, girl_id=self.girl_id)
-        self.state = "deck"
-        self.editor = DeckEditor(self.run)
+        self.state = "level"
         self.draw()
-        pygame.image.save(self.screen, os.path.join(outdir, "02_deck.png"))
-        self.start_battle()
+        pygame.image.save(self.screen, os.path.join(outdir, "02_level.png"))
+        self.card_counts = {key: 1 for key in CARD_DEFS}
+        self.state = "cards"
+        self.draw()
+        pygame.image.save(self.screen, os.path.join(outdir, "03_cards.png"))
+        self.new_run(self.levels[self.level_index],
+                     [key for key in CARD_DEFS])
         for _ in range(170):
             self.battle.fx.update(1 / 60)
             self.battle.update(1 / 60, {"mvx": 0, "mvy": 0,
                                         "mouse": (W // 2, 300)})
         self.draw()
-        pygame.image.save(self.screen, os.path.join(outdir, "03_battle.png"))
-        # 直接跳到奖励画面
-        self.run.complete_room(True, 86, 0, 0, 80)
-        self.result = self.run.last_room
-        self.pending_boss = False
-        self.pending_module = False
-        self.reward_options = self.run.make_card_rewards(3, rare=True)
-        self.choice_mode = "card"
-        self.state = "reward"
-        self.draw()
-        pygame.image.save(self.screen, os.path.join(outdir, "04_reward.png"))
+        pygame.image.save(self.screen, os.path.join(outdir, "04_battle.png"))
         self.state = "end"
         self.run.victory = True
         self.draw()
@@ -730,8 +886,13 @@ def main(argv=None):
     ap.add_argument("--windowed", action="store_true")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--shots", action="store_true")
+    ap.add_argument("--resolution", choices=("1600x900", "1080p", "2k"),
+                    default="1600x900",
+                    help="窗口输出分辨率；1080p/2k 自动使用窗口模式")
     args = ap.parse_args(argv)
-    app = App(fullscreen=not args.windowed, headless=args.headless)
+    scale = {"1600x900": 1.0, "1080p": 1.2, "2k": 1.6}[args.resolution]
+    windowed = args.windowed or scale != 1.0
+    app = App(fullscreen=not windowed, headless=args.headless, scale=scale)
     if args.shots:
         app.make_shots(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))), "screenshots"))

@@ -22,7 +22,6 @@ class BattleFx:
             (events.BATTLE_CUT_RESULT, self._cut_result),
             (events.BATTLE_EDGE_CUT, self._edge_cut),
             (events.BATTLE_EDGE_BARRIER, self._edge_barrier),
-            (events.BATTLE_PARRY, self._parry),
             (events.BATTLE_LINK, self._link),
             (events.BATTLE_WEAK, self._weak),
             (events.BATTLE_WEAKEN_EDGE, self._weaken_edge),
@@ -125,14 +124,6 @@ class BattleFx:
                          BLUE, 0.4, 3)
         self.fx.add_text(dst.x, dst.y - dst.r - 12, "BARRIER",
                          BLUE, 14, 1.0)
-
-    def _parry(self, p):
-        src, n = p["src"], p["player"]
-        a = (src.x, src.y) if src else (n.x, n.y)
-        self.fx.add_spark(a, (n.x, n.y), GOLD, 0.32, 4)
-        self.fx.add_ring(n.x, n.y, 10, 90, GOLD, 0.4, 3)
-        self.fx.add_text(n.x, n.y - 42, "PARRY", GOLD, 20, 0.9)
-        self.fx.add_flash(0.08, GOLD, 6)
 
     def _link(self, p):
         a, b, angle = p["a"], p["b"], p["angle"]

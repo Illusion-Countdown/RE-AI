@@ -15,7 +15,6 @@
 | `BATTLE_CUT_RESULT` | `player, count` |
 | `BATTLE_EDGE_CUT` | `edge, dst` |
 | `BATTLE_EDGE_BARRIER` | `dst` |
-| `BATTLE_PARRY` | `edge, src, player` |
 | `BATTLE_LINK` | `a, b, angle` |
 | `BATTLE_WEAK` | `a, b, angle, label` |
 | `BATTLE_WEAKEN_EDGE` | `edge` |

@@ -7,6 +7,7 @@ from .actions import ActionsMixin
 from .gc import GcMixin
 from .player import PlayerMixin
 from .enemies import EnemiesMixin
+from memory_run.content.encounters import encounter_edges, encounter_nodes
 
 
 class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
@@ -128,7 +129,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
     def build_room(self):
         self.fracture_used = 0
         g = self.graph
-        specs = self.room["nodes"]
+        specs = encounter_nodes(self.room)
         by_id = {}
         for spec in specs:
             kind = spec["kind"]
@@ -144,22 +145,14 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                 n.hostile = False
                 n.targetable = False
                 n.r = 15
-            elif kind == "BOMB":
-                n.r = 22
-                n.data["destructor"] = True
-            elif kind in ("GC_CORE", "AUDITOR", "KERNEL"):
+            elif kind == "GC_CORE":
                 n.r = 40
-                n.data["boss"] = n.data.get("boss", kind.lower())
-                # KERNEL 的教程/房间文案明确允许“归零”通关；其它 Boss 保持免疫。
-                n.collectible = kind == "KERNEL"
-                n.immortal = kind != "KERNEL"
+                n.data["boss"] = n.data.get("boss", "gc")
+                # Boss 是强敌：可以被伤害击杀，但不能被一次 CUT 触发 GC 直接抹掉。
+                n.collectible = False
+                n.immortal = True
             elif kind == "PYLON":
                 n.r = 24
-            elif kind == "CRAWLER":
-                n.r = 26
-                n.data["necro"] = True
-            elif kind == "ERASER":
-                n.r = 32
             else:
                 n.r = 24 if n.max_hp < 100 else 28
             n.x = PLAY.x + spec["p"][0] * PLAY.w
@@ -182,13 +175,13 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         g.add_node(self.player_node)
         g.player = self.player_node
         # 边：允许重复，R04 的“两把锁”需要两条根引用
-        for a, b, kind in self.room["edges"]:
+        for a, b, kind in encounter_edges(self.room):
             if a in by_id and b in by_id:
                 g.add_edge(by_id[a], by_id[b], kind, unique=False)
-        self.add_reinforcements(by_id)
         g.time = 0.0
         self.by_id = by_id
-        self.root = by_id.get("scope")
+        self.root = by_id.get("scope") or next(
+            (n for n in g.nodes if n.kind == "ROOT"), None)
 
     def shuffle_room(self):
         self.pile = self.run.deck.room_pile(self.run.rng)

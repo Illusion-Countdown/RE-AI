@@ -8,7 +8,7 @@
 | [COLLABORATION.md](COLLABORATION.md) | 父子 Issue、队友互提需求、事件契约、@lead 边界、通知规则 |
 | [EVENT_NAMING.md](EVENT_NAMING.md) | 事件命名规则、公共注册表、Review 清单 |
 | [BATTLE_EVENTS.md](BATTLE_EVENTS.md) | 现有战斗事件 payload 契约、监听方与测试要求 |
-| [CONTENT.md](CONTENT.md) | 当前卡牌、模块、敌人、Boss、房间、经济、音频清单 |
+| [CONTENT.md](CONTENT.md) | 当前 5 张手牌、7 种敌人、自定义关卡、经济与测试清单 |
 | [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | 新功能一页式需求模板、A/B/C/D 拆单、验收写法 |
 | [LABELS.md](LABELS.md) | Issue / PR 类型标签与五级优先级规则 |
 | [DESIGN.md](DESIGN.md) | 原始设计稿与实现修订记录 |
@@ -20,7 +20,7 @@
 - 改协作/Issue/通知规则 → `COLLABORATION.md`
 - 新增/修改跨层事件名 → `EVENT_NAMING.md`
 - 新增/修改战斗事件 payload → `BATTLE_EVENTS.md`
-- 加卡/敌人/房间/模块 → `CONTENT.md`
+- 加卡/敌人/自定义关卡 → `CONTENT.md`
 - 提新玩法 → `FEATURE_REQUESTS.md`
 - 改标签/优先级 → `LABELS.md`
 - 改范围/版本 → 根目录 `ROADMAP.md` / `CHANGELOG.md`

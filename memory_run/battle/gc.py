@@ -116,7 +116,6 @@ class GcMixin:
         if self.erase_streak >= 3 and 3 not in self.cascade_marks:
             self.cascade_marks.add(3)
             self.work_used = max(0.0, self.work_used - 1)
-            self.run.shards += 1
             self.bus.emit(events.BATTLE_CASCADE, tier=3, player=self.player_node)
         if self.erase_streak >= 5 and 5 not in self.cascade_marks:
             self.cascade_marks.add(5)
@@ -125,7 +124,6 @@ class GcMixin:
             self.bus.emit(events.BATTLE_CASCADE, tier=5, player=self.player_node)
         if self.erase_streak >= 8 and 8 not in self.cascade_marks:
             self.cascade_marks.add(8)
-            self.run.shards += 2
             self.gc_dirty = True
             self.extra_gc = True
             self.clock.slow(0.35, 0.55)

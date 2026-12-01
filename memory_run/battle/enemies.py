@@ -2,51 +2,6 @@
 from .deps import *
 
 class EnemiesMixin:
-    def add_reinforcements(self, by_id):
-        """提高压力但不堆小怪：给编队补 WARD/PYLON 支援，而不是塞 MINION。"""
-        if self.room.get("tutorial") or self.room.get("boss"):
-            self.wave_left = 1 if int(self.room.get("danger", 1)) >= 8 else 0
-            return
-        danger = int(self.room.get("danger", 1))
-        parent = by_id.get("scope")
-        for n in self.graph.nodes:
-            if n.kind in ("SENTINEL", "ALLOCATOR"):
-                parent = n
-                break
-        if parent is None:
-            return
-        has_ward = any(n.kind == "WARD" for n in self.graph.nodes)
-        if danger >= 5 and not has_ward:
-            x = PLAY.centerx + PLAY.w * 0.22
-            y = PLAY.y + PLAY.h * 0.28
-            w = Node("WARD", x, y, "SUPPORT.WARD",
-                     hp=45 + danger * 6, r=18)
-            w.data["barrier"] = True
-            w.timers["atk"] = self.run.rng.uniform(0.8, 2.0)
-            w.timers["special"] = 2.0
-            w.hostile = True
-            w.targetable = True
-            w.spawn_t = 0.0
-            w.born_anim = 0.45
-            self.graph.add_node(w)
-            self.graph.add_edge(parent, w, STRONG, unique=False)
-            by_id["support_ward"] = w
-        if danger >= 8:
-            x = PLAY.centerx - PLAY.w * 0.24
-            y = PLAY.y + PLAY.h * 0.30
-            p = Node("PYLON", x, y, "SUPPORT.PYLON",
-                     hp=35 + danger * 4, r=17)
-            p.hostile = True
-            p.targetable = True
-            p.timers["atk"] = self.run.rng.uniform(0.8, 2.2)
-            p.spawn_t = 0.0
-            p.born_anim = 0.45
-            self.graph.add_node(p)
-            self.graph.add_edge(parent, p, STRONG, unique=False)
-            by_id["support_pylon"] = p
-        self.wave_left = 1 if danger >= 8 else 0
-        self.wave_t = 8.0
-
     def spawn_wave(self):
         if self.wave_left <= 0 or self.room.get("tutorial"):
             return
@@ -165,9 +120,6 @@ class EnemiesMixin:
             if n.data.get("boss"):
                 self.update_boss(n, dt)
                 continue
-            if n.kind in ("LUNGER", "EXECUTOR"):
-                self.update_melee(n, dt)
-                continue
             if n.kind == "MINION":
                 self.enemy_move(n, dt, 72.0, 175.0)
                 self.enemy_attack(n, dt, 2.2, 180, 4.0, RED)
@@ -210,43 +162,6 @@ class EnemiesMixin:
                 self.enemy_attack(n, dt, 2.8, 180, 5.0, AMBER, necro=True)
             elif n.kind == "ERASER":
                 self.enemy_attack(n, dt, 2.2, 240, 6.0, WHITE)
-
-    def update_melee(self, n, dt):
-        cfg = {
-            "LUNGER":   (150.0, 62.0, 0.45, 150.0, 10.0, 2.6),
-            "EXECUTOR": (85.0, 90.0, 0.85, 205.0, 24.0, 3.6),
-        }[n.kind]
-        speed, keep, windup, reach, dmg, period = cfg
-        edge = n.data.get("attack_edge")
-        if edge is not None and edge.alive:
-            n.data["attack_t"] = n.data.get("attack_t", 0.5) - dt
-            if n.data["attack_t"] <= 0:
-                self.graph.remove_edge(edge)
-                n.data["attack_edge"] = None
-                if self.state == "playing":
-                    self.damage_player(n.data.get("melee_dmg", dmg), force=True)
-                    self.bus.emit(events.BATTLE_MELEE_HIT, node=n,
-                                  player=self.player_node)
-            return
-        n.data["attack_edge"] = None
-        if n.data.get("windup", 0.0) > 0:
-            n.data["windup"] -= dt
-            if n.data["windup"] <= 0:
-                e = self.graph.add_edge(n, self.player_node, PARRY,
-                                        unique=False)
-                if e is not None:
-                    n.data["attack_edge"] = e
-                    n.data["attack_t"] = 0.5
-                    n.data["melee_dmg"] = dmg
-                    self.bus.emit(events.BATTLE_MELEE_TELEGRAPH, node=n)
-            return
-        self.enemy_move(n, dt, speed, keep)
-        n.timers["atk"] = n.timers.get("atk", 0.0) - dt
-        d = vdist(n.x, n.y, self.player_node.x, self.player_node.y)
-        if n.timers["atk"] <= 0 and d <= reach:
-            n.data["windup"] = windup
-            n.timers["atk"] = period * self.run.rng.uniform(0.9, 1.15)
-            self.bus.emit(events.BATTLE_MELEE_WINDUP, node=n)
 
     def enemy_move(self, n, dt, speed, keep):
         dx = self.player_node.x - n.x

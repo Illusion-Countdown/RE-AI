@@ -11,7 +11,7 @@
 RE-AI/
 ├─ memory_run/
 │  ├─ core/          Node / Edge / Graph / Card / Grid / Hand
-│  ├─ content/       AI 娘、数据结构（世界内容）、模块、Boss 规则、卡牌、房间、奖励池
+│  ├─ content/       AI 娘、数据结构（世界内容）、卡牌、敌人、自定义关卡、刷怪接口
 │  ├─ run/           远征状态、经济、商店
 │  ├─ battle/        core / input / actions / gc / player / enemies / clock
 │  ├─ ui/            app / render_* / screens / deckui / fx / battle_fx
@@ -80,17 +80,17 @@ python tools/architecture_test.py
 | 路径 | Owner | 内容 |
 |---|---|---|
 | `run.py` / `const.py` / `ui/app.py` | Lead | 入口、布局、状态机 |
-| `core/model.py` / `core/cards.py` | B | 引用图、卡牌、网格 |
-| `content/*` | A | 卡牌、敌人、房间、模块、奖励 |
-| `run/runstate.py` | A | 远征、经济、商店 |
-| `battle/*` | B | 卡牌动作、GC、敌人、Boss |
-| `ui/render*.py` | C | 战场、HUD、卡面、低画质 |
-| `ui/screens.py` / `ui/deckui.py` | C | 界面、整备、商店 |
-| `ui/fx.py` | C | 屏幕 FX |
-| `platform/audio.py` | D | 音频、设备切换 |
+| `core/model.py` / `core/cards.py` | A | 引用图、卡牌、网格 |
+| `content/encounters.py` | A | 刷怪、波次、房间敌人编成 |
+| `content/card_defs.py` / `content/pools.py` / `content/rooms.py` / `content/levels/*` | C | 手牌数据、房间排布、自定义关卡 |
+| `run/runstate.py` | C | 单局状态、经济、商店 |
+| `battle/*` | A | 卡牌动作、GC、敌人、Boss |
+| `ui/*` | B | 战场、HUD、界面、整备、商店、FX |
+| `platform/audio.py` | B | 音频、设备切换 |
 | `memory_run/events.py` | 公共注册表 + 总线 | 任何人可加事件名；Lead 只审格式/重复 |
-| `tools/*` | D | 测试、回归、性能 |
-| `docs/*` | D 汇总 | Owner 提供内容 |
+| `tools/level_editor.py` | C | 关卡编辑器 |
+| `tools/*_test.py` | 各 Owner | 战斗测试 A，UI/音频 B，内容 C，CI/验收 Lead |
+| `docs/*` | Lead 汇总 | Owner 提供内容；D 写世界观/叙事 |
 
 默认不改别人的目录。必须改时先和 Owner 确认。
 
@@ -98,13 +98,13 @@ python tools/architecture_test.py
 
 ## 4. 分工
 
-| 角色 | 负责 | 不看 |
-|---|---|---|
-| **A 内容与数值** | 卡牌、敌人、房间、模块、Boss 规则、商店、碎片、平衡、程序化生成 | 战斗实现、UI 绘制 |
-| **B 战斗与 AI** | 引用图、GC、卡牌动作、敌人、Boss、增援、可打性校验 | 内容数据、UI |
-| **C UI 与表现** | 渲染、HUD、整备、商店、拖拽、CUT 划线、FX、截图 | 战斗数值、内容表 |
-| **D 平台与 QA** | 音频、崩溃、测试、性能、CI、发布、文档汇总 | 玩法逻辑、UI 布局 |
-| **Lead** | 接口、`app.py`、`const.py`、合并、版本、验收 | 不替队友写整块 |
+| 角色 | 成员 | 负责 | 不看 |
+|---|---|---|---|
+| **A 战斗与测试** | ZxYxFz0721 | 引用图、GC、卡牌动作、敌人/Boss 机制、刷怪逻辑、战斗测试 | 房间排布、UI、美术、叙事 |
+| **B UI 与表现** | Aemeath-Y | 渲染、HUD、整备/商店界面、FX、音频、UI/音频测试 | 战斗规则、刷怪数量、经济数值 |
+| **C 内容与经济** | wzy071226 | 卡牌数据、房间排布、事件、商店/经济、关卡编辑器 | `battle/`、`ui/`、敌人 AI、文档 |
+| **D 角色与叙事** | mikusukia | 角色形象、美术、视觉规范、角色技能概念、世界观/剧情 | `battle/`、`ui/` 代码、文档索引 |
+| **Lead** | Illusion-Countdown | 文档、接口、`app.py`、`const.py`、CI、合并、验收 | 不替队友写整块 |
 
 协作 Issue 规则见 [`COLLABORATION.md`](COLLABORATION.md)：
 
@@ -119,30 +119,28 @@ python tools/architecture_test.py
 ## 5. 依赖
 
 ```text
-Lead 冻结接口
-  → B 保持 Battle 门面稳定
-    → A 继续加内容
-      → C 接只读状态做表现
-        → D 跑全量回归
-          → A 接程序化生成
+Lead 冻结接口与关卡 schema
+  → A 保持 Battle 门面与刷怪接口稳定
+    → C 用关卡编辑器产出房间/刷怪/事件
+      → B 接只读状态做表现与音频
+        → Lead 跑全量回归并验收
 ```
 
 硬依赖：
 
 | 需要 | 提供方 | 交付 |
 |---|---|---|
-| A 的世界生成 | B | `validate_encounter()` |
-| B 的战斗解耦 | A | Room/Enemy/Card schema |
-| C 的 HUD | B | Battle 只读字段 / 事件 |
-| B/C 的音效 | D | `audio.play()` / 注册表 |
-| A 的平衡 | D | 种子 CSV / 回归 |
-| 所有合并 | D | `run_all.py` 全绿 |
+| C 的关卡刷怪 | A | `content/encounters.py` schema |
+| A 的战斗数据 | C | 房间 JSON / 卡牌数据 |
+| B 的 HUD | A | Battle 只读字段 / 事件 |
+| B 的音效 | A | 战斗事件 |
+| 所有合并 | Lead | `run_all.py` 全绿 |
 
 关键路径只有三个阻塞点：
 
-1. Lead 的接口冻结
-2. B 的 Battle 门面
-3. D 的一键回归
+1. Lead 的接口与关卡 schema 冻结
+2. A 的 Battle 门面
+3. Lead 的一键回归
 
 ---
 

@@ -22,6 +22,14 @@ def main():
     app.draw()
     assert "plus_CUT" in app.ui and "minus_LOSSY" in app.ui
 
+    app.state = "level"
+    app.open_editor()
+    assert app.state == "editor" and app.editor_scene is not None
+    before = len(app.editor_scene.level["nodes"])
+    app.editor_scene._place((0.35, 0.45))
+    assert len(app.editor_scene.level["nodes"]) == before + 1
+    app.editor_scene.draw(app.screen)
+
     app.card_counts["CUT"] = 2
     app.card_counts["LOSSY"] = 1
     app.new_run(app.levels[0],

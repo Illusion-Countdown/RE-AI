@@ -119,7 +119,7 @@ python tools/level_editor.py --load memory_run/content/levels/custom_01.json
 python tools/level_editor.py --check
 ```
 
-编辑器支持放置、拖动、删除、数量、Boss 标记、手动 `STRONG` / `WEAK` 连边、保存/加载。
+编辑器支持快捷栏 + 背包选敌人、放置、拖动、删除、Boss 标记、手动 `STRONG` / `WEAK` 连边、保存/加载。游戏内从选关界面进入，也可以运行 `python run.py --editor`。
 
 ---
 

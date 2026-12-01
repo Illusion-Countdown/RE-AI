@@ -204,7 +204,9 @@ def draw_level_select(screen, levels, selected, t=0.0):
                               CYAN, size=22)
     buttons["back"] = button(screen, (1210, 660, 180, 58), "返回",
                              DIM, size=16)
-    blit_text(screen, "↑/↓ 或点击选择关卡  ·  python run.py --editor 编辑", (900, 610), 12, DIM2, mono=True)
+    buttons["editor"] = button(screen, (900, 738, 490, 48), "编辑当前关卡",
+                               GREEN, "选敌人 → 放到战场上 → 保存", size=18)
+    blit_text(screen, "↑/↓ 选择关卡  ·  也可以从标题进游戏后再点“编辑当前关卡”", (900, 610), 12, DIM2, mono=True)
     return buttons
 
 

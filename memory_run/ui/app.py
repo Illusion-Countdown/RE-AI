@@ -16,6 +16,7 @@ from memory_run.content.level_schema import load_levels
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import RunState
 from memory_run.ui.deckui import DeckEditor
+from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
     draw_title, draw_help, draw_pause, draw_end, button, draw_title_bg,
@@ -53,6 +54,7 @@ class App:
         self.level_index = 0
         self.card_counts = {key: 0 for key in CARD_DEFS}
         self.last_deck_keys = []
+        self.editor_scene = None
         self.run = None
         self.battle = None
         self.editor = None
@@ -257,6 +259,8 @@ class App:
             self.ev_level(ev)
         elif self.state == "cards":
             self.ev_cards(ev)
+        elif self.state == "editor":
+            self.ev_editor(ev)
         elif self.state == "deck":
             self.ev_deck(ev)
         elif self.state == "shop":
@@ -323,8 +327,31 @@ class App:
             elif k == "start":
                 self.card_counts = {key: 0 for key in CARD_DEFS}
                 self.state = "cards"
+            elif k == "editor":
+                self.open_editor()
             elif isinstance(k, int) and 0 <= k < len(self.levels):
                 self.level_index = k
+
+    def open_editor(self):
+        if not self.levels:
+            self.notice = "没有可编辑的关卡"
+            self.notice_t = 2.0
+            return
+        self.editor_scene = LevelEditorScene(self.levels[self.level_index])
+        self.state = "editor"
+
+    def ev_editor(self, ev):
+        if self.editor_scene is None:
+            self.state = "level"
+            return
+        if not self.editor_scene.handle(ev):
+            reload_needed = self.editor_scene.reload
+            self.editor_scene = None
+            if reload_needed:
+                self.levels = load_levels()
+                self.level_index = min(self.level_index,
+                                       max(0, len(self.levels) - 1))
+            self.state = "level"
 
     def ev_cards(self, ev):
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
@@ -638,6 +665,9 @@ class App:
         elif self.state == "cards":
             self.ui = draw_card_select(self.screen, self.card_counts,
                                        self.levels[self.level_index], self.t)
+        elif self.state == "editor" and self.editor_scene:
+            self.editor_scene.draw(self.screen)
+            self.ui = {}
         elif self.state == "deck":
             self.draw_deck()
         elif self.state == "shop":

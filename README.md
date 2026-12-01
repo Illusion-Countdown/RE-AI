@@ -90,7 +90,15 @@ python run.py --shots
 python run.py --editor
 ```
 
-在左侧选择敌人，左键放置，`Tab` 手动连 `STRONG/WEAK` 边，`Ctrl+S` 保存。也可以直接运行 `python tools/level_editor.py`。
+游戏内也可以从“选择自定义关卡”界面点“编辑当前关卡”，使用类似 Minecraft 的快捷栏和背包：
+
+- `1-9` 选择快捷栏；
+- `E` 打开敌人背包，点击一种敌人放进当前快捷栏；
+- 左键放置，右键删除；
+- `Tab` 切换放置/连边，`R` 切换 `STRONG/WEAK`；
+- `Ctrl+S` 保存。
+
+也可以直接运行 `python tools/level_editor.py`。
 
 如果音频设备异常：
 

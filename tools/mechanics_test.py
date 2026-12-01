@@ -262,35 +262,25 @@ print("melee parry ok")
 print("MECHANICS OK")
 pygame.quit()
 
-# ---------------------------------------------------------------- DeepSeek 复用（回收两次）
-b.run.girl_id = "deepseek"
-b.build_room()
-_card = b.deck.cards[0]
-b.card_uses.clear()
-b.reuse_extra = 0
-r1 = b.recycle_after_use(_card)
-assert r1 == "returned", "第一次使用应回收"
-r2 = b.recycle_after_use(_card)
-assert r2 == "returned", "DeepSeek 第二次使用仍应回收"
-assert b.reuse_extra == 1, "额外回收计数应 +1"
-r3 = b.recycle_after_use(_card)
-assert r3 == "retired", "第三次使用应退役"
+# ---------------------------------------------------------------- 单场使用次数（DeepSeek 无额外回收）
+from memory_run.core.cards import card_max_uses as _max_uses
 
-# 每房最多多回收 3 张
-b.build_room()
-b.reuse_extra = 3
-_c2 = b.deck.cards[min(1, len(b.deck.cards) - 1)]
-b.recycle_after_use(_c2)
-assert b.recycle_after_use(_c2) == "retired", "额外额度用完后只回收一次"
+# v0.6：#72 取消了 DeepSeek 的额外回收，所有角色统一按 CARD_USES 结算。
+assert not hasattr(b, "reuse_extra"), "DeepSeek 额外回收机制应已移除"
+assert (_max_uses(Card("CUT")), _max_uses(Card("CUT", up=True))) == (2, 3), "CUT 2 / CUT++ 3"
+assert (_max_uses(Card("CLIP")), _max_uses(Card("CLIP", up=True))) == (2, 2), "CLIP 2 / CLIP++ 2"
+assert _max_uses(Card("SWEEP")) == 2, "SWEEP 2"
+assert _max_uses(Card("LOSSY")) == 1, "有损（LOSSY）1 次"
 
-# 其他角色只回收一次
-b.run.girl_id = "claude"
-b.build_room()
-_c3 = b.deck.cards[0]
-b.card_uses.clear()
-b.recycle_after_use(_c3)
-assert b.recycle_after_use(_c3) == "retired", "其他角色第二次使用应退役"
-print("[ok] DeepSeek reuse")
+# DeepSeek 与其它角色一致：同一张牌第二次之后退役
+for _gid in ("deepseek", "claude"):
+    b.run.girl_id = _gid
+    b.build_room()
+    b.card_uses.clear()
+    _cut = next(c for c in b.deck.cards if c.key == "CUT")
+    assert b.recycle_after_use(_cut) == "returned", f"{_gid} 第一次应回收"
+    assert b.recycle_after_use(_cut) == "retired", f"{_gid} 第二次应退役"
+print("[ok] card uses / no DeepSeek reuse")
 
 # ---------------------------------------------------------------- Claude 裂纹
 from memory_run.core.cards import Card as _C

@@ -4,8 +4,8 @@ from memory_run.const import *
 PLAYER_R = 13
 WRITE_RANGE = 170
 DEFAULT_HP = {
-    "MINION": 24, "SENTINEL": 60, "CYCLER": 50, "ALLOCATOR": 70,
-    "WARD": 50, "BOMB": 20, "PYLON": 80,
+    "MINION": 24, "SENTINEL": 24, "CYCLER": 50, "ALLOCATOR": 70,
+    "WARD": 100, "BOMB": 20, "PYLON": 80,
     "QUANTIZER": 100, "GLITCH": 70, "CRAWLER": 100,
     "ERASER": 200, "GC_CORE": 600, "AUDITOR": 800, "KERNEL": 500,
     "LUNGER": 45, "EXECUTOR": 150,

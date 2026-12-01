@@ -138,6 +138,12 @@ class Grid:
         return None
 
 
+def card_max_uses(card):
+    """单场战斗可使用次数；和每房回收次数不是一回事。"""
+    d = CARD_DEFS[card.key]
+    return int(d.get("uses_up" if card.up else "uses", 2))
+
+
 class Deck:
     """网格 + 仓库（放不进网格的卡）。"""
 
@@ -149,12 +155,13 @@ class Deck:
 
     # ------------------------------------------------------------ 起始
     def start(self):
-        for key in ("CUT", "CUT", "LINK", "WEAK"):
+        # v0.6 TEST 初始牌组：单剪 / 连剪 / 横扫 / 硬链
+        for key in ("CUT", "CLIP", "SWEEP", "LINK"):
             self.cards.append(Card(key))
-        # 整齐地摆在左上角，给玩家一个干净的空网格
-        spots = [(0, 0), (0, 2), (0, 4), (2, 0)]
-        for card, (r, c) in zip(self.cards, spots):
-            self.grid.place(card, r, c, 0)
+        # 自动放进网格；4 张起始牌必须全部有锚点，否则战斗牌堆会少牌。
+        for card in self.cards:
+            if not self.grid.auto_place(card):
+                self.vault.append(card)
 
     def add(self, key, up=False, auto=True):
         card = Card(key, up)

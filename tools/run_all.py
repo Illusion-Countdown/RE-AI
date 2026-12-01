@@ -12,6 +12,7 @@ TESTS = [
     "feedback_test.py",
     "mechanics_test.py",
     "mechanics_extra_test.py",
+    "baseline_test.py",
     "rooms_test.py",
     "flow_test.py",
     "tutorial_test.py",
@@ -19,6 +20,8 @@ TESTS = [
     "drag_test.py",
     "tool_test.py",
     "audio_test.py",
+    "audio_cue_test.py",
+    "docs_sync_test.py",
 ]
 
 

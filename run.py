@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """启动《悬垂：内存远征》DANGLING RUN。
 
-    python run.py            全屏
-    python run.py --windowed 窗口
-    python run.py --windowed --resolution 1080p
+    python run.py             窗口 1920×1080
+    python run.py --fullscreen 无边框全屏
     python run.py --windowed --resolution 2k
-    python run.py --shots    无头生成截图
-    python run.py --editor   打开关卡编辑器
+    python run.py --shots     无头生成截图
+    python run.py --editor    打开关卡编辑器
 """
 import os
 import sys

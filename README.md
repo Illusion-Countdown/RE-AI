@@ -1,6 +1,6 @@
 # 悬垂：内存远征 / DANGLING RUN
 
-**单人实时卡牌肉鸽 · pygame-ce · 1600×900 · 全程序化美术与音频**
+**单人实时卡牌肉鸽 · pygame-ce · 原生 1920×1080 · 全程序化美术与音频**
 
 [![CI](https://github.com/Illusion-Countdown/RE-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Illusion-Countdown/RE-AI/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -67,10 +67,10 @@
 
 ```bat
 python -m pip install -r requirements.txt
-python run.py --windowed
+python run.py
 ```
 
-或双击 `gameStart.bat`。
+或双击 `start.bat`（`gameStart.bat` 也保留，内容相同）。
 
 窗口分辨率：
 
@@ -79,13 +79,15 @@ python run.py --windowed --resolution 1080p
 python run.py --windowed --resolution 2k
 ```
 
-游戏内部布局仍是 1600×900 逻辑坐标，1080P/2K 是窗口输出；全屏使用桌面分辨率，但按 16:9 等比缩放居中，两侧/上下留黑边，不拉伸画面。DeepSeek 的战斗角色在 1080P 输出下约 154px，在 2K 窗口下约 205px（同一套高清源）。
+游戏使用原生 1920×1080 逻辑坐标；2K 窗口按 1.333 输出，角色和 UI 使用同一套高清源。全屏按 16:9 等比缩放居中，两侧/上下留黑边，不拉伸画面。DeepSeek 的战斗角色在 1080P 下约 154px，在 2K 下约 205px。
 
-全屏运行：
+无边框全屏：
 
 ```bat
-python run.py
+python run.py --fullscreen
 ```
+
+默认窗口模式，避免切换桌面分辨率影响其他窗口；F11 可随时切换。
 
 无头生成截图：
 
@@ -105,6 +107,7 @@ python run.py --editor
 - `E` 打开敌人背包，点击一种敌人放进当前快捷栏；
 - 左键放置，右键删除；
 - `Tab` 切换放置/连边，`R` 切换 `STRONG/WEAK`；
+- `[` / `]` 切换波次，顶部 `+波/-波` 新增/删除后续波次；
 - `Ctrl+S` 保存。
 
 也可以直接运行 `python tools/level_editor.py`。

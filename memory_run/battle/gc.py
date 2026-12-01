@@ -245,7 +245,8 @@ class GcMixin:
             return
         if self.extra_waves:
             if self.wave_wait <= 0:
-                self.wave_wait = 1.5
+                nxt = self.extra_waves[0]
+                self.wave_wait = max(0.2, float(nxt.get("wait", 1.5)))
             return
         self.state = "clear"
         self.ending = "clear"

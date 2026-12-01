@@ -27,7 +27,7 @@ TITLE = "悬垂：内存远征  DANGLING RUN"
 
 
 class App:
-    def __init__(self, fullscreen=True, headless=False, scale=1.0):
+    def __init__(self, fullscreen=False, headless=False, scale=1.0):
         self.headless = headless
         self.scale = float(scale)
         if headless:
@@ -38,11 +38,11 @@ class App:
         pygame.init()
         pygame.display.set_caption(TITLE)
         self.fullscreen = fullscreen and not headless
-        # 全屏不拉伸：先铺满桌面，再把 1600×900 画布等比缩放居中，两侧/上下留黑边。
+        # 无边框全屏：不切换桌面分辨率，避免把其他窗口拉伸；画布等比居中。
         if self.fullscreen:
             info = pygame.display.Info()
             size = (max(W, info.current_w), max(H, info.current_h))
-            flags = pygame.FULLSCREEN
+            flags = pygame.NOFRAME
         elif self.scale != 1.0:
             size = (int(W * self.scale), int(H * self.scale))
             flags = 0
@@ -822,7 +822,7 @@ class App:
         if self.fullscreen:
             info = pygame.display.Info()
             size = (max(W, info.current_w), max(H, info.current_h))
-            flags = pygame.FULLSCREEN
+            flags = pygame.NOFRAME
             self.canvas = self.canvas or pygame.Surface((W, H))
             self.screen = self.canvas
         elif self.scale != 1.0:
@@ -884,15 +884,17 @@ class App:
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--windowed", action="store_true")
+    ap.add_argument("--fullscreen", action="store_true",
+                    help="无边框全屏；默认窗口 1920×1080")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--shots", action="store_true")
-    ap.add_argument("--resolution", choices=("1600x900", "1080p", "2k"),
-                    default="1600x900",
-                    help="窗口输出分辨率；1080p/2k 自动使用窗口模式")
+    ap.add_argument("--resolution", choices=("1080p", "2k"),
+                    default="1080p",
+                    help="窗口输出分辨率；1080p 为原生 1920×1080，2k 为 2560×1440")
     args = ap.parse_args(argv)
-    scale = {"1600x900": 1.0, "1080p": 1.2, "2k": 1.6}[args.resolution]
-    windowed = args.windowed or scale != 1.0
-    app = App(fullscreen=not windowed, headless=args.headless, scale=scale)
+    scale = {"1080p": 1.0, "2k": 4.0 / 3.0}[args.resolution]
+    app = App(fullscreen=args.fullscreen and not args.windowed,
+              headless=args.headless, scale=scale)
     if args.shots:
         app.make_shots(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))), "screenshots"))

@@ -204,6 +204,7 @@ def validate_level(data):
     seen = set()
     for i, edge in enumerate(edges):
         where = "edges[%d]" % i
+
         if isinstance(edge, dict):
             a, b, kind = edge.get("a"), edge.get("b"), edge.get("kind")
         elif isinstance(edge, (list, tuple)) and len(edge) >= 3:
@@ -229,6 +230,67 @@ def validate_level(data):
         if ekind not in EDGE_TYPES:
             errors.append("%s.kind 必须是 STRONG 或 WEAK（当前 %r）"
                           % (where, kind))
+
+    # ------------------------------------------------------------ 后续波次
+    waves = data.get("extra_waves", [])
+    if not isinstance(waves, list):
+        errors.append("extra_waves 必须是数组")
+        waves = []
+    for wi, wave in enumerate(waves):
+        where = "extra_waves[%d]" % wi
+        if not isinstance(wave, dict):
+            errors.append("%s 必须是对象" % where)
+            continue
+        wnodes = wave.get("nodes")
+        wids = set()
+        if not isinstance(wnodes, list) or not wnodes:
+            errors.append("%s.nodes 必须是非空数组" % where)
+        else:
+            for ni, spec in enumerate(wnodes):
+                nw = "%s.nodes[%d]" % (where, ni)
+                if not isinstance(spec, dict):
+                    errors.append("%s 必须是对象" % nw)
+                    continue
+                nid = spec.get("id")
+                if not isinstance(nid, str) or not nid.strip():
+                    errors.append("%s.id 必须是非空字符串" % nw)
+                elif nid in wids:
+                    errors.append("%s.id 重复: %s" % (nw, nid))
+                else:
+                    wids.add(nid)
+                kind = spec.get("kind")
+                if kind not in VALID_KINDS:
+                    errors.append("%s.kind 非法: %r" % (nw, kind))
+                if not _is_point(spec.get("p")):
+                    errors.append("%s.p 必须是两个 0..1 之间的数字" % nw)
+        wedges = wave.get("edges", [])
+        if not isinstance(wedges, list):
+            errors.append("%s.edges 必须是数组" % where)
+            continue
+        wseen = set()
+        for ei, edge in enumerate(wedges):
+            ew = "%s.edges[%d]" % (where, ei)
+            if isinstance(edge, dict):
+                a, b, kind = edge.get("a"), edge.get("b"), edge.get("kind")
+            elif isinstance(edge, (list, tuple)) and len(edge) >= 3:
+                a, b, kind = edge[0], edge[1], edge[2]
+            else:
+                errors.append("%s 必须是 [起点, 终点, 类型]" % ew)
+                continue
+            if not isinstance(a, str) or not isinstance(b, str):
+                errors.append("%s 的端点必须是节点 id 字符串" % ew)
+                continue
+            if a not in wids or b not in wids:
+                errors.append("%s 的端点不存在" % ew)
+                continue
+            if a == b:
+                errors.append("%s 不能是自环" % ew)
+            if (a, b) in wseen:
+                errors.append("%s 是重复边" % ew)
+            wseen.add((a, b))
+            ekind = kind.upper() if isinstance(kind, str) else kind
+            if ekind not in EDGE_TYPES:
+                errors.append("%s.kind 必须是 STRONG 或 WEAK" % ew)
 
     return errors
 
@@ -314,6 +376,52 @@ def normalize_level(data):
         edges.append([a, b, ekind])
     out["edges"] = edges
 
+    # ------------------------------------------------------------ 后续波次
+    waves = []
+    raw_waves = out.get("extra_waves")
+    for wi, wave in enumerate(raw_waves if isinstance(raw_waves, list) else []):
+        if not isinstance(wave, dict):
+            continue
+        wout = copy.deepcopy(wave)
+        wnodes = []
+        raw_wnodes = wave.get("nodes")
+        for i, spec in enumerate(raw_wnodes if isinstance(raw_wnodes, list) else []):
+            if not isinstance(spec, dict):
+                continue
+            node = copy.deepcopy(spec)
+            kind = str(node.get("kind") or "").strip().upper()
+            node["kind"] = kind
+            node["id"] = str(node.get("id") or "").strip() or "wave%d_%d" % (wi + 1, i + 1)
+            p = node.get("p")
+            node["p"] = ([float(p[0]), float(p[1])] if _is_point(p)
+                         else [0.5, 0.5])
+            if not isinstance(node.get("name"), str) or not node["name"].strip():
+                node["name"] = _default_name(kind, i)
+            hp = node.get("hp")
+            if _is_number(hp) and hp > 0:
+                node["hp"] = int(hp) if float(hp).is_integer() else float(hp)
+            elif kind in KEEP_ENEMIES:
+                node["hp"] = node_hp(kind)
+            wnodes.append(node)
+        wout["nodes"] = wnodes
+        wedges = []
+        for edge in (wave.get("edges") if isinstance(wave.get("edges"), list) else []):
+            if isinstance(edge, dict):
+                a, b, kind = edge.get("a"), edge.get("b"), edge.get("kind")
+            elif isinstance(edge, (list, tuple)) and len(edge) >= 3:
+                a, b, kind = edge[0], edge[1], edge[2]
+            else:
+                continue
+            if not isinstance(a, str) or not isinstance(b, str):
+                continue
+            ekind = kind.upper() if isinstance(kind, str) else ""
+            if ekind not in EDGE_TYPES:
+                ekind = "STRONG"
+            wedges.append([a, b, ekind])
+        wout["edges"] = wedges
+        waves.append(wout)
+    out["extra_waves"] = waves
+
     return out
 
 
@@ -343,6 +451,7 @@ def new_level(code=DEFAULT_CODE, title=None, cn=None, zone=0, danger=1,
             "name": "SCOPE",
         }],
         "edges": [],
+        "extra_waves": [],
     })
     return out
 

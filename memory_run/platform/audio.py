@@ -216,6 +216,21 @@ def _build():
     s["anchor"] = _chord([392, 523, 659], 0.42, 0.30, decay=2.6, gap=0.05)
     s["warn"] = _sweep(220, 180, 0.32, 0.30, "square", decay=2.4, noise=0.10)
 
+    # ---------------------------------------------------------- 第一波机制音效
+    # 触发点由 UI/战斗层调用 play("<名字>")；本层只负责合成音色。
+    s["shield_up"] = _chord([660, 990, 1320], 0.34, 0.28, decay=3.0, gap=0.02)
+    s["shield_hit"] = _sweep(900, 520, 0.10, 0.30, "tri", decay=6.0, noise=0.25)
+    s["shield_break"] = _sweep(520, 180, 0.35, 0.40, "square", decay=3.0,
+                               noise=0.45)
+    s["boss_phase"] = _chord([110, 165, 220, 440], 1.00, 0.44, decay=1.6,
+                             gap=0.10)
+    s["boss_invuln"] = _sweep(150, 150, 0.12, 0.30, "square", decay=8.0,
+                              noise=0.50)
+    s["ring_warn"] = _sweep(300, 900, 0.50, 0.26, "tri", decay=2.0)
+    s["ring_fire"] = _sweep(140, 60, 0.40, 0.50, "saw", decay=2.6, noise=0.40)
+    s["core_burst"] = _sweep(60, 24, 1.00, 0.55, "saw", decay=1.5, noise=0.60)
+    s["pylon_down"] = _chord([330, 247, 165], 0.50, 0.34, decay=2.2, gap=0.06)
+
 
 def toggle_mute():
     global _muted

@@ -34,7 +34,8 @@ def main():
     a.new_run(False)
     a.draw()
     ed = a.editor
-    card = next(c for c in ed.run.deck.cards if c.key == "WEAK")
+    # v0.6 初始牌组是 CUT / CLIP / SWEEP / LINK，不再有 WEAK
+    card = next(c for c in ed.run.deck.cards if c.key == "LINK")
     r = next(r for r, c in ed.tray_rects if c is card)
     cell = (3, 4)
     target = (ed.grid_rect.x + int((cell[1] + 0.5) * ed.cell),
@@ -67,9 +68,12 @@ def main():
     a.handle_event(move(ps))
     a.handle_event(up(ps))
     assert not e.alive, "CUT drag did not cut the target edge"
-    assert b.state == "clear", b.state
+    # #72 起 R01 有第二波：清掉第一波后 state 仍是 playing，等 1.5 秒刷下一波。
+    assert not any(n.alive and n.hostile for n in b.graph.nodes), "第一波应已清空"
+    assert b.extra_waves, "R01 应还有后续波次待刷"
 
-    # CUT++ 拖拽必须走 edges_on_path，一次结算两条边，而不是只取落点一条。
+    # CUT++ 改为「使用次数升级」（CUT 2 次 / CUT++ 3 次），不再双剪：
+    # 划过多条边时也只结算第一条。
     a.new_run(True)
     a.run.step = 1  # T2 的环
     a.start_battle()
@@ -93,7 +97,7 @@ def main():
     a.handle_event(move(s2))
     a.handle_event(up(s2))
     dead = [e for e in edges if not e.alive]
-    assert len(dead) == 2, f"CUT++ should cut exactly 2 edges, got {len(dead)}"
+    assert len(dead) == 1, f"CUT++ 每次只剪 1 条边，实际剪掉 {len(dead)} 条"
     print("SINGLE DRAG + CUT++ OK")
     pygame.quit()
 

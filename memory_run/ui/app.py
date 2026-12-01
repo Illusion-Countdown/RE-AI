@@ -38,25 +38,30 @@ class App:
         pygame.init()
         pygame.display.set_caption(TITLE)
         self.fullscreen = fullscreen and not headless
-        flags = pygame.SCALED
+        # 全屏不拉伸：先铺满桌面，再把 1600×900 画布等比缩放居中，两侧/上下留黑边。
         if self.fullscreen:
-            flags |= pygame.FULLSCREEN
-        # 窗口模式可以输出 1080P / 2K；内部布局仍按 1600×900 绘制。
-        if self.scale != 1.0 and not self.fullscreen:
+            info = pygame.display.Info()
+            size = (max(W, info.current_w), max(H, info.current_h))
+            flags = pygame.FULLSCREEN
+        elif self.scale != 1.0:
+            size = (int(W * self.scale), int(H * self.scale))
             flags = 0
-        size = ((int(W * self.scale), int(H * self.scale))
-                if self.scale != 1.0 and not self.fullscreen else (W, H))
+        else:
+            size = (W, H)
+            flags = pygame.SCALED
         try:
             self.window = pygame.display.set_mode(size, flags)
         except Exception:
-            self.window = pygame.display.set_mode((W, H))
+            self.window = pygame.display.set_mode((W, H), pygame.SCALED)
             self.scale = 1.0
+            self.fullscreen = False
         self.canvas = None
-        if self.scale != 1.0:
+        if self.fullscreen or self.scale != 1.0:
             self.canvas = pygame.Surface((W, H))
             self.screen = self.canvas
         else:
             self.screen = self.window
+        self._update_view()
         self.audio_ok = audio.init()
         audio.play("gcstart", 0.38, gap=0)
         self.clock = pygame.time.Clock()
@@ -239,29 +244,51 @@ class App:
         self.editor.say("教程奖励：纠错码 ×1，碎片 +1。调整卡组后出发。")
 
     # ================================================================ 输入
+    def _update_view(self):
+        """计算画布在窗口中的等比缩放尺寸和黑边偏移。"""
+        if self.canvas is None:
+            self.view_scale = 1.0
+            self.view_offset = (0, 0)
+            self.view_size = (W, H)
+            return
+        ww, wh = self.window.get_size()
+        s = min(ww / float(W), wh / float(H))
+        vw, vh = max(1, int(round(W * s))), max(1, int(round(H * s)))
+        self.view_scale = s
+        self.view_size = (vw, vh)
+        self.view_offset = ((ww - vw) // 2, (wh - vh) // 2)
+
     def _map_event(self, ev):
-        """把 1080P/2K 窗口坐标映射回 1600×900 逻辑坐标。"""
-        if self.scale == 1.0 or not hasattr(ev, "dict"):
+        """把窗口坐标映射回 1600×900 逻辑坐标（扣除黑边）。"""
+        if self.canvas is None or not hasattr(ev, "dict"):
             return ev
         data = dict(ev.dict)
+        ox, oy = self.view_offset
         if "pos" in data:
-            data["pos"] = (int(data["pos"][0] / self.scale),
-                           int(data["pos"][1] / self.scale))
+            data["pos"] = (int((data["pos"][0] - ox) / self.view_scale),
+                           int((data["pos"][1] - oy) / self.view_scale))
         if "rel" in data:
-            data["rel"] = (int(data["rel"][0] / self.scale),
-                           int(data["rel"][1] / self.scale))
+            data["rel"] = (int(data["rel"][0] / self.view_scale),
+                           int(data["rel"][1] / self.view_scale))
         return pygame.event.Event(ev.type, data)
 
     def _mouse_pos(self):
         pos = pygame.mouse.get_pos()
-        if self.scale == 1.0:
+        if self.canvas is None:
             return pos
-        return (int(pos[0] / self.scale), int(pos[1] / self.scale))
+        ox, oy = self.view_offset
+        return (int((pos[0] - ox) / self.view_scale),
+                int((pos[1] - oy) / self.view_scale))
 
     def _present(self):
         if self.canvas is not None:
-            pygame.transform.smoothscale(self.canvas, self.window.get_size(),
-                                         self.window)
+            self.window.fill((0, 0, 0))
+            if self.view_size == (W, H):
+                self.window.blit(self.canvas, self.view_offset)
+            else:
+                scaled = pygame.transform.smoothscale(self.canvas,
+                                                      self.view_size)
+                self.window.blit(scaled, self.view_offset)
         pygame.display.flip()
 
     def handle_event(self, ev):
@@ -792,23 +819,28 @@ class App:
         if self.headless:
             return
         self.fullscreen = not self.fullscreen
-        if self.canvas is not None:
-            size = (W, H) if self.fullscreen else (int(W * self.scale),
-                                                   int(H * self.scale))
-            flags = pygame.FULLSCREEN if self.fullscreen else 0
-            try:
-                self.window = pygame.display.set_mode(size, flags)
-            except Exception:
-                self.window = pygame.display.set_mode(size)
+        if self.fullscreen:
+            info = pygame.display.Info()
+            size = (max(W, info.current_w), max(H, info.current_h))
+            flags = pygame.FULLSCREEN
+            self.canvas = self.canvas or pygame.Surface((W, H))
             self.screen = self.canvas
-            return
-        flags = pygame.SCALED | (pygame.FULLSCREEN if self.fullscreen else 0)
+        elif self.scale != 1.0:
+            size = (int(W * self.scale), int(H * self.scale))
+            flags = 0
+            self.canvas = self.canvas or pygame.Surface((W, H))
+            self.screen = self.canvas
+        else:
+            size = (W, H)
+            flags = pygame.SCALED
+            self.canvas = None
         try:
-            self.screen = pygame.display.set_mode((W, H), flags)
-            self.window = self.screen
+            self.window = pygame.display.set_mode(size, flags)
         except Exception:
-            self.screen = pygame.display.set_mode((W, H))
-            self.window = self.screen
+            self.window = pygame.display.set_mode(size)
+        if self.canvas is None:
+            self.screen = self.window
+        self._update_view()
 
     def quit(self):
         pygame.quit()

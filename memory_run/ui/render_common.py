@@ -2,6 +2,7 @@
 """战斗渲染：引用图、AI 娘、卡牌 HUD、画质降级与全屏特效。"""
 import math
 import os
+import re
 import random
 
 import pygame
@@ -121,6 +122,7 @@ _PET_IMG = {}
 _PET_SCALED = {}
 _PET_STRIPS = {}
 _FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4}
+_FRAME_TAG = re.compile(r"_x(\d+)$")
 
 
 def _pet_image(gid):
@@ -155,20 +157,60 @@ def _pet_scaled(gid, h):
     return surf
 
 
+def _declared_frames(stem):
+    """文件名尾部 _xN 声明帧数，例如 deepseek_front_x4 -> 4。"""
+    m = _FRAME_TAG.search(stem)
+    if not m:
+        return None
+    try:
+        n = int(m.group(1))
+    except ValueError:
+        return None
+    return n if n > 0 else None
+
+
+def _strip_source(gid, pose):
+    """解析条带文件：优先 <gid>_<pose>_xN.png（N 为声明帧数），否则旧的 <gid>_<pose>.png。
+
+    返回 (path, frames)；找不到返回 (None, 0)。
+    """
+    stem = "%s_%s" % (gid, pose)
+    folder = os.path.join(_ASSET_DIR, "frames")
+    best = None
+    if os.path.isdir(folder):
+        for fn in os.listdir(folder):
+            if not fn.lower().endswith(".png"):
+                continue
+            if not fn.startswith(stem + "_x"):
+                continue
+            n = _declared_frames(os.path.splitext(fn)[0])
+            if n and (best is None or n > best[1]):
+                best = (os.path.join(folder, fn), n)
+    if best is not None:
+        return best
+    plain = os.path.join(folder, stem + ".png")
+    if os.path.exists(plain):
+        return plain, _FRAME_COUNT.get(pose, 3)
+    return None, 0
+
+
 def _pet_strip(gid, pose, h, flip=False):
-    """动作帧序列（横向 N 帧），返回 (surface, 单帧宽)。"""
-    key = (gid, pose, h, flip)
+    """动作帧序列（横向 N 帧），返回 (surface, 单帧宽, 帧数)。
+
+    帧数优先由文件名 `_xN` 声明；旧资源没有后缀时沿用 _FRAME_COUNT 默认值。
+    """
+    path, n = _strip_source(gid, pose)
+    if not path or n <= 0:
+        return None
+    key = (gid, path, h, flip)
     hit = _PET_STRIPS.get(key)
     if hit is not None:
         return hit
-    path = os.path.join(_ASSET_DIR, "frames", "%s_%s.png" % (gid, pose))
-    if not os.path.exists(path):
-        return None
     try:
         img = pygame.image.load(path).convert_alpha()
     except Exception:
         return None
-    n = _FRAME_COUNT.get(pose, 3)
+    n = max(1, min(int(n), img.get_width()))
     fw = max(1, img.get_width() // n)
     nw = max(1, int(round(fw * h / max(1, img.get_height()))))
     target = (nw * n, h)
@@ -178,8 +220,15 @@ def _pet_strip(gid, pose, h, flip=False):
         surf = pygame.transform.scale(img, target)
     if flip:
         surf = pygame.transform.flip(surf, True, False)
-    _PET_STRIPS[key] = (surf, nw)
+    _PET_STRIPS[key] = (surf, nw, n)
     return _PET_STRIPS[key]
+
+
+def _clear_pet_cache():
+    """测试/热重载用：清空立绘与条带缓存。"""
+    _PET_IMG.clear()
+    _PET_SCALED.clear()
+    _PET_STRIPS.clear()
 
 
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
@@ -233,9 +282,8 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
                            max(3, int(16 * s)))
         return
-    strip, fw = got
-    n = _FRAME_COUNT.get(pose, 3)
-    idx = int(t * fps) % n
+    strip, fw, n = got
+    idx = int(t * fps) % max(1, n)
     if not moving and facing in ("left", "right"):
         idx = int(t * fps) % 2
     frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))

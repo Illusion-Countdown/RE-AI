@@ -5,6 +5,7 @@
 | 文档 | 用途 |
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 代码结构、分层规则、文件所有权、接口、测试、提交流程 |
+| [2K_MIGRATION.md](2K_MIGRATION.md) | 2K 迁移的坐标基准、公共常量、启动参数、输入映射、合并顺序与验收 |
 | [COLLABORATION.md](COLLABORATION.md) | 父子 Issue、队友互提需求、事件契约、@lead 边界、通知规则 |
 | [EVENT_NAMING.md](EVENT_NAMING.md) | 事件命名规则、公共注册表、Review 清单 |
 | [BATTLE_EVENTS.md](BATTLE_EVENTS.md) | 现有战斗事件 payload 契约、监听方与测试要求 |
@@ -17,6 +18,7 @@
 ## 维护约定
 
 - 改代码结构/所有权/流程 → `DEVELOPMENT.md`
+- 改分辨率/缩放/坐标基准 → `2K_MIGRATION.md`
 - 改协作/Issue/通知规则 → `COLLABORATION.md`
 - 新增/修改跨层事件名 → `EVENT_NAMING.md`
 - 新增/修改战斗事件 payload → `BATTLE_EVENTS.md`

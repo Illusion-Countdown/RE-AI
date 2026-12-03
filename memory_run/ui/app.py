@@ -38,29 +38,25 @@ class App:
         pygame.init()
         pygame.display.set_caption(TITLE)
         self.fullscreen = fullscreen and not headless
-        # 无边框全屏：不切换桌面分辨率，避免把其他窗口拉伸；画布等比居中。
+        # 画布固定 2560×1440；窗口只负责等比显示，不切换桌面分辨率。
         if self.fullscreen:
             info = pygame.display.Info()
-            size = (max(W, info.current_w), max(H, info.current_h))
+            size = (info.current_w or W, info.current_h or H)
             flags = pygame.NOFRAME
-        elif self.scale != 1.0:
-            size = (int(W * self.scale), int(H * self.scale))
-            flags = 0
         else:
-            size = (W, H)
-            flags = pygame.SCALED
+            # 窗口模式按屏幕尺寸收缩，避免窗口超出屏幕。
+            self.scale = self._fit_scale(self.scale)
+            size = (max(1, int(W * self.scale)), max(1, int(H * self.scale)))
+            flags = 0
         try:
             self.window = pygame.display.set_mode(size, flags)
         except Exception:
-            self.window = pygame.display.set_mode((W, H), pygame.SCALED)
+            self.window = pygame.display.set_mode((W, H))
             self.scale = 1.0
             self.fullscreen = False
-        self.canvas = None
-        if self.fullscreen or self.scale != 1.0:
-            self.canvas = pygame.Surface((W, H))
-            self.screen = self.canvas
-        else:
-            self.screen = self.window
+        # 始终先画到逻辑画布，再由 _present() 等比缩放 + 黑边输出。
+        self.canvas = pygame.Surface((W, H))
+        self.screen = self.canvas
         self._update_view()
         self.audio_ok = audio.init()
         audio.play("gcstart", 0.38, gap=0)
@@ -244,6 +240,16 @@ class App:
         self.editor.say("教程奖励：纠错码 ×1，碎片 +1。调整卡组后出发。")
 
     # ================================================================ 输入
+    def _fit_scale(self, scale):
+        """窗口模式下把输出缩放限制在屏幕内；全屏不受影响。"""
+        if self.headless:
+            return scale
+        info = pygame.display.Info()
+        if info.current_w > 0 and info.current_h > 0:
+            return min(scale, info.current_w / float(W),
+                       info.current_h / float(H))
+        return scale
+
     def _update_view(self):
         """计算画布在窗口中的等比缩放尺寸和黑边偏移。"""
         if self.canvas is None:
@@ -259,7 +265,7 @@ class App:
         self.view_offset = ((ww - vw) // 2, (wh - vh) // 2)
 
     def _map_event(self, ev):
-        """把窗口坐标映射回 1600×900 逻辑坐标（扣除黑边）。"""
+        """把窗口坐标映射回 2560×1440 逻辑坐标（扣除黑边）。"""
         if self.canvas is None or not hasattr(ev, "dict"):
             return ev
         data = dict(ev.dict)
@@ -281,14 +287,13 @@ class App:
                 int((pos[1] - oy) / self.view_scale))
 
     def _present(self):
-        if self.canvas is not None:
-            self.window.fill((0, 0, 0))
-            if self.view_size == (W, H):
-                self.window.blit(self.canvas, self.view_offset)
-            else:
-                scaled = pygame.transform.smoothscale(self.canvas,
-                                                      self.view_size)
-                self.window.blit(scaled, self.view_offset)
+        self.window.fill((0, 0, 0))
+        if self.view_size == (W, H):
+            self.window.blit(self.canvas, self.view_offset)
+        else:
+            # 最近邻缩放：2K 1:1 与 1080p 0.75 都不引入双线性模糊。
+            scaled = pygame.transform.scale(self.canvas, self.view_size)
+            self.window.blit(scaled, self.view_offset)
         pygame.display.flip()
 
     def handle_event(self, ev):
@@ -821,25 +826,16 @@ class App:
         self.fullscreen = not self.fullscreen
         if self.fullscreen:
             info = pygame.display.Info()
-            size = (max(W, info.current_w), max(H, info.current_h))
+            size = (info.current_w or W, info.current_h or H)
             flags = pygame.NOFRAME
-            self.canvas = self.canvas or pygame.Surface((W, H))
-            self.screen = self.canvas
-        elif self.scale != 1.0:
-            size = (int(W * self.scale), int(H * self.scale))
-            flags = 0
-            self.canvas = self.canvas or pygame.Surface((W, H))
-            self.screen = self.canvas
         else:
-            size = (W, H)
-            flags = pygame.SCALED
-            self.canvas = None
+            self.scale = self._fit_scale(self.scale)
+            size = (max(1, int(W * self.scale)), max(1, int(H * self.scale)))
+            flags = 0
         try:
             self.window = pygame.display.set_mode(size, flags)
         except Exception:
             self.window = pygame.display.set_mode(size)
-        if self.canvas is None:
-            self.screen = self.window
         self._update_view()
 
     def quit(self):
@@ -883,17 +879,18 @@ class App:
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--windowed", action="store_true")
+    ap.add_argument("--windowed", action="store_true",
+                    help="窗口模式；默认无边框全屏")
     ap.add_argument("--fullscreen", action="store_true",
-                    help="无边框全屏；默认窗口 1920×1080")
+                    help="兼容旧参数；默认已经是无边框全屏")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--shots", action="store_true")
-    ap.add_argument("--resolution", choices=("1080p", "2k"),
-                    default="1080p",
-                    help="窗口输出分辨率；1080p 为原生 1920×1080，2k 为 2560×1440")
+    ap.add_argument("--resolution", choices=("2k", "1080p"),
+                    default="2k",
+                    help="窗口输出分辨率；2k 为 2560×1440 原生，1080p 为 0.75 等比缩放")
     args = ap.parse_args(argv)
-    scale = {"1080p": 1.0, "2k": 4.0 / 3.0}[args.resolution]
-    app = App(fullscreen=args.fullscreen and not args.windowed,
+    scale = {"2k": 1.0, "1080p": 0.75}[args.resolution]
+    app = App(fullscreen=not args.windowed,
               headless=args.headless, scale=scale)
     if args.shots:
         app.make_shots(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(

@@ -130,7 +130,8 @@ class InputMixin:
             return
         self.necro_bomb_used = True
         self.deck.grid.dead.pop()
-        self.explode(self.player_node.x, self.player_node.y, 230, 60, MAGENTA)
+        self.explode(self.player_node.x, self.player_node.y, ws(230),
+                     60, MAGENTA)
         self.work_used = max(0.0, self.work_used - 2)
         self.toast("坏死引爆：消耗 1 个坏死格")
         self.bus.emit(events.BATTLE_NECRO_BOMB, player=self.player_node)
@@ -153,7 +154,7 @@ class InputMixin:
         if self.edge_drag and self.aim:
             if not self.slash:
                 self.slash = [self.edge_drag]
-            if vdist(self.slash[-1][0], self.slash[-1][1], pos[0], pos[1]) >= 6:
+            if vdist(self.slash[-1][0], self.slash[-1][1], pos[0], pos[1]) >= ws(6):
                 self.slash.append(pos)
                 if len(self.slash) > 64:
                     self.slash.pop(1)
@@ -222,7 +223,7 @@ class InputMixin:
             a = self.edge_drag
             path = list(self.slash)
             if len(path) < 2 or vdist(path[-1][0], path[-1][1],
-                                      pos[0], pos[1]) > 4:
+                                      pos[0], pos[1]) > ws(4):
                 path.append(pos)
             self.edge_drag = None
             self.slash = []
@@ -254,10 +255,10 @@ class InputMixin:
                 for i in range(len(path) - 1):
                     mx = (path[i][0] + path[i + 1][0]) / 2
                     my = (path[i][1] + path[i + 1][1]) / 2
-                    if e.hit_test(mx, my, 12):
+                    if e.hit_test(mx, my, ws(12)):
                         first = i
                         break
-            if first is None and e.hit_test(path[-1][0], path[-1][1], 16):
+            if first is None and e.hit_test(path[-1][0], path[-1][1], ws(16)):
                 # 拖拽终点直接落在边上：没有穿越段时也要算命中。
                 first = max(0, len(path) - 2)
             if first is not None:
@@ -270,7 +271,7 @@ class InputMixin:
         for e in self.graph.edges:
             if not e.alive:
                 continue
-            if e.segment_cross(a, b) or e.hit_test(b[0], b[1], 16):
+            if e.segment_cross(a, b) or e.hit_test(b[0], b[1], ws(16)):
                 out.append(e)
         out.sort(key=lambda e: vdist(e.src.x, e.src.y, b[0], b[1]))
         return out

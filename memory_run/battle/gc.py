@@ -79,10 +79,10 @@ class GcMixin:
             return
         if self.run.has("exception") and not self.exception_used:
             self.exception_used = True
-            self.pending_explosions.append((x, y, 150, 0, "exception"))
+            self.pending_explosions.append((x, y, ws(150), 0, "exception"))
             self.toast("异常捕获：第一次析构伤害被吃掉")
         else:
-            self.pending_explosions.append((x, y, 160, 26, "dtor"))
+            self.pending_explosions.append((x, y, ws(160), 26, "dtor"))
 
     def kill_node(self, n, source=None):
         if n is None or not n.alive:
@@ -162,7 +162,7 @@ class GcMixin:
         """按当前子树大小和深度缩放；清掉子节点后半径会下降。"""
         base = n.r * 4.5
         radius = base * (1.0 + 0.85 * count + 1.0 * max_depth)
-        return min(780.0, radius)
+        return min(wf(780.0), radius)
 
     def shock_damage(self, count, max_depth, dist, radius):
         base = 4.0 + min(12.0, 0.9 * count + 2.0 * max_depth)
@@ -172,10 +172,10 @@ class GcMixin:
     def apply_shockwave(self, n, count, max_depth):
         radius = self.shock_radius(n, count, max_depth)
         dist = vdist(n.x, n.y, self.player_node.x, self.player_node.y)
-        color = WHITE if radius > 500 else CYAN
+        color = WHITE if radius > wf(500) else CYAN
         # GC 环本身就是冲击波：从节点半径扩到冲击半径
         self.bus.emit(events.BATTLE_GC_SHOCKWAVE, node=n, radius=radius,
-                      color=color, big=radius > 360)
+                      color=color, big=radius > wf(360))
         if self.state != "playing" or dist > radius:
             return
         dmg = self.shock_damage(count, max_depth, dist, radius)

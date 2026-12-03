@@ -74,7 +74,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.write_cd = 0.0
         self.hp = run.hp
         self.max_hp = run.max_hp
-        self.speed = run.speed
+        self.speed = wf(run.speed)
         self.iframe = 0.0
         self.dash_cd = 0.0
         self.dash_t = 0.0
@@ -144,17 +144,17 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                 n.collectible = False
                 n.hostile = False
                 n.targetable = False
-                n.r = 15
+                n.r = ws(15)
             elif kind == "GC_CORE":
-                n.r = 40
+                n.r = ws(40)
                 n.data["boss"] = n.data.get("boss", "gc")
                 # Boss 是强敌：可以被伤害击杀，但不能被一次 CUT 触发 GC 直接抹掉。
                 n.collectible = False
                 n.immortal = True
             elif kind == "PYLON":
-                n.r = 24
+                n.r = ws(24)
             else:
-                n.r = 24 if n.max_hp < 100 else 28
+                n.r = ws(24) if n.max_hp < 100 else ws(28)
             n.x = PLAY.x + spec["p"][0] * PLAY.w
             n.y = PLAY.y + spec["p"][1] * PLAY.h
             n.spawn_t = 0.0
@@ -166,7 +166,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             by_id[spec["id"]] = n
             g.add_node(n)
         # 玩家是一个真实节点（LINK 的起点、WRITE 的源）
-        self.player_node = Node("PLAYER", PLAY.centerx, PLAY.bottom - 120,
+        self.player_node = Node("PLAYER", PLAY.centerx, PLAY.bottom - ws(120),
                                 self.run.girl["name"], hp=self.hp, r=PLAYER_R)
         self.player_node.immortal = True
         self.player_node.collectible = False
@@ -250,11 +250,11 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
     def deck(self):
         return self.run.deck
 
-    def node_at(self, x, y, pad=8):
-        return self.graph.pick_at(x, y, pad)
+    def node_at(self, x, y, pad=None):
+        return self.graph.pick_at(x, y, ws(8) if pad is None else pad)
 
-    def edge_at(self, x, y, tol=13):
-        return self.graph.edge_at(x, y, tol)
+    def edge_at(self, x, y, tol=None):
+        return self.graph.edge_at(x, y, ws(13) if tol is None else tol)
 
     def quality(self):
         q = self.run.quality(self.work_used) - self.quality_drain - self.quality_penalty

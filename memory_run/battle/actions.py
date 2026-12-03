@@ -153,7 +153,8 @@ class ActionsMixin:
         if key == "ECC":
             return self.do_ecc(2 if up else 1)
         if key == "LOSSY":
-            self.explode(target[0], target[1], 180, 120 if up else 80, GOLD)
+            self.explode(target[0], target[1], ws(180),
+                         120 if up else 80, GOLD)
             added = self.run.add_dead_cells(3 if up else 2)
             if added:
                 self.toast(f"有损爆发：永久毁掉 {added} 个空闲格")
@@ -279,7 +280,7 @@ class ActionsMixin:
             return min(seg_point_dist(point[0], point[1], pts[i][0], pts[i][1],
                                       pts[i + 1][0], pts[i + 1][1])
                        for i in range(len(pts) - 1))
-        edges = [e for e in self.graph.edges if e.alive and edist(e) < 155]
+        edges = [e for e in self.graph.edges if e.alive and edist(e) < ws(150)]
         edges.sort(key=edist)
         cut = 0
         for e in edges[:limit]:
@@ -334,7 +335,8 @@ class ActionsMixin:
         self.clock.add_hitstop(0.02)
         self.bus.emit(events.BATTLE_CAST, node=n, void=void, color=color)
         if not void:
-            self.explode(n.x, n.y, 120, 50 if up else 34, AMBER, hit_player=False)
+            self.explode(n.x, n.y, ws(120),
+                         50 if up else 34, AMBER, hit_player=False)
         if stripped:
             self.toast("析构器/类型免疫已被剥离")
         return True

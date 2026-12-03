@@ -183,13 +183,31 @@ class WorldMixin:
             self._player_facing = facing
         else:
             facing = getattr(self, "_player_facing", "down")
+        # 姿势：死亡 / 受击优先，其余按朝向与移动推导
+        # （shoot 等战斗层暴露施法计时后再接）
+        pose = None
+        pose_t = None
+        once = None
+        if b.state == "dead" or getattr(b, "hp", 1.0) <= 0:
+            die_t0 = getattr(self, "_die_t0", None)
+            if die_t0 is None:
+                die_t0 = self.t
+                self._die_t0 = die_t0
+            pose, pose_t, once = "die", self.t - die_t0, True
+        elif getattr(b, "hurt_flash", 0.0) > 0:
+            pose = "hurt"
+            pose_t = max(0.0, 1.0 - b.hurt_flash)
+            once = True
+        else:
+            self._die_t0 = None
         # 本体：AI 娘（动作帧，无光圈）
         # 无敌帧不再画白圈，改成角色本体闪烁，避免残影圈
         alpha = 255
         if b.iframe > 0:
             alpha = 110 + int(105 * (0.5 + 0.5 * math.sin(self.t * 34)))
         draw_girl(surf, x, y + 2, GIRL_BATTLE_SCALE, col, girl["hair"], 0, self.t,
-                  gid=girl["id"], facing=facing, moving=moving, alpha=alpha)
+                  gid=girl["id"], facing=facing, moving=moving, alpha=alpha,
+                  pose=pose, pose_t=pose_t, once=once)
         # 头顶手牌球：左=上一张，中=当前选中，右=下一张
         order = b.hand_order()
         orbs = [order[2][1], order[0][1], order[1][1]]

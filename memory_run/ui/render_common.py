@@ -114,14 +114,25 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
 # ---------------------------------------------------------------- AI 娘形象
 # 立绘与动作帧来源：https://github.com/hunmer/aboutme-pets
 #   pets/dsh、pets/claude 的 avatar.webp 与 spritesheet（原地左转奔跑 / 原地漂浮踏步）。
-# 帧图已离线抽成 front / side / back / idle 四条横向序列，运行时只做缩放与切片。
+# 帧图已离线抽成横向条带，运行时只做缩放与切片。
+# 命名：assets/pets/frames/<gid>_<pose>[_xN].png
+#   pose = front / side / back / idle / shoot / hurt / die
+#   _xN 声明帧数（缺省按 _FRAME_COUNT 的 3/4/3）
+#   缺某个 pose 时回落到 front；hurt / die 只播一遍并停在末帧。
+# 源图建议 512px 高（2K 下角色约 205px，336 会偏糊）；运行时按目标高度缩放，不写死源高。
 _ASSET_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "assets", "pets")
 _PET_IMG = {}
 _PET_SCALED = {}
 _PET_STRIPS = {}
-_FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4}
+_FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4,
+                "shoot": 3, "hurt": 3, "die": 3}
+# 姿势：前/侧/后/待机/射击/受击/死亡。
+# 缺文件时回落到 front；hurt / die 只播一遍并停在末帧。
+POSES = ("front", "side", "back", "idle", "shoot", "hurt", "die")
+_ONE_SHOT = ("hurt", "die")
+_POSE_FPS = {"idle": 2.0, "shoot": 12.0, "hurt": 10.0, "die": 8.0}
 _FRAME_TAG = re.compile(r"_x(\d+)$")
 
 
@@ -191,7 +202,19 @@ def _strip_source(gid, pose):
     plain = os.path.join(folder, stem + ".png")
     if os.path.exists(plain):
         return plain, _FRAME_COUNT.get(pose, 3)
+    # 缺这个姿势：回落到 front（旧资源没有 shoot/hurt/die 也能跑）
+    if pose != "front":
+        return _strip_source(gid, "front")
     return None, 0
+
+
+def anim_index(n, t_anim, fps, once=False):
+    """帧序号：循环播放，或 once=True 时停在末帧（hurt / die）。"""
+    n = max(1, int(n))
+    idx = int(float(t_anim) * float(fps))
+    if once:
+        return min(n - 1, max(0, idx))
+    return idx % n
 
 
 def _pet_strip(gid, pose, h, flip=False):
@@ -233,7 +256,7 @@ def _clear_pet_cache():
 
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
               mood=0, t=0.0, portrait=False, alpha=255, gid="deepseek",
-              facing="down", moving=False):
+              facing="down", moving=False, pose=None, pose_t=None, once=None):
     """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
 
     portrait=True 用 avatar 大图（标题、选人）；
@@ -260,21 +283,28 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         return
 
     # 战斗里的朝向与动作
-    if facing in ("left", "right"):
-        pose = "side"
-    elif facing == "up":
-        pose = "back"
-    elif facing == "down":
-        pose = "front"
+    derived = pose is None          # 没显式指定时按朝向/移动推导
+    if derived:
+        if facing in ("left", "right"):
+            pose = "side"
+        elif facing == "up":
+            pose = "back"
+        else:
+            pose = "front"
+        if not moving:
+            # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
+            if facing not in ("left", "right"):
+                pose = "idle"
+            fps = _POSE_FPS["idle"]
+        else:
+            fps = 9.0
+        t_anim = t
+        one_shot = False
     else:
-        pose = "front"
-    if not moving:
-        # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
-        if facing not in ("left", "right"):
-            pose = "idle"
-        fps = 2.0
-    else:
-        fps = 9.0
+        pose = str(pose)
+        fps = _POSE_FPS.get(pose, 9.0)
+        t_anim = t if pose_t is None else pose_t
+        one_shot = (pose in _ONE_SHOT) if once is None else bool(once)
 
     h = max(12, int(round(168 * s)))
     got = _pet_strip(gid, pose, h, flip=(facing == "right"))
@@ -283,9 +313,10 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
                            max(3, int(16 * s)))
         return
     strip, fw, n = got
-    idx = int(t * fps) % max(1, n)
-    if not moving and facing in ("left", "right"):
-        idx = int(t * fps) % 2
+    if derived and not moving and facing in ("left", "right"):
+        idx = int(t_anim * fps) % 2
+    else:
+        idx = anim_index(n, t_anim, fps, once=one_shot)
     frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
     rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
     if alpha < 255:

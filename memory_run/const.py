@@ -6,19 +6,20 @@ import functools
 import pygame
 
 # ---------------------------------------------------------------- 画布
-W, H = 1920, 1080
+# 设计 / 战斗世界 / UI 统一使用 2560×1440 逻辑坐标；1080p 输出时整体 0.75 等比缩放。
+W, H = 2560, 1440
 FPS = 60
-# 原生 1080P 逻辑坐标：战斗角色高 154px；2K 窗口按 1.333 输出时约 205px。
-GIRL_BATTLE_HEIGHT_1080 = 154
-GIRL_BATTLE_SCALE = GIRL_BATTLE_HEIGHT_1080 / 168.0
+# 2K 原生逻辑坐标：战斗角色高 205px；1080p 下按 0.75 缩放约 154px。
+GIRL_BATTLE_HEIGHT = 205
+GIRL_BATTLE_SCALE = GIRL_BATTLE_HEIGHT / 168.0
 
-TOPBAR = pygame.Rect(0, 0, W, 86)
+TOPBAR = pygame.Rect(0, 0, W, 115)
 LEFTPANEL = pygame.Rect(0, 0, 0, 0)
 ARENA = pygame.Rect(0, 0, W, H)
 RIGHT = pygame.Rect(0, 0, 0, 0)
 BAND = 0                       # 本作不做越界，保留常量兼容
-PLAY = pygame.Rect(0, 0, W, H - 168)
-BOTTOM = pygame.Rect(0, H - 168, W, 168)
+PLAY = pygame.Rect(0, 0, W, H - 224)
+BOTTOM = pygame.Rect(0, H - 224, W, 224)
 
 # ---------------------------------------------------------------- 调色
 BG          = (7, 9, 13)

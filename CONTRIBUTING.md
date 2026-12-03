@@ -181,7 +181,7 @@ python tools/architecture_test.py
 - 不在内容数据里写 `if room.code == ...` 战斗分支
 - 能进内容表的数值不要散落在逻辑里
 - 新公开字段写进接口文档
-- 使用原生 1920×1080 逻辑坐标；2K 按 1.333 输出
+- 使用原生 2560×1440 逻辑坐标；1080p 按 0.75 整画布等比缩放（见 [`docs/2K_MIGRATION.md`](docs/2K_MIGRATION.md)）
 
 ---
 

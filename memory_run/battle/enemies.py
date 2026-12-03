@@ -13,12 +13,12 @@ class EnemiesMixin:
             return
         danger = int(self.room.get("danger", 1))
         # 协同增援：一个带辐条的 SENTINEL，而不是两隻小怪
-        x = clamp(parent.x + self.run.rng.uniform(-90, 90),
-                  PLAY.x + 30, PLAY.right - 30)
-        y = clamp(parent.y + self.run.rng.uniform(60, 120),
-                  PLAY.y + 30, PLAY.bottom - 30)
+        x = clamp(parent.x + self.run.rng.uniform(-90, 90) * WORLD_SCALE,
+                  PLAY.x + ws(30), PLAY.right - ws(30))
+        y = clamp(parent.y + self.run.rng.uniform(60, 120) * WORLD_SCALE,
+                  PLAY.y + ws(30), PLAY.bottom - ws(30))
         e = Node("SENTINEL", x, y, "REINFORCE.ELITE",
-                 hp=50 + danger * 6, r=20)
+                 hp=50 + danger * 6, r=ws(20))
         e.hostile = True
         e.targetable = True
         e.timers["atk"] = self.run.rng.uniform(0.8, 2.0)
@@ -50,24 +50,24 @@ class EnemiesMixin:
             n.collectible = False
             n.hostile = False
             n.targetable = False
-            n.r = 15
+            n.r = ws(15)
         elif kind == "BOMB":
-            n.r = 22
+            n.r = ws(22)
             n.data["destructor"] = True
         elif kind in ("GC_CORE", "AUDITOR", "KERNEL"):
-            n.r = 40
+            n.r = ws(40)
             n.data["boss"] = n.data.get("boss", kind.lower())
             n.collectible = kind == "KERNEL"
             n.immortal = kind != "KERNEL"
         elif kind == "PYLON":
-            n.r = 24
+            n.r = ws(24)
         elif kind == "CRAWLER":
-            n.r = 26
+            n.r = ws(26)
             n.data["necro"] = True
         elif kind == "ERASER":
-            n.r = 32
+            n.r = ws(32)
         else:
-            n.r = 24 if n.max_hp < 100 else 28
+            n.r = ws(24) if n.max_hp < 100 else ws(28)
         px, py = spec.get("p", (0.5, 0.5))
         n.x = PLAY.x + px * PLAY.w
         n.y = PLAY.y + py * PLAY.h
@@ -164,6 +164,8 @@ class EnemiesMixin:
                 self.enemy_attack(n, dt, 2.2, 240, 6.0, WHITE)
 
     def enemy_move(self, n, dt, speed, keep):
+        speed = wf(speed)
+        keep = wf(keep)
         dx = self.player_node.x - n.x
         dy = self.player_node.y - n.y
         d = math.hypot(dx, dy) or 1
@@ -192,12 +194,13 @@ class EnemiesMixin:
             dmg *= 0.65
         dmg *= 1.0 + max(0, rank - 3) * 0.04
         ang0 = math.atan2(self.player_node.y - n.y, self.player_node.x - n.x)
-        sp = speed * (0.65 if self.slow_t > 0 else 1.0) * 1.06
+        sp = wf(speed) * (0.65 if self.slow_t > 0 else 1.0) * 1.06
         for i in range(shots):
             ang = ang0 + (i - (shots - 1) / 2) * 0.14
             p = Projectile(n.x, n.y, math.cos(ang) * sp,
                            math.sin(ang) * sp,
-                           5 if dmg < 5 else 7, dmg, color, necro=necro)
+                           ws(5) if dmg < 5 else ws(7), dmg, color,
+                           necro=necro)
             self.projectiles.append(p)
         self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
 
@@ -226,11 +229,15 @@ class EnemiesMixin:
         if len(alive) > 8:
             return
         ang = self.run.rng.uniform(0, math.tau)
-        x = clamp(parent.x + math.cos(ang) * 80, PLAY.x + 24, PLAY.right - 24)
-        y = clamp(parent.y + math.sin(ang) * 80, PLAY.y + 24, PLAY.bottom - 24)
+        spawn_r = ws(80)
+        margin = ws(24)
+        x = clamp(parent.x + math.cos(ang) * spawn_r,
+                  PLAY.x + margin, PLAY.right - margin)
+        y = clamp(parent.y + math.sin(ang) * spawn_r,
+                  PLAY.y + margin, PLAY.bottom - margin)
         m = Node("MINION", x, y, "SPAWN.{}".format(len(alive) + 1))
         m.hp = m.max_hp = 22.0 + self.run.bosses_cleared * 8
-        m.r = 20
+        m.r = ws(20)
         m.timers["atk"] = 1.8
         self.graph.add_node(m)
         self.graph.add_edge(parent, m, STRONG, unique=False)
@@ -238,11 +245,12 @@ class EnemiesMixin:
 
     def gc_ring(self, n):
         """GC_CORE 的全屏/核心暴露环形弹幕。"""
+        speed = wf(150)
         for i in range(10):
             ang = i * math.tau / 10 + self.time * 0.2
             self.projectiles.append(Projectile(
-                n.x, n.y, math.cos(ang) * 150, math.sin(ang) * 150,
-                7, 5.0, MAGENTA))
+                n.x, n.y, math.cos(ang) * speed, math.sin(ang) * speed,
+                ws(7), 5.0, MAGENTA))
         self.bus.emit(events.BATTLE_BOSS_RING, node=n)
 
     def spawn_gc_pylons(self, n):
@@ -251,7 +259,7 @@ class EnemiesMixin:
         for i, (px, py) in enumerate(positions):
             p = Node("PYLON", PLAY.x + px * PLAY.w, PLAY.y + py * PLAY.h,
                      f"PHASE.PYLON.{i + 1}", hp=80)
-            p.r = 24
+            p.r = ws(24)
             p.hostile = True
             p.targetable = True
             p.timers["atk"] = self.run.rng.uniform(1.8, 3.0)
@@ -330,10 +338,11 @@ class EnemiesMixin:
             if n.timers["special"] <= 0:
                 n.timers["special"] = 3.5
                 ang = math.atan2(self.player_node.y - n.y, self.player_node.x - n.x)
+                speed = wf(210)
                 for off in (-0.25, 0, 0.25):
                     self.projectiles.append(Projectile(
-                        n.x, n.y, math.cos(ang + off) * 210,
-                        math.sin(ang + off) * 210, 6, 5.0, CYAN))
+                        n.x, n.y, math.cos(ang + off) * speed,
+                        math.sin(ang + off) * speed, ws(6), 5.0, CYAN))
 
     def update_projectiles(self, dt):
         slow = 0.7 if self.slow_t > 0 else 1.0

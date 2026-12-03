@@ -5,6 +5,14 @@ from memory_run.const import *
 
 STRONG, WEAK, DANGLING, ALIAS = "STRONG", "WEAK", "DANGLING", "ALIAS"
 
+# 世界坐标 1920→2560 的像素缩放；模型层不依赖 battle 包，单独保留一份。
+WORLD_SCALE = W / 1920.0
+
+
+def wsp(v):
+    return int(round(v * WORLD_SCALE))
+
+
 _uid = [0]
 
 
@@ -14,7 +22,9 @@ def next_uid():
 
 
 class Node:
-    def __init__(self, kind, x, y, name="", hp=1.0, r=26):
+    def __init__(self, kind, x, y, name="", hp=1.0, r=None):
+        if r is None:
+            r = wsp(26)
         self.uid = next_uid()
         self.kind = kind
         self.name = name
@@ -109,7 +119,9 @@ class Edge:
         return bezier_pts((self.src.x, self.src.y), p1,
                           (self.dst.x, self.dst.y), n)
 
-    def hit_test(self, px, py, tol=13.0):
+    def hit_test(self, px, py, tol=None):
+        if tol is None:
+            tol = wsp(13.0)
         pts = self.points(18)
         for i in range(len(pts) - 1):
             if seg_point_dist(px, py, pts[i][0], pts[i][1],
@@ -234,7 +246,9 @@ class Graph:
     def hostiles(self):
         return [n for n in self.nodes if n.alive and n.hostile and not n.hijacked]
 
-    def pick_at(self, x, y, pad=10):
+    def pick_at(self, x, y, pad=None):
+        if pad is None:
+            pad = wsp(10)
         """命中检测，优先半径小的。"""
         best = None
         bd = 1e9
@@ -247,7 +261,9 @@ class Graph:
                 bd = d
         return best
 
-    def edge_at(self, x, y, tol=13.0):
+    def edge_at(self, x, y, tol=None):
+        if tol is None:
+            tol = wsp(13.0)
         for e in self.edges:
             if e.alive and e.hit_test(x, y, tol):
                 return e

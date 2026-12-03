@@ -28,9 +28,9 @@ class PlayerMixin:
             mvy /= l
         sp = self.speed
         self.player_node.vx = approach(getattr(self.player_node, "vx", 0.0),
-                                       mvx * sp, 2600 * dt)
+                                       mvx * sp, wf(2600) * dt)
         self.player_node.vy = approach(getattr(self.player_node, "vy", 0.0),
-                                       mvy * sp, 2600 * dt)
+                                       mvy * sp, wf(2600) * dt)
         self.player_node.x += self.player_node.vx * dt
         self.player_node.y += self.player_node.vy * dt
         if inp.get("dash") and self.dash_cd <= 0:
@@ -39,14 +39,17 @@ class PlayerMixin:
             dx = self.mouse[0] - self.player_node.x
             dy = self.mouse[1] - self.player_node.y
             d = math.hypot(dx, dy) or 1
-            self.player_node.x += dx / d * 150
-            self.player_node.y += dy / d * 150
+            self.player_node.x += dx / d * ws(150)
+            self.player_node.y += dy / d * ws(150)
             self.bus.emit(events.BATTLE_DASH, player=self.player_node,
-                          start=(self.player_node.x - dx / d * 140,
-                                 self.player_node.y - dy / d * 140),
+                          start=(self.player_node.x - dx / d * ws(140),
+                                 self.player_node.y - dy / d * ws(140)),
                           end=(self.player_node.x, self.player_node.y))
-        self.player_node.x = clamp(self.player_node.x, PLAY.x + 16, PLAY.right - 16)
-        self.player_node.y = clamp(self.player_node.y, PLAY.y + 16, PLAY.bottom - 16)
+        margin = ws(16)
+        self.player_node.x = clamp(self.player_node.x, PLAY.x + margin,
+                                   PLAY.right - margin)
+        self.player_node.y = clamp(self.player_node.y, PLAY.y + margin,
+                                   PLAY.bottom - margin)
         # 玩家不能穿过敌人
         for n in self.graph.hostiles():
             d = vdist(self.player_node.x, self.player_node.y, n.x, n.y)

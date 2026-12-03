@@ -2,6 +2,7 @@
 """战斗渲染：引用图、AI 娘、卡牌 HUD、画质降级与全屏特效。"""
 import math
 import os
+import re
 import random
 
 import pygame
@@ -113,14 +114,26 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
 # ---------------------------------------------------------------- AI 娘形象
 # 立绘与动作帧来源：https://github.com/hunmer/aboutme-pets
 #   pets/dsh、pets/claude 的 avatar.webp 与 spritesheet（原地左转奔跑 / 原地漂浮踏步）。
-# 帧图已离线抽成 front / side / back / idle 四条横向序列，运行时只做缩放与切片。
+# 帧图已离线抽成横向条带，运行时只做缩放与切片。
+# 命名：assets/pets/frames/<gid>_<pose>[_xN].png
+#   pose = front / side / back / idle / shoot / hurt / die
+#   _xN 声明帧数（缺省按 _FRAME_COUNT 的 3/4/3）
+#   缺某个 pose 时回落到 front；hurt / die 只播一遍并停在末帧。
+# 源图建议 512px 高（2K 下角色约 205px，336 会偏糊）；运行时按目标高度缩放，不写死源高。
 _ASSET_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "assets", "pets")
 _PET_IMG = {}
 _PET_SCALED = {}
 _PET_STRIPS = {}
-_FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4}
+_FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4,
+                "shoot": 3, "hurt": 3, "die": 3}
+# 姿势：前/侧/后/待机/射击/受击/死亡。
+# 缺文件时回落到 front；hurt / die 只播一遍并停在末帧。
+POSES = ("front", "side", "back", "idle", "shoot", "hurt", "die")
+_ONE_SHOT = ("hurt", "die")
+_POSE_FPS = {"idle": 2.0, "shoot": 12.0, "hurt": 10.0, "die": 8.0}
+_FRAME_TAG = re.compile(r"_x(\d+)$")
 
 
 def _pet_image(gid):
@@ -155,20 +168,72 @@ def _pet_scaled(gid, h):
     return surf
 
 
+def _declared_frames(stem):
+    """文件名尾部 _xN 声明帧数，例如 deepseek_front_x4 -> 4。"""
+    m = _FRAME_TAG.search(stem)
+    if not m:
+        return None
+    try:
+        n = int(m.group(1))
+    except ValueError:
+        return None
+    return n if n > 0 else None
+
+
+def _strip_source(gid, pose):
+    """解析条带文件：优先 <gid>_<pose>_xN.png（N 为声明帧数），否则旧的 <gid>_<pose>.png。
+
+    返回 (path, frames)；找不到返回 (None, 0)。
+    """
+    stem = "%s_%s" % (gid, pose)
+    folder = os.path.join(_ASSET_DIR, "frames")
+    best = None
+    if os.path.isdir(folder):
+        for fn in os.listdir(folder):
+            if not fn.lower().endswith(".png"):
+                continue
+            if not fn.startswith(stem + "_x"):
+                continue
+            n = _declared_frames(os.path.splitext(fn)[0])
+            if n and (best is None or n > best[1]):
+                best = (os.path.join(folder, fn), n)
+    if best is not None:
+        return best
+    plain = os.path.join(folder, stem + ".png")
+    if os.path.exists(plain):
+        return plain, _FRAME_COUNT.get(pose, 3)
+    # 缺这个姿势：回落到 front（旧资源没有 shoot/hurt/die 也能跑）
+    if pose != "front":
+        return _strip_source(gid, "front")
+    return None, 0
+
+
+def anim_index(n, t_anim, fps, once=False):
+    """帧序号：循环播放，或 once=True 时停在末帧（hurt / die）。"""
+    n = max(1, int(n))
+    idx = int(float(t_anim) * float(fps))
+    if once:
+        return min(n - 1, max(0, idx))
+    return idx % n
+
+
 def _pet_strip(gid, pose, h, flip=False):
-    """动作帧序列（横向 N 帧），返回 (surface, 单帧宽)。"""
-    key = (gid, pose, h, flip)
+    """动作帧序列（横向 N 帧），返回 (surface, 单帧宽, 帧数)。
+
+    帧数优先由文件名 `_xN` 声明；旧资源没有后缀时沿用 _FRAME_COUNT 默认值。
+    """
+    path, n = _strip_source(gid, pose)
+    if not path or n <= 0:
+        return None
+    key = (gid, path, h, flip)
     hit = _PET_STRIPS.get(key)
     if hit is not None:
         return hit
-    path = os.path.join(_ASSET_DIR, "frames", "%s_%s.png" % (gid, pose))
-    if not os.path.exists(path):
-        return None
     try:
         img = pygame.image.load(path).convert_alpha()
     except Exception:
         return None
-    n = _FRAME_COUNT.get(pose, 3)
+    n = max(1, min(int(n), img.get_width()))
     fw = max(1, img.get_width() // n)
     nw = max(1, int(round(fw * h / max(1, img.get_height()))))
     target = (nw * n, h)
@@ -178,13 +243,20 @@ def _pet_strip(gid, pose, h, flip=False):
         surf = pygame.transform.scale(img, target)
     if flip:
         surf = pygame.transform.flip(surf, True, False)
-    _PET_STRIPS[key] = (surf, nw)
+    _PET_STRIPS[key] = (surf, nw, n)
     return _PET_STRIPS[key]
+
+
+def _clear_pet_cache():
+    """测试/热重载用：清空立绘与条带缓存。"""
+    _PET_IMG.clear()
+    _PET_SCALED.clear()
+    _PET_STRIPS.clear()
 
 
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
               mood=0, t=0.0, portrait=False, alpha=255, gid="deepseek",
-              facing="down", moving=False):
+              facing="down", moving=False, pose=None, pose_t=None, once=None):
     """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
 
     portrait=True 用 avatar 大图（标题、选人）；
@@ -211,21 +283,28 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         return
 
     # 战斗里的朝向与动作
-    if facing in ("left", "right"):
-        pose = "side"
-    elif facing == "up":
-        pose = "back"
-    elif facing == "down":
-        pose = "front"
+    derived = pose is None          # 没显式指定时按朝向/移动推导
+    if derived:
+        if facing in ("left", "right"):
+            pose = "side"
+        elif facing == "up":
+            pose = "back"
+        else:
+            pose = "front"
+        if not moving:
+            # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
+            if facing not in ("left", "right"):
+                pose = "idle"
+            fps = _POSE_FPS["idle"]
+        else:
+            fps = 9.0
+        t_anim = t
+        one_shot = False
     else:
-        pose = "front"
-    if not moving:
-        # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
-        if facing not in ("left", "right"):
-            pose = "idle"
-        fps = 2.0
-    else:
-        fps = 9.0
+        pose = str(pose)
+        fps = _POSE_FPS.get(pose, 9.0)
+        t_anim = t if pose_t is None else pose_t
+        one_shot = (pose in _ONE_SHOT) if once is None else bool(once)
 
     h = max(12, int(round(168 * s)))
     got = _pet_strip(gid, pose, h, flip=(facing == "right"))
@@ -233,11 +312,11 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
                            max(3, int(16 * s)))
         return
-    strip, fw = got
-    n = _FRAME_COUNT.get(pose, 3)
-    idx = int(t * fps) % n
-    if not moving and facing in ("left", "right"):
-        idx = int(t * fps) % 2
+    strip, fw, n = got
+    if derived and not moving and facing in ("left", "right"):
+        idx = int(t_anim * fps) % 2
+    else:
+        idx = anim_index(n, t_anim, fps, once=one_shot)
     frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
     rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
     if alpha < 255:

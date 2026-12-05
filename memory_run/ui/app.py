@@ -152,6 +152,42 @@ class App:
     def map_enter(self, cid=None):
         return self.map_state.enter(cid) if self.map_state else None
 
+    def map_enter_node(self, cid=None):
+        """展开当前地图节点；战斗类节点直接进入战斗房间。"""
+        if self.map_state is None:
+            return False
+        commit = self.map_state.enter(cid)
+        if commit is None:
+            return False
+        ctype = commit.get("type")
+        if commit.get("status") == "placeholder" or ctype not in (
+                "battle", "boss", "guardian"):
+            if ctype in ("event", "shop", "punishment"):
+                self.notice = "该房间内容由 #102 接入"
+                self.notice_t = 2.0
+            self.state = "map"
+            return True
+        level = self._level_for_commit(commit)
+        if level is None:
+            self.notice = "缺少战斗关卡: %s" % commit.get("level")
+            self.notice_t = 2.0
+            return False
+        self.run.level = level
+        self.start_battle()
+        return True
+
+    def _level_for_commit(self, commit):
+        code = commit.get("level")
+        if code:
+            for level in self.levels:
+                if level.get("code") == code:
+                    return level
+            return None
+        for level in self.levels:
+            if level.get("boss"):
+                return level
+        return self.levels[0] if self.levels else None
+
     def map_complete(self):
         if not self.map_state or not self.map_state.complete():
             return False
@@ -201,6 +237,12 @@ class App:
             self.run.hp = max(1, int(b.hp))
             self.result = res
             self.battle = None
+            if self.map_state is not None:
+                if not self.map_complete():
+                    self.notice = self.map_state.last_error or "地图提交失败"
+                    self.notice_t = 2.0
+                self.state = "map"
+                return
             # 当前自定义关卡没有通关奖励；直接结算。
             self.end_run(True)
         else:

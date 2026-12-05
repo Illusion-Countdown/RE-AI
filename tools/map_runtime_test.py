@@ -149,8 +149,14 @@ def main():
         app.run = RunState(level=level, deck_keys=["CUT"])
         assert app.start_map(data)
         assert app.state == "map"
-        assert app.map_arrive("b1")
-        assert app.map_complete()
+        assert app.map_enter_node("a1")
+        assert app.state == "battle"
+        assert app.run.level["code"] == "custom_01"
+        app.battle.result = {"cleared": True}
+        app.on_battle_finished()
+        assert app.state == "map"
+        assert app.map_state.head == "a1"
+        assert "a1" in app.map_state.cleared
         assert mapsave.SAVE_PATH.exists()
         app.draw()
         assert app.map_revert("c00")

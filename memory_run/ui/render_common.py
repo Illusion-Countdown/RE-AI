@@ -122,7 +122,7 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
 #   hurt / die 只播一遍并停在末帧；帧率见 _POSE_FPS（10/3/14/8/8）。
 #   8 方向：facing 支持 up_left / up_right / down_left / down_right，
 #   有 <gid>_<dir> 帧就用，否则回落 side + 镜像。
-#   武器层：#82 draw_girl(weapon=..., weapon_angle=..., weapon_anchor=(x, y))。
+#   武器层：#82 draw_girl(weapon=..., weapon_angle=..., weapon_anchor="hand"/"back", weapon_offset=(x, y))。
 # 源图建议 512px 高（2K 下角色约 205px，336 会偏糊）；运行时按目标高度缩放，不写死源高。
 _ASSET_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -288,7 +288,8 @@ def _clear_pet_cache():
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
               mood=0, t=0.0, portrait=False, alpha=255, gid="deepseek",
               facing="down", moving=False, pose=None, pose_t=None, once=None,
-              weapon=None, weapon_angle=0.0, weapon_anchor=(0.0, 0.0)):
+              weapon=None, weapon_angle=0.0, weapon_anchor="hand",
+              weapon_offset=(0.0, 0.0)):
     """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
 
     portrait=True 用 avatar 大图（标题、选人）；
@@ -357,32 +358,40 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         idx = anim_index(n, t_anim, fps, once=one_shot)
     frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
     rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
+    # 背后挂载：不旋转，先画再画身体（层级在角色之后）
+    if weapon is not None and weapon_anchor == "back":
+        draw_weapon(screen, weapon, 0.0, weapon_offset, cx, cy, s, flip,
+                    rotate=False)
     if alpha < 255:
         tmp = frame.copy()
         tmp.set_alpha(int(alpha))
         screen.blit(tmp, rect)
     else:
         screen.blit(frame, rect)
-    # 武器层：#82 传 weapon 时画在身体之上，绕手部锚点旋转
-    if weapon is not None:
-        draw_weapon(screen, weapon, weapon_angle, weapon_anchor, cx, cy, s, flip)
+    # 手持武器：画在身体之上，绕手部锚点旋转
+    if weapon is not None and weapon_anchor != "back":
+        draw_weapon(screen, weapon, weapon_angle, weapon_offset, cx, cy, s,
+                    flip, rotate=True)
 
 
-def draw_weapon(screen, weapon, angle=0.0, anchor=(0.0, 0.0), cx=0, cy=0,
-                s=1.0, flip=False):
-    """把武器贴图绕手部锚点旋转后画在角色之上。
+def draw_weapon(screen, weapon, angle=0.0, offset=(0.0, 0.0), cx=0, cy=0,
+                s=1.0, flip=False, rotate=True):
+    """画武器层。
 
-    anchor 为相对脚底锚点的像素偏移；flip=True（朝右）时 x 取反。
+    offset 为相对脚底锚点的像素偏移；flip=True（朝右）时 x 取反。
+    rotate=False（背后挂载）时保持原角度，不做旋转。
     """
-    try:
-        img = pygame.transform.rotozoom(weapon, -float(angle), 1.0)
-    except Exception:
-        img = weapon
-    ax, ay = float(anchor[0]), float(anchor[1])
+    img = weapon
+    if rotate:
+        try:
+            img = pygame.transform.rotozoom(weapon, -float(angle), 1.0)
+        except Exception:
+            img = weapon
+    ax, ay = float(offset[0]), float(offset[1])
     if flip:
         ax = -ax
-    hand = (int(cx + ax), int(cy + 26 * s + ay))
-    screen.blit(img, img.get_rect(center=hand))
+    pos = (int(cx + ax), int(cy + 26 * s + ay))
+    screen.blit(img, img.get_rect(center=pos))
 
 
 def draw_center(screen, s, x, y, size, color, alpha=255, bold=False, mono=False):

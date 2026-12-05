@@ -167,7 +167,7 @@ start ────────────────────────�
 
 | 类型 | 方向 | 费用 | 来源 |
 |---|---|---|---|
-| `path` | 沿 lane 向前（rank +1） | 免费 | 地图数据 |
+| `path` | 向前一个 rank；起点 / BOSS-A / guardian 处允许换 lane | 免费 | 地图数据 |
 | `rung` | 相邻 lane 之间、同 rank 双向 | 免费 | 地图数据 |
 | `merge` | HEAD → 目标；同 rank 或 rank +1 | 1 GOP | 玩家技能 |
 
@@ -559,7 +559,7 @@ start ────────────────────────�
 | `commits[].lane` | string | 必须属于 `lanes` |
 | `commits[].rank` | int | 0–8 |
 | `commits[].status` | string | 可选，`placeholder` 表示占位 |
-| `commits[].level` | string | `battle` 必填 |
+| `commits[].level` | string | `battle` 必填；`placeholder` 可省略 |
 | `commits[].event` | string | `event` 必填 |
 | `commits[].pool` | string | `shop` 必填 |
 | `commits[].boss` | string | `boss` / `guardian` 必填 |

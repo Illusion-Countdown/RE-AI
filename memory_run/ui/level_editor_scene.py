@@ -14,6 +14,7 @@ from memory_run.const import (
     GOLD, PURPLE, blit_text, dim, panel, glow, vdist,
 )
 from memory_run.battle.constants import ENEMY_HP, ENEMY_COLORS
+from memory_run.ui import layout as L
 from memory_run.content.level_schema import (
     EDGE_TYPES, KEEP_ENEMIES, LevelError, ROOT_KIND, new_level,
     node_hp, save_level, validate_level,
@@ -92,7 +93,7 @@ class LevelEditorScene:
         return ((x - PLAY.x) / PLAY.w, (y - PLAY.y) / PLAY.h)
 
     def _node_at(self, pos):
-        best, best_d = None, 28
+        best, best_d = None, L.ss(28)
         for n in self._wave()["nodes"]:
             d = vdist(pos[0], pos[1], *self._screen_pos(n))
             if d < best_d:
@@ -102,7 +103,7 @@ class LevelEditorScene:
     def _edge_at(self, pos):
         w = self._wave()
         by_id = {n["id"]: n for n in w["nodes"]}
-        best, best_d = None, 9
+        best, best_d = None, L.ss(9)
         for i, (a, b, _kind) in enumerate(w["edges"]):
             if a not in by_id or b not in by_id:
                 continue
@@ -205,15 +206,15 @@ class LevelEditorScene:
     # ------------------------------------------------------------ 输入
     def _button_rects(self):
         return {
-            "save": pygame.Rect(360, 14, 104, 36),
-            "inventory": pygame.Rect(468, 14, 92, 36),
-            "mode": pygame.Rect(564, 14, 150, 36),
-            "edge": pygame.Rect(718, 14, 124, 36),
-            "wave_prev": pygame.Rect(846, 14, 76, 36),
-            "wave_next": pygame.Rect(926, 14, 76, 36),
-            "wave_add": pygame.Rect(1006, 14, 76, 36),
-            "wave_del": pygame.Rect(1086, 14, 76, 36),
-            "back": pygame.Rect(1166, 14, 100, 36),
+            "save": L.rect(360, 14, 104, 36),
+            "inventory": L.rect(468, 14, 92, 36),
+            "mode": L.rect(564, 14, 150, 36),
+            "edge": L.rect(718, 14, 124, 36),
+            "wave_prev": L.rect(846, 14, 76, 36),
+            "wave_next": L.rect(926, 14, 76, 36),
+            "wave_add": L.rect(1006, 14, 76, 36),
+            "wave_del": L.rect(1086, 14, 76, 36),
+            "back": L.rect(1166, 14, 100, 36),
         }
 
     def handle(self, ev):
@@ -348,14 +349,16 @@ class LevelEditorScene:
         return True
 
     def _hotbar_rect(self, i):
-        return pygame.Rect(24 + i * 112, H - 98, 104, 74)
+        return pygame.Rect(L.sx(24 + i * 112), H - L.sy(98), L.sx(104),
+                           L.sy(74))
 
     def _inventory_rects(self):
         rects = []
         for i, kind in enumerate(KEEP_ENEMIES):
             col, row = i % 4, i // 4
-            rects.append((kind, pygame.Rect(340 + col * 230,
-                                            260 + row * 190, 210, 170)))
+            rects.append((kind, pygame.Rect(L.sx(340 + col * 230),
+                                            L.sy(260 + row * 190),
+                                            L.sx(210), L.sy(170))))
         return rects
 
     def _inventory_click(self, pos):
@@ -366,7 +369,7 @@ class LevelEditorScene:
                 self.inventory_open = False
                 self.status = "背包选择: " + kind
                 return
-        if not pygame.Rect(300, 210, 1000, 480).collidepoint(pos):
+        if not L.rect(300, 210, 1000, 480).collidepoint(pos):
             self.inventory_open = False
 
     # ------------------------------------------------------------ 绘制
@@ -381,9 +384,10 @@ class LevelEditorScene:
 
     def _draw_canvas(self, s):
         pygame.draw.rect(s, BG2, PLAY)
-        for x in range(0, W + 1, 80):
+        step = L.sx(80)
+        for x in range(0, W + 1, step):
             pygame.draw.line(s, (13, 18, 25), (x, PLAY.y), (x, PLAY.bottom), 1)
-        for y in range(0, PLAY.h + 1, 80):
+        for y in range(0, PLAY.h + 1, step):
             pygame.draw.line(s, (13, 18, 25), (0, y), (W, y), 1)
         pygame.draw.rect(s, (48, 64, 82), PLAY, 1)
         w = self._wave()
@@ -394,35 +398,42 @@ class LevelEditorScene:
             p1, p2 = self._screen_pos(by_id[a]), self._screen_pos(by_id[b])
             color = PURPLE if kind == "WEAK" else CYAN
             if kind == "WEAK":
-                _dashed(s, color, p1, p2)
+                _dashed(s, color, p1, p2, dash=L.ss(8), gap=L.ss(6),
+                        width=L.ss(2))
             else:
-                pygame.draw.line(s, dim(color, 0.75), p1, p2, 2)
+                pygame.draw.line(s, dim(color, 0.75), p1, p2, L.ss(2))
         for n in w["nodes"]:
             x, y = self._screen_pos(n)
             col = ENEMY_COLORS.get(n["kind"], WHITE)
             if n["kind"] == ROOT_KIND:
                 col = (180, 196, 214)
             if self.selected is n:
-                pygame.draw.circle(s, CYAN, (x, y), 24, 2)
-            glow(s, x, y, 24, col, 0.12)
+                pygame.draw.circle(s, CYAN, (x, y), L.ss(24), L.ss(2))
+            glow(s, x, y, L.ss(24), col, 0.12)
             if n["kind"] == ROOT_KIND:
-                pts = [(x, y - 16), (x + 16, y), (x, y + 16), (x - 16, y)]
-                pygame.draw.polygon(s, dim(col, 0.7), pts, 2)
+                r = L.ss(16)
+                pts = [(x, y - r), (x + r, y), (x, y + r), (x - r, y)]
+                pygame.draw.polygon(s, dim(col, 0.7), pts, L.ss(2))
             else:
-                pygame.draw.circle(s, dim(col, 0.8), (x, y), 15, 2)
-                pygame.draw.circle(s, col, (x, y), 3)
-            blit_text(s, n["id"], (x, y + 20), 9, DIM2, mono=True, anchor="center")
+                pygame.draw.circle(s, dim(col, 0.8), (x, y), L.ss(15),
+                                   L.ss(2))
+                pygame.draw.circle(s, col, (x, y), L.ss(3))
+            blit_text(s, n["id"], (x, y + L.sy(22)), L.ss(11), DIM2, mono=True,
+                      anchor="center")
             if n.get("boss"):
-                blit_text(s, "BOSS", (x, y - 24), 8, GOLD, mono=True, anchor="center")
+                blit_text(s, "BOSS", (x, y - L.sy(26)), L.ss(9), GOLD,
+                          mono=True, anchor="center")
         if self.edge_start is not None:
             p1 = self._screen_pos(self.edge_start)
-            pygame.draw.line(s, GOLD, p1, pygame.mouse.get_pos(), 1)
+            pygame.draw.line(s, GOLD, p1, pygame.mouse.get_pos(), L.ss(1))
 
     def _draw_top(self, s):
-        panel(s, pygame.Rect(0, 0, W, 64), (8, 12, 18), (40, 56, 70), 0, alpha=235)
+        panel(s, pygame.Rect(0, 0, W, L.sy(64)), (8, 12, 18), (40, 56, 70), 0,
+              alpha=235)
         blit_text(s, "关卡编辑  //  " + self.level.get("code", "?"),
-                  (20, 18), 17, WHITE, bold=True)
-        blit_text(s, self.level.get("cn", ""), (20, 42), 10, DIM2)
+                  (L.sx(20), L.sy(18)), L.ss(17), WHITE, bold=True)
+        blit_text(s, self.level.get("cn", ""), (L.sx(20), L.sy(42)), L.ss(10),
+                  DIM2)
         labels = {
             "save": "保存", "inventory": "背包 E",
             "mode": "连边" if self.mode == "link" else "放置",
@@ -432,57 +443,65 @@ class LevelEditorScene:
             "back": "返回 Esc",
         }
         for key, r in self._button_rects().items():
-            pygame.draw.rect(s, (12, 18, 26), r, border_radius=4)
-            pygame.draw.rect(s, CYAN if key != "back" else DIM2, r, 1, border_radius=4)
-            blit_text(s, labels[key], r.center, 9 if key.startswith("wave") else 10,
+            pygame.draw.rect(s, (12, 18, 26), r, border_radius=L.ss(4))
+            pygame.draw.rect(s, CYAN if key != "back" else DIM2, r, 1,
+                             border_radius=L.ss(4))
+            blit_text(s, labels[key], r.center,
+                      L.ss(9) if key.startswith("wave") else L.ss(10),
                       WHITE, mono=True, anchor="center")
         blit_text(s, "WAVE %d/%d  [ ]" % (self.wave_index + 1,
-                                         self._wave_count()),
-                  (1280, 16), 11, AMBER, mono=True)
+                                          self._wave_count()),
+                  (L.sx(1280), L.sy(16)), L.ss(11), AMBER, mono=True)
 
     def _draw_hotbar(self, s):
-        panel(s, pygame.Rect(0, H - 112, W, 112), (7, 10, 15), (36, 48, 62), 0,
-              alpha=240)
+        panel(s, pygame.Rect(0, H - L.sy(112), W, L.sy(112)), (7, 10, 15),
+              (36, 48, 62), 0, alpha=240)
         blit_text(s, "快捷栏  1-9 选择  ·  E 背包  ·  左键放置  ·  右键删除  ·  Tab 连边",
-                  (24, H - 132), 10, DIM2, mono=True)
+                  (L.sx(24), H - L.sy(132)), L.ss(10), DIM2, mono=True)
         for i, kind in enumerate(self.hotbar):
             r = self._hotbar_rect(i)
             on = i == self.hot_index
             pygame.draw.rect(s, (18, 28, 38) if on else (10, 14, 20), r,
-                             border_radius=4)
+                             border_radius=L.ss(4))
             pygame.draw.rect(s, CYAN if on else (40, 52, 66), r,
-                             2 if on else 1, border_radius=4)
-            blit_text(s, str(i + 1), (r.x + 7, r.y + 5), 9, DIM2, mono=True)
+                             L.ss(2) if on else 1, border_radius=L.ss(4))
+            blit_text(s, str(i + 1), (r.x + L.sx(7), r.y + L.sy(5)), L.ss(9),
+                      DIM2, mono=True)
             if kind is None:
-                blit_text(s, "空", (r.centerx, r.y + 28), 10, DIM2,
+                blit_text(s, "空", (r.centerx, r.y + L.sy(28)), L.ss(10), DIM2,
                           anchor="center")
                 continue
-            blit_text(s, kind, (r.centerx, r.y + 25), 11,
+            blit_text(s, kind, (r.centerx, r.y + L.sy(25)), L.ss(11),
                       ENEMY_COLORS.get(kind, WHITE), mono=True, anchor="center")
-            blit_text(s, str(ENEMY_HP.get(kind, "?")), (r.centerx, r.y + 47),
-                      9, DIM2, mono=True, anchor="center")
+            blit_text(s, str(ENEMY_HP.get(kind, "?")),
+                      (r.centerx, r.y + L.sy(47)), L.ss(9), DIM2, mono=True,
+                      anchor="center")
 
     def _draw_inventory(self, s):
         ov = pygame.Surface((W, H), pygame.SRCALPHA)
         ov.fill((4, 6, 9, 190))
         s.blit(ov, (0, 0))
-        panel(s, pygame.Rect(300, 210, 1000, 480), (10, 14, 20),
-              (60, 90, 110), 8, alpha=248)
-        blit_text(s, "敌人背包", (330, 228), 26, WHITE, bold=True)
-        blit_text(s, "点击一种敌人 → 放入当前快捷栏槽位", (330, 260), 11, DIM2)
+        panel(s, L.rect(300, 210, 1000, 480), (10, 14, 20), (60, 90, 110),
+              L.ss(8), alpha=248)
+        blit_text(s, "敌人背包", (L.sx(330), L.sy(228)), L.ss(26), WHITE,
+                  bold=True)
+        blit_text(s, "点击一种敌人 → 放入当前快捷栏槽位",
+                  (L.sx(330), L.sy(260)), L.ss(11), DIM2)
         for kind, r in self._inventory_rects():
-            pygame.draw.rect(s, (12, 18, 26), r, border_radius=5)
+            pygame.draw.rect(s, (12, 18, 26), r, border_radius=L.ss(5))
             pygame.draw.rect(s, dim(ENEMY_COLORS.get(kind, WHITE), 0.6), r, 1,
-                             border_radius=5)
-            blit_text(s, kind, (r.x + 12, r.y + 12), 16,
+                             border_radius=L.ss(5))
+            blit_text(s, kind, (r.x + L.sx(12), r.y + L.sy(12)), L.ss(16),
                       ENEMY_COLORS.get(kind, WHITE), mono=True, bold=True)
-            blit_text(s, "HP %s" % ENEMY_HP.get(kind, "?"), (r.x + 12, r.y + 40),
-                      10, DIM, mono=True)
-            blit_text(s, "点击选择", (r.centerx, r.bottom - 20), 10, DIM2,
-                      anchor="center")
+            blit_text(s, "HP %s" % ENEMY_HP.get(kind, "?"),
+                      (r.x + L.sx(12), r.y + L.sy(40)), L.ss(10), DIM,
+                      mono=True)
+            blit_text(s, "点击选择", (r.centerx, r.bottom - L.sy(20)),
+                      L.ss(10), DIM2, anchor="center")
 
     def _draw_status(self, s):
-        blit_text(s, self.status, (24, H - 22), 10, AMBER, mono=True)
+        blit_text(s, self.status, (L.sx(24), H - L.sy(22)), L.ss(10), AMBER,
+                  mono=True)
 
 
 def _seg_dist(p, a, b):

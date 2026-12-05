@@ -15,6 +15,10 @@ from memory_run.content import DEFAULT_GIRL_ID, TUTORIAL_COUNT, RUN_ROOMS
 from memory_run.content.level_schema import load_levels
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import RunState
+from memory_run.run.mapstate import GOP_START, MapState
+from memory_run.run.mapsave import (
+    SaveError, capture_run, restore_run, save_session as save_map_file,
+)
 from memory_run.ui.deckui import DeckEditor
 from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
@@ -69,6 +73,8 @@ class App:
         self.card_counts = {key: 0 for key in CARD_DEFS}
         self.last_deck_keys = []
         self.editor_scene = None
+        self.map_state = None
+        self.map_layer_index = 0
         self.run = None
         self.battle = None
         self.editor = None
@@ -127,6 +133,55 @@ class App:
         self.safehouse = False
         self.card_press = None
         audio.play("gcstart", 0.7)
+
+    # ================================================================ 地图
+    def start_map(self, map_data):
+        """进入 Git 地图；地图数据由 content.map_schema 校验。"""
+        if self.run is None:
+            raise RuntimeError("start_map 需要先创建 RunState")
+        self.map_state = MapState(
+            map_data, gop=GOP_START,
+            payload_provider=lambda: capture_run(self.run),
+            payload_restorer=lambda data: restore_run(self.run, data))
+        self.state = "map"
+        return True
+
+    def map_arrive(self, cid):
+        return bool(self.map_state and self.map_state.arrive(cid))
+
+    def map_enter(self, cid=None):
+        return self.map_state.enter(cid) if self.map_state else None
+
+    def map_complete(self):
+        if not self.map_state or not self.map_state.complete():
+            return False
+        self.save_map_session()
+        return True
+
+    def map_merge(self, target):
+        if not self.map_state or not self.map_state.merge(target):
+            return False
+        self.save_map_session()
+        return True
+
+    def map_revert(self, target):
+        if not self.map_state or not self.map_state.revert(target):
+            return False
+        self.save_map_session()
+        return True
+
+    def save_map_session(self):
+        if self.map_state is None:
+            return False
+        try:
+            save_map_file(self.map_state,
+                          seed=self.run.seed if self.run else None,
+                          layer_index=self.map_layer_index)
+            return True
+        except SaveError as exc:
+            self.notice = str(exc)
+            self.notice_t = 2.0
+            return False
 
     def end_run(self, victory):
         self.run.victory = victory
@@ -336,6 +391,8 @@ class App:
             self.ev_deck(ev)
         elif self.state == "shop":
             self.ev_shop(ev)
+        elif self.state == "map":
+            self.ev_map(ev)
         elif self.state == "battle":
             self.ev_battle(ev)
         elif self.state == "pause":
@@ -741,6 +798,8 @@ class App:
             self.ui = {}
         elif self.state == "deck":
             self.draw_deck()
+        elif self.state == "map":
+            self.draw_map()
         elif self.state == "shop":
             raw = draw_shop(self.screen, self.run, self.shop_items)
             self.ui = {"back": raw["back"]}
@@ -776,6 +835,26 @@ class App:
         blit_text(self.screen, f"{self.run.zone_name}",
                   (W - 30, 62), 10, CYAN, anchor="topright")
         self.ui = dict(self.editor.buttons)
+
+    def draw_map(self):
+        """地图占位画面；完整界面由 #100 的 map_scene 替换。"""
+        screen = self.screen
+        screen.fill((7, 9, 13))
+        blit_text(screen, "GIT MAP", (W // 2, 170), 44, CYAN, bold=True,
+                  anchor="center")
+        if self.map_state is not None:
+            blit_text(screen, str(self.map_state.data.get("title", "")),
+                      (W // 2, 240), 20, WHITE, anchor="center")
+            blit_text(screen, "HEAD  %s" % self.map_state.head,
+                      (W // 2, 285), 16, DIM, anchor="center")
+            blit_text(screen, "GOP  %d" % self.map_state.gop,
+                      (W // 2, 315), 16, AMBER, anchor="center")
+        blit_text(screen, "地图界面由 #100 接入；Esc 返回标题",
+                  (W // 2, H - 48), 14, DIM, anchor="center")
+
+    def ev_map(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            self.state = "title"
 
     def draw_battle(self):
         mouse = self._mouse_pos()

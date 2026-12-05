@@ -1,5 +1,25 @@
 # -*- coding: utf-8 -*-
-from memory_run.const import CYAN, GREEN, RED, GOLD
+"""卡牌静态数据。
+
+像素类数值统一按 2K 契约（`docs/2K_MIGRATION.md`）展示：设计基准仍是
+1920 宽，逻辑像素 = 设计值 × W/1920，与 `battle/constants.py` 的
+`WORLD_SCALE` 同源。这样文案里的半径和 `battle/actions.py` 实际结算的
+半径不会各说各话。
+"""
+from memory_run.const import W, CYAN, GREEN, RED, GOLD
+
+# 设计像素基准宽度；改基准时要和 battle/constants.py 一起改。
+DESIGN_W = 1920.0
+
+
+def world_px(value):
+    """设计像素 → 当前逻辑像素（2560 基准下 150 → 200）。"""
+    return int(round(value * (W / DESIGN_W)))
+
+
+# 两张范围牌的设计半径；battle/actions.py 用 ws(150) / ws(180) 结算。
+SWEEP_RADIUS = 150
+LOSSY_RADIUS = 180
 
 CARD_DEFS = {
     "CUT": {
@@ -11,7 +31,8 @@ CARD_DEFS = {
     "SWEEP": {
         "cn": "横扫", "en": "SWEEP", "shape": (2, 1), "color": GREEN,
         "target": "area", "rarity": 1, "work": 2,
-        "desc": "在鼠标处横扫，剪断半径 150 内最多 3 条边。",
+        "desc": "在鼠标处横扫，剪断半径 %d 内最多 3 条边。"
+                % world_px(SWEEP_RADIUS),
         "up": "最多剪断 5 条边。",
     },
     "COMPRESS": {
@@ -29,7 +50,8 @@ CARD_DEFS = {
     "LOSSY": {
         "cn": "有损爆发", "en": "LOSSY BURST", "shape": (2, 3), "color": GOLD,
         "target": "area", "rarity": 2, "work": 3,
-        "desc": "半径 180 内造成 80 伤害；永久毁掉 2 个空闲格。",
+        "desc": "半径 %d 内造成 80 伤害；永久毁掉 2 个空闲格。"
+                % world_px(LOSSY_RADIUS),
         "up": "120 伤害，毁掉 3 个空闲格。",
     },
 }

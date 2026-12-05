@@ -178,80 +178,115 @@ def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
 
 
 def draw_level_select(screen, levels, selected, t=0.0):
-    """选择一张自定义关卡。"""
+    """选择一张自定义关卡（2K）。"""
     draw_title_bg(screen, t)
-    blit_text(screen, "CUSTOM // LEVELS", (108, 84), 14, CYAN, mono=True)
-    blit_text(screen, "选择自定义关卡", (103, 115), 67, WHITE, bold=True)
-    blit_text(screen, "关卡来自 memory_run/content/levels/*.json", (108, 197),
-              16, DIM2, mono=True)
+    blit_text(screen, "CUSTOM // LEVELS", (L.sx(108), L.sy(84)), L.ss(14), CYAN,
+              mono=True)
+    blit_text(screen, "选择自定义关卡", (L.sx(103), L.sy(115)), L.ss(67), WHITE,
+              bold=True)
+    blit_text(screen, "关卡来自 memory_run/content/levels/*.json",
+              (L.sx(108), L.sy(197)), L.ss(16), DIM2, mono=True)
     buttons = {}
-    y = 252
+    y = L.sy(252)
     for i, level in enumerate(levels):
-        r = pygame.Rect(108, y, 912, 94)
+        r = pygame.Rect(L.sx(108), y, L.sx(912), L.sy(94))
         on = i == selected
         pygame.draw.rect(screen, (13, 18, 26) if on else (9, 12, 18), r,
-                         border_radius=7)
+                         border_radius=L.ss(7))
         pygame.draw.rect(screen, CYAN if on else (38, 48, 60), r,
-                         2 if on else 1, border_radius=7)
+                         2 if on else 1, border_radius=L.ss(7))
         if on:
-            glow(screen, r.x + 36, r.centery, 144, CYAN, 0.12)
-        blit_text(screen, level.get("code", "?"), (r.x + 26, r.y + 17), 24,
-                  CYAN if on else WHITE, bold=True, mono=True)
+            glow(screen, r.x + L.sx(36), r.centery, L.sx(144), CYAN, 0.12)
+        blit_text(screen, level.get("code", "?"), (r.x + L.sx(26), r.y + L.sy(17)),
+                  L.ss(24), CYAN if on else WHITE, bold=True, mono=True)
         blit_text(screen, level.get("cn") or level.get("title", ""),
-                  (r.x + 180, r.y + 14), 26, WHITE if on else DIM, bold=True)
-        blit_text(screen, level.get("title", ""), (r.x + 180, r.y + 53), 13,
-                  DIM2, mono=True)
-        blit_text(screen, f"{len(level.get('nodes', []))} NODES", (r.right - 24, r.y + 19),
-                  12, DIM, mono=True, anchor="topright")
+                  (r.x + L.sx(180), r.y + L.sy(14)), L.ss(26),
+                  WHITE if on else DIM, bold=True)
+        blit_text(screen, level.get("title", ""),
+                  (r.x + L.sx(180), r.y + L.sy(53)), L.ss(13), DIM2, mono=True)
+        blit_text(screen, f"{len(level.get('nodes', []))} NODES",
+                  (r.right - L.sx(24), r.y + L.sy(19)), L.ss(12), DIM,
+                  mono=True, anchor="topright")
         buttons[i] = r
-        y += 110
+        y += L.sy(110)
     if not levels:
         blit_text(screen, "没有关卡。先运行 tools/level_editor.py 创建 JSON。",
-                  (108, 276), 22, AMBER)
-    buttons["start"] = button(screen, (1080, 792, 336, 70), "选卡",
-                              CYAN, size=26)
-    buttons["back"] = button(screen, (1452, 792, 216, 70), "返回",
-                             DIM, size=19)
-    buttons["editor"] = button(screen, (1080, 886, 588, 58), "编辑当前关卡",
-                               GREEN, "选敌人 → 放到战场上 → 保存", size=22)
-    blit_text(screen, "↑/↓ 选择关卡  ·  也可以从标题进游戏后再点“编辑当前关卡”", (1080, 732), 14, DIM2, mono=True)
+                  (L.sx(108), L.sy(276)), L.ss(22), AMBER)
+    right = W - L.sx(108)
+    back_w = L.sx(216)
+    start_w = L.sx(336)
+    gap = L.sx(24)
+    back_x = right - back_w
+    start_x = back_x - gap - start_w
+    buttons["start"] = button(screen, (start_x, L.sy(792), start_w, L.sy(70)),
+                              "选卡", CYAN, size=L.ss(26))
+    buttons["back"] = button(screen, (back_x, L.sy(792), back_w, L.sy(70)),
+                             "返回", DIM, size=L.ss(19))
+    buttons["editor"] = button(screen, (start_x, L.sy(886),
+                                        right - start_x, L.sy(58)),
+                               "编辑当前关卡", GREEN,
+                               "选敌人 → 放到战场上 → 保存", size=L.ss(22))
+    blit_text(screen, "↑/↓ 选择关卡  ·  也可以从标题进游戏后再点“编辑当前关卡”",
+              (start_x, L.sy(732)), L.ss(14), DIM2, mono=True)
     return buttons
 
 
 def draw_card_select(screen, counts, level, t=0.0):
-    """自由选卡：允许重复，允许 0 张。"""
+    """自由选卡：双列布局，当前卡池全部可见（2K）。"""
     screen.fill((6, 8, 12))
     draw_title_bg(screen, t)
-    blit_text(screen, "CUSTOM // DECK", (84, 55), 14, CYAN, mono=True)
-    blit_text(screen, "选择手牌", (79, 84), 58, WHITE, bold=True)
-    blit_text(screen, f"{level.get('code', '?')}  ·  {level.get('cn') or level.get('title', '')}",
-              (84, 151), 19, DIM, mono=True)
-    blit_text(screen, "可以重复，也可以一张都不选。", (84, 182), 14, DIM2)
+    blit_text(screen, "CUSTOM // DECK", (L.sx(84), L.sy(55)), L.ss(14), CYAN,
+              mono=True)
+    blit_text(screen, "选择手牌", (L.sx(79), L.sy(84)), L.ss(58), WHITE,
+              bold=True)
+    blit_text(screen,
+              f"{level.get('code', '?')}  ·  "
+              f"{level.get('cn') or level.get('title', '')}",
+              (L.sx(84), L.sy(151)), L.ss(19), DIM, mono=True)
+    blit_text(screen, "可以重复，也可以一张都不选。",
+              (L.sx(84), L.sy(182)), L.ss(14), DIM2)
     buttons = {}
     keys = list(CARD_DEFS.keys())
-    y = 228
-    for key in keys:
+    cols, rows = 2, max(1, (len(keys) + 1) // 2)
+    x0 = L.sx(84)
+    gap = L.sx(48)
+    colw = (W - 2 * x0 - gap) // cols
+    y0 = L.sy(228)
+    row_h = 112
+    step = 126
+    for i, key in enumerate(keys):
         d = CARD_DEFS[key]
-        r = pygame.Rect(84, y, 864, 98)
-        pygame.draw.rect(screen, (11, 15, 22), r, border_radius=7)
-        pygame.draw.rect(screen, dim(d["color"], 0.45), r, 1, border_radius=7)
-        blit_text(screen, d["cn"], (r.x + 22, r.y + 12), 26, d["color"], bold=True)
-        blit_text(screen, d["en"], (r.x + 22, r.y + 50), 12, DIM2, mono=True)
-        draw_wrap(screen, d.get("desc", ""), (r.x + 276, r.y + 19), 12,
-                  DIM, 432, 17)
-        blit_text(screen, str(counts.get(key, 0)), (r.right - 142, r.centery),
-                  31, WHITE, bold=True, anchor="center", mono=True)
-        buttons[f"minus_{key}"] = button(screen, (r.right - 204, r.y + 26, 46, 46),
-                                         "-", DIM, size=22)
-        buttons[f"plus_{key}"] = button(screen, (r.right - 79, r.y + 26, 46, 46),
-                                        "+", CYAN, size=22)
-        y += 113
+        c, r_i = i % cols, i // cols
+        r = pygame.Rect(x0 + c * (colw + gap), y0 + r_i * step, colw, row_h)
+        pygame.draw.rect(screen, (11, 15, 22), r, border_radius=L.ss(7))
+        pygame.draw.rect(screen, dim(d["color"], 0.45), r, 1,
+                         border_radius=L.ss(7))
+        blit_text(screen, d["cn"], (r.x + L.sx(22), r.y + L.sy(12)), L.ss(26),
+                  d["color"], bold=True)
+        blit_text(screen, d["en"], (r.x + L.sx(22), r.y + L.sy(50)), L.ss(12),
+                  DIM2, mono=True)
+        draw_wrap(screen, d.get("desc", ""),
+                  (r.x + L.sx(276), r.y + L.sy(16)), L.ss(12), DIM,
+                  colw - L.sx(560), L.ss(17))
+        blit_text(screen, str(counts.get(key, 0)),
+                  (r.right - L.sx(142), r.centery), L.ss(31), WHITE,
+                  bold=True, anchor="center", mono=True)
+        buttons[f"minus_{key}"] = button(
+            screen, (r.right - L.sx(230), r.y + L.sy(26), L.sx(46), L.sy(46)),
+            "-", DIM, size=L.ss(22))
+        buttons[f"plus_{key}"] = button(
+            screen, (r.right - L.sx(105), r.y + L.sy(26), L.sx(46), L.sy(46)),
+            "+", CYAN, size=L.ss(22))
     total = sum(counts.values())
-    blit_text(screen, f"共 {total} 张", (84, 828), 22, WHITE, mono=True)
-    buttons["start"] = button(screen, (984, 912, 336, 70), "开始战斗",
-                              GREEN, size=26)
-    buttons["back"] = button(screen, (1356, 912, 216, 70), "返回",
-                             DIM, size=19)
+    # 卡少时把底栏上移，避免中间大片空白；卡多时固定在最下方
+    bottom = min(L.sy(880), y0 + rows * step + L.sy(40))
+    blit_text(screen, f"共 {total} 张", (x0, bottom + L.sy(12)), L.ss(22),
+              WHITE, mono=True)
+    buttons["start"] = button(screen, (W - L.sx(660), bottom, L.sx(336),
+                                       L.sy(70)), "开始战斗", GREEN,
+                              size=L.ss(26))
+    buttons["back"] = button(screen, (W - L.sx(280), bottom, L.sx(216),
+                                      L.sy(70)), "返回", DIM, size=L.ss(19))
     return buttons
 
 

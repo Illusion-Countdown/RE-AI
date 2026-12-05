@@ -9,6 +9,7 @@ from memory_run.content import GIRLS, GIRL_BY_ID, DEFAULT_GIRL_ID
 from memory_run.core.cards import CARD_DEFS
 from memory_run.ui.render import draw_girl, draw_wrap, wrap
 from memory_run.ui import theme as T
+from memory_run.ui import layout as L
 from memory_run.ui.deckui import draw_option_cards
 
 # ---------------------------------------------------------------- 可选角色
@@ -117,55 +118,62 @@ def draw_endgraph(screen, t, color, alive=True, seed=3):
 def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
     draw_title_bg(screen, t)
     girl = GIRL_BY_ID.get(girl_id, GIRLS[0])
-    blit_text(screen, "DANGLING // RUN", (108, 103), 16, CYAN, mono=True)
-    blit_text(screen, "内存远征", (103, 134), 103, WHITE, bold=True, shadow=4)
+    blit_text(screen, "DANGLING // RUN", (L.sx(108), L.sy(103)), L.ss(16), CYAN,
+              mono=True)
+    blit_text(screen, "内存远征", (L.sx(103), L.sy(134)), L.F_TITLE, WHITE,
+              bold=True, shadow=4)
     blit_text(screen, "把卡组塞进 5×5 的内存，留白就是你的工作内存。",
-              (110, 262), 23, DIM)
+              (L.sx(110), L.sy(262)), L.F_BODY, DIM)
     blit_text(screen, "剪断引用，让整片对象归零；画质是你的血，也是你的伤害。",
-              (110, 298), 18, DIM2)
-    # 当前自机：AI 娘本人（立绘维持原尺寸，只随版式平移）
-    draw_girl(screen, 1488, 432, 3.0, girl["color"], girl["hair"], 0, t,
-              portrait=True, gid=girl["id"])
-    pygame.draw.rect(screen, (6, 8, 12), pygame.Rect(1320, 655, 336, 72),
-                     border_radius=6)
-    blit_text(screen, girl["name"], (1488, 672), 34, girl["color"],
-              bold=True, anchor="center")
+              (L.sx(110), L.sy(298)), L.ss(18), DIM2)
+    # 当前自机：AI 娘本人
+    draw_girl(screen, L.sx(1488), L.sy(432), 3.0 * L.S, girl["color"],
+              girl["hair"], 0, t, portrait=True, gid=girl["id"])
+    pygame.draw.rect(screen, (6, 8, 12),
+                     pygame.Rect(L.sx(1320), L.sy(655), L.sx(336), L.sy(72)),
+                     border_radius=L.ss(6))
+    blit_text(screen, girl["name"], (L.sx(1488), L.sy(672)), L.ss(34),
+              girl["color"], bold=True, anchor="center")
     role = "你的自机 / 向导" if girl["id"] == "deepseek" else "你的自机"
-    blit_text(screen, role, (1488, 708), 14, DIM,
+    blit_text(screen, role, (L.sx(1488), L.sy(708)), L.ss(14), DIM,
               mono=True, anchor="center")
 
     buttons = {}
-    buttons["start"] = button(screen, (108, 396, 372, 74), "进入自定义关卡",
-                              CYAN, "放置工具关卡 · 自由选卡", size=26)
-    buttons["help"] = button(screen, (108, 487, 372, 50), "操作与规则",
-                             DIM, size=19)
-    buttons["quit"] = button(screen, (108, 552, 372, 50), "退出",
-                             DIM, size=19)
+    buttons["start"] = button(
+        screen, (L.sx(108), L.sy(396), L.sx(372), L.sy(74)),
+        "进入自定义关卡", CYAN, "放置工具关卡 · 自由选卡", size=L.ss(26))
+    buttons["help"] = button(screen, (L.sx(108), L.sy(487), L.sx(372), L.sy(50)),
+                             "操作与规则", DIM, size=L.ss(19))
+    buttons["quit"] = button(screen, (L.sx(108), L.sy(552), L.sx(372), L.sy(50)),
+                             "退出", DIM, size=L.ss(19))
     # AI 娘选择：自机不是数据结构
-    blit_text(screen, "选择 AI 娘", (108, 720), 14, DIM, mono=True)
+    blit_text(screen, "选择 AI 娘", (L.sx(108), L.sy(720)), L.ss(14), DIM,
+              mono=True)
     shown = roster()
     for i, g in enumerate(shown):
-        r = pygame.Rect(108 + i * 456, 749, 420, 182)
+        r = pygame.Rect(L.sx(108 + i * 456), L.sy(749), L.sx(420), L.sy(182))
         on = g["id"] == girl_id
-        pygame.draw.rect(screen, (13, 17, 25), r, border_radius=7)
+        pygame.draw.rect(screen, (13, 17, 25), r, border_radius=L.ss(7))
         pygame.draw.rect(screen, g["color"] if on else (38, 48, 60), r,
-                         2 if on else 1, border_radius=7)
+                         2 if on else 1, border_radius=L.ss(7))
         if on:
-            glow(screen, r.centerx, r.centery, 180, g["color"], 0.18)
-        draw_girl(screen, r.x + 50, r.y + 94, 0.62, g["color"], g["hair"],
-                  0, t + i, portrait=True, gid=g["id"])
-        blit_text(screen, g["name"], (r.x + 98, r.y + 14), 24,
-                  g["color"] if on else WHITE, bold=True)
-        draw_wrap(screen, g["line"], (r.x + 98, r.y + 53), 12,
-                  WHITE if on else DIM, r.w - 113, 17)
+            glow(screen, r.centerx, r.centery, L.sx(180), g["color"], 0.18)
+        draw_girl(screen, r.x + L.sx(50), r.y + L.sy(94), 0.62 * L.S,
+                  g["color"], g["hair"], 0, t + i, portrait=True, gid=g["id"])
+        blit_text(screen, g["name"], (r.x + L.sx(98), r.y + L.sy(14)),
+                  L.ss(24), g["color"] if on else WHITE, bold=True)
+        draw_wrap(screen, g["line"], (r.x + L.sx(98), r.y + L.sy(53)),
+                  L.ss(12), WHITE if on else DIM, r.w - L.sx(113), L.ss(17))
         buttons[f"girl_{g['id']}"] = r
         if on:
-            blit_text(screen, "SELECTED", (r.right - 12, r.bottom - 17), 10,
+            blit_text(screen, "SELECTED",
+                      (r.right - L.sx(12), r.bottom - L.sy(17)), L.ss(10),
                       g["color"], mono=True, anchor="topright")
-    blit_text(screen, "pygame-ce  ·  1920×1080  ·  F11 全屏  ·  M 静音  ·  F2 测试  ·  F3 切设备",
-              (108, 974), 12, DIM2, mono=True)
+    blit_text(screen,
+              "pygame-ce  ·  2560×1440  ·  F11 全屏  ·  M 静音  ·  F2 测试  ·  F3 切设备",
+              (L.sx(108), L.sy(974)), L.ss(12), DIM2, mono=True)
     blit_text(screen, "设计依据：08_单人肉鸽_内存远征.md",
-              (108, 998), 12, DIM2, mono=True)
+              (L.sx(108), L.sy(998)), L.ss(12), DIM2, mono=True)
     return buttons
 
 

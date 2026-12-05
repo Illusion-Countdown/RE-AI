@@ -176,10 +176,15 @@ class WorldMixin:
         vy = getattr(n, "vy", 0.0)
         moving = math.hypot(vx, vy) > 40
         if moving:
-            if abs(vx) > abs(vy):
+            ax, ay = abs(vx), abs(vy)
+            if ax > ay * 2.0:
                 facing = "left" if vx < 0 else "right"
-            else:
+            elif ay > ax * 2.0:
                 facing = "up" if vy < 0 else "down"
+            else:
+                # 斜向：横向分量够大就走 8 方向（±26.6° 以外算轴向）
+                facing = ("up" if vy < 0 else "down") + \
+                         ("_left" if vx < 0 else "_right")
             self._player_facing = facing
         else:
             facing = getattr(self, "_player_facing", "down")

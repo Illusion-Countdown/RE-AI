@@ -118,7 +118,8 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
 # 命名：assets/pets/frames/<gid>_<pose>[_xN].png
 #   pose = front / side / back / idle / shoot / hurt / die
 #   _xN 声明帧数（缺省按 _FRAME_COUNT 的 3/4/3）
-#   缺某个 pose 时回落到 front；hurt / die 只播一遍并停在末帧。
+#   缺文件回退：shoot/hurt/die -> front；front/side/back -> idle。
+#   hurt / die 只播一遍并停在末帧；帧率见 _POSE_FPS（10/3/14/8/8）。
 #   8 方向：facing 支持 up_left / up_right / down_left / down_right，
 #   有 <gid>_<dir> 帧就用，否则回落 side + 镜像。
 #   武器层：#82 draw_girl(weapon=..., weapon_angle=..., weapon_anchor=(x, y))。
@@ -139,7 +140,14 @@ DIAGONAL_FACING = ("up_left", "up_right", "down_left", "down_right")
 _SIDE_FALLBACK = {"up_left": ("side", False), "up_right": ("side", True),
                   "down_left": ("side", False), "down_right": ("side", True)}
 _ONE_SHOT = ("hurt", "die")
-_POSE_FPS = {"idle": 2.0, "shoot": 12.0, "hurt": 10.0, "die": 8.0}
+# 播放帧率（最终规格）
+_POSE_FPS = {"front": 10.0, "side": 10.0, "back": 10.0, "idle": 3.0,
+             "shoot": 14.0, "hurt": 8.0, "die": 8.0}
+_DEFAULT_FPS = 10.0
+# 缺文件回退：shoot/hurt/die -> front；front/side/back -> idle；idle -> front
+_FALLBACK_CHAIN = {"front": "idle", "side": "idle", "back": "idle",
+                   "idle": "front", "shoot": "front", "hurt": "front",
+                   "die": "front"}
 _FRAME_TAG = re.compile(r"_x(\d+)$")
 
 
@@ -187,12 +195,14 @@ def _declared_frames(stem):
     return n if n > 0 else None
 
 
-def _strip_source(gid, pose, fallback=True):
+def _strip_source(gid, pose, fallback=True, _seen=None):
     """解析条带文件：优先 <gid>_<pose>_xN.png（N 为声明帧数），否则旧的 <gid>_<pose>.png。
 
-    fallback=True 时，找不到该 pose 会回落到 front；False 则直接返回空。
+    fallback=True 时按 _FALLBACK_CHAIN 回退（shoot/hurt/die→front，front/side/back→idle）。
     返回 (path, frames)；找不到返回 (None, 0)。
     """
+    seen = set(_seen or ())
+    seen.add(pose)
     stem = "%s_%s" % (gid, pose)
     folder = os.path.join(_ASSET_DIR, "frames")
     best = None
@@ -210,9 +220,11 @@ def _strip_source(gid, pose, fallback=True):
     plain = os.path.join(folder, stem + ".png")
     if os.path.exists(plain):
         return plain, _FRAME_COUNT.get(pose, 3)
-    # 缺这个姿势：按需回落到 front（旧资源没有 shoot/hurt/die 也能跑）
-    if fallback and pose != "front":
-        return _strip_source(gid, "front", fallback=True)
+    # 缺这个姿势：按链回退，避免 front/idle 互相递归
+    if fallback:
+        nxt = _FALLBACK_CHAIN.get(pose)
+        if nxt and nxt not in seen:
+            return _strip_source(gid, nxt, fallback=True, _seen=seen)
     return None, 0
 
 
@@ -322,12 +334,12 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
                 flip = False
             fps = _POSE_FPS["idle"]
         else:
-            fps = 9.0
+            fps = _POSE_FPS.get(pose, _DEFAULT_FPS)
         t_anim = t
         one_shot = False
     else:
         pose = str(pose)
-        fps = _POSE_FPS.get(pose, 9.0)
+        fps = _POSE_FPS.get(pose, _DEFAULT_FPS)
         t_anim = t if pose_t is None else pose_t
         one_shot = (pose in _ONE_SHOT) if once is None else bool(once)
 

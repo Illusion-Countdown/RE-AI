@@ -293,15 +293,21 @@ def draw_card_select(screen, counts, level, t=0.0):
 def draw_help(screen):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 1.0)
-    frame = pygame.Rect(58, 58, W - 115, H - 115)
+    frame = pygame.Rect(L.sx(58), L.sy(58), W - L.sx(115), H - L.sy(115))
     T.panel_block(screen, frame, (8, 7, 6, 236), T.UI_AMBER_L)
-    T.txt_px(screen, "> MANUAL // CONTROLS & RULES", (94, 82), 11, T.UI_AMBER_M)
-    blit_text(screen, "操作与规则", (89, 103), 46, WHITE, bold=True)
-    T.txt_px(screen, "引用图 · 卡牌 · 工作内存", (94, 178), 10, T.UI_AMBER_L)
+    T.txt_px(screen, "> MANUAL // CONTROLS & RULES", (L.sx(94), L.sy(82)),
+             L.ss(11), T.UI_AMBER_M)
+    blit_text(screen, "操作与规则", (L.sx(89), L.sy(103)), L.ss(46), WHITE,
+              bold=True)
+    T.txt_px(screen, "引用图 · 卡牌 · 工作内存", (L.sx(94), L.sy(178)),
+             L.ss(10), T.UI_AMBER_L)
     blit_text(screen, "ESC 暂停 / 返回    M 静音    F11 全屏",
-              (1500, 115), 14, DIM, mono=True, anchor="topright")
-    back = _tbutton(screen, (1560, 163, 204, 48), "返回  ESC", DIM, 16)
-    T.dotted(screen, (94, 214), (W - 94, 214), T.UI_AMBER_X, 8, 3)
+              (L.sx(1500), L.sy(115)), L.ss(14), DIM, mono=True,
+              anchor="topright")
+    back = _tbutton(screen, (L.sx(1560), L.sy(163), L.sx(204), L.sy(48)),
+                    "返回  ESC", DIM, L.ss(16))
+    T.dotted(screen, (L.sx(94), L.sy(214)), (W - L.sx(94), L.sy(214)),
+             T.UI_AMBER_X, 8, 3)
 
     left = [
         ("移动 / 冲刺", "WASD / 方向键；E 向鼠标方向冲刺"),
@@ -323,33 +329,36 @@ def draw_help(screen):
         ("COMPRESS", "把工作内存拉到 90%，短时间提高伤害"),
         ("LOSSY", "范围伤害，代价是永久毁掉空闲格"),
     ]
-    T.txt_px(screen, "> 操作", (96, 235), 11, T.UI_AMBER_M)
-    y = 271
+    T.txt_px(screen, "> 操作", (L.sx(96), L.sy(235)), L.ss(11), T.UI_AMBER_M)
+    y = L.sy(271)
     for k, v in left:
-        T.txt(screen, k, (96, y), 13, CYAN, mono=True)
-        draw_wrap(screen, v, (286, y + 2), 19, WHITE, 624, 25)
-        y += 50
-    T.txt_px(screen, "> 机制", (996, 235), 11, T.UI_AMBER_M)
-    y = 271
+        T.txt(screen, k, (L.sx(96), y), L.ss(13), CYAN, mono=True)
+        draw_wrap(screen, v, (L.sx(286), y + 2), L.ss(19), WHITE, L.sx(624),
+                  L.ss(25))
+        y += L.sy(50)
+    T.txt_px(screen, "> 机制", (L.sx(996), L.sy(235)), L.ss(11), T.UI_AMBER_M)
+    y = L.sy(271)
     for k, v in right:
-        T.txt(screen, k, (996, y), 13, AMBER, mono=True)
-        draw_wrap(screen, v, (1142, y + 2), 19, WHITE, 672, 25)
-        y += 70
-    # 左下：组合作战提示，补掉空白
-    T.txt_px(screen, "> 提示", (96, 684), 11, T.UI_AMBER_M)
+        T.txt(screen, k, (L.sx(996), y), L.ss(13), AMBER, mono=True)
+        draw_wrap(screen, v, (L.sx(1142), y + 2), L.ss(19), WHITE, L.sx(672),
+                  L.ss(25))
+        y += L.sy(70)
+    T.txt_px(screen, "> 提示", (L.sx(96), L.sy(684)), L.ss(11), T.UI_AMBER_M)
     tips = [
         ("剪线", "CUT 剪断目标的 STRONG 入边，打断它的引用"),
         ("清场", "把 refcount 打到 0，整条引用链一起级联"),
         ("修画质", "ECC 修坏死格；画质回升后才能继续抽牌"),
     ]
-    ty = 720
+    ty = L.sy(720)
     for k, v in tips:
-        T.txt(screen, k, (96, ty), 13, T.UI_AMBER_L, mono=True)
-        draw_wrap(screen, v, (223, ty + 2), 19, WHITE, 744, 25)
-        ty += 50
-    T.dotted(screen, (94, 898), (W - 94, 898), T.UI_AMBER_X, 8, 3)
+        T.txt(screen, k, (L.sx(96), ty), L.ss(13), T.UI_AMBER_L, mono=True)
+        draw_wrap(screen, v, (L.sx(223), ty + 2), L.ss(19), WHITE, L.sx(744),
+                  L.ss(25))
+        ty += L.sy(50)
+    T.dotted(screen, (L.sx(94), L.sy(898)), (W - L.sx(94), L.sy(898)),
+             T.UI_AMBER_X, 8, 3)
     blit_text(screen, "> 画质既是血也是伤害：画质越低伤害加成越高，但拿不到完美。",
-              (96, 919), 16, T.UI_AMBER_M)
+              (L.sx(96), L.sy(919)), L.ss(16), T.UI_AMBER_M)
     return {"back": back}
 
 
@@ -357,18 +366,26 @@ def draw_pause(screen, t):
     ov = pygame.Surface((W, H), pygame.SRCALPHA)
     ov.fill((6, 6, 5, 214))
     screen.blit(ov, (0, 0))
-    frame = pygame.Rect(648, 283, 624, 514)
+    frame = pygame.Rect(L.sx(648), L.sy(283), L.sx(624), L.sy(440))
     T.panel_block(screen, frame, (9, 8, 6, 240), T.UI_AMBER_L)
-    T.corners(screen, frame, T.UI_AMBER, 24, 2)
-    T.txt_px(screen, "> SYSTEM // PAUSED", (679, 307), 11, T.UI_AMBER_M)
-    blit_text(screen, "暂停", (679, 329), 48, WHITE, bold=True)
-    blit_text(screen, "世界已冻结。检查你的手牌和网格。", (682, 396), 14, DIM)
-    T.dotted(screen, (679, 427), (1241, 427), T.UI_AMBER_X, 8, 3)
+    T.corners(screen, frame, T.UI_AMBER, L.ss(24), 2)
+    T.txt_px(screen, "> SYSTEM // PAUSED", (L.sx(679), L.sy(307)), L.ss(11),
+             T.UI_AMBER_M)
+    blit_text(screen, "暂停", (L.sx(679), L.sy(329)), L.ss(48), WHITE,
+              bold=True)
+    blit_text(screen, "世界已冻结。检查你的手牌和网格。",
+              (L.sx(682), L.sy(396)), L.ss(14), DIM)
+    T.dotted(screen, (L.sx(679), L.sy(427)), (L.sx(1241), L.sy(427)),
+             T.UI_AMBER_X, 8, 3)
     out = {}
-    out["resume"] = _tbutton(screen, (679, 449, 562, 60), "继续", CYAN, 20)
-    out["help"] = _tbutton(screen, (679, 521, 562, 50), "操作与规则", DIM, 17)
-    out["abandon"] = _tbutton(screen, (679, 583, 562, 50), "放弃本局", RED, 17)
-    T.txt_px(screen, "> ESC 继续  ·  M 静音", (679, 653), 10, T.UI_AMBER_X)
+    out["resume"] = _tbutton(screen, (L.sx(679), L.sy(449), L.sx(562),
+                                      L.sy(60)), "继续", CYAN, L.ss(20))
+    out["help"] = _tbutton(screen, (L.sx(679), L.sy(521), L.sx(562),
+                                    L.sy(50)), "操作与规则", DIM, L.ss(17))
+    out["abandon"] = _tbutton(screen, (L.sx(679), L.sy(583), L.sx(562),
+                                       L.sy(50)), "放弃本局", RED, L.ss(17))
+    T.txt_px(screen, "> ESC 继续  ·  M 静音", (L.sx(679), L.sy(653)),
+             L.ss(10), T.UI_AMBER_X)
     return out
 
 
@@ -712,45 +729,57 @@ def draw_end(screen, run, victory, t=0.0):
 def draw_tutorial_clear(screen, run):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 0.6)
-    frame = pygame.Rect(516, 288, 888, 456)
+    frame = pygame.Rect(L.sx(516), L.sy(288), L.sx(888), L.sy(456))
     T.panel_block(screen, frame, (9, 8, 6, 240), T.UI_AMBER_L)
-    T.corners(screen, frame, T.UI_AMBER, 24, 2)
+    T.corners(screen, frame, T.UI_AMBER, L.ss(24), 2)
     step = min(run.step + 1, 4)
-    T.txt_px(screen, "> TUTORIAL %d/4" % step, (547, 312), 11, T.UI_AMBER_M)
-    blit_text(screen, "这一课过了。", (547, 334), 41, WHITE, bold=True)
-    T.dotted(screen, (547, 403), (1373, 403), T.UI_AMBER_X, 8, 3)
-    draw_wrap(screen, run.room.get("hint", ""), (547, 422), 18, WHITE,
-              816, 26)
+    T.txt_px(screen, "> TUTORIAL %d/4" % step, (L.sx(547), L.sy(312)),
+             L.ss(11), T.UI_AMBER_M)
+    blit_text(screen, "这一课过了。", (L.sx(547), L.sy(334)), L.ss(41), WHITE,
+              bold=True)
+    T.dotted(screen, (L.sx(547), L.sy(403)), (L.sx(1373), L.sy(403)),
+             T.UI_AMBER_X, 8, 3)
+    draw_wrap(screen, run.room.get("hint", ""), (L.sx(547), L.sy(422)),
+              L.ss(18), WHITE, L.sx(816), L.ss(26))
     out = {}
-    out["next"] = _tbutton(screen, (547, 600, 826, 60), "下一课", CYAN, 19)
-    T.txt_px(screen, "> 按 空格 或点击继续", (1373, 682), 10, T.UI_AMBER_X,
-             anchor="topright")
+    out["next"] = _tbutton(screen, (L.sx(547), L.sy(600), L.sx(826),
+                                    L.sy(60)), "下一课", CYAN, L.ss(19))
+    T.txt_px(screen, "> 按 空格 或点击继续", (L.sx(1373), L.sy(682)),
+             L.ss(10), T.UI_AMBER_X, anchor="topright")
     return out
 
 
 def draw_tutorial_end(screen):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 0.8)
-    frame = pygame.Rect(360, 216, 1200, 480)
+    frame = pygame.Rect(L.sx(360), L.sy(216), L.sx(1200), L.sy(480))
     T.panel_block(screen, frame, (9, 8, 6, 242), T.UI_AMBER_L)
-    T.corners(screen, frame, T.UI_AMBER, 24, 2)
-    T.txt_px(screen, "> TUTORIAL COMPLETE", (394, 230), 11, T.UI_GREEN)
-    blit_text(screen, "你已经会改所有权了。", (391, 252), 41, WHITE, bold=True)
-    T.dotted(screen, (394, 317), (1526, 317), T.UI_AMBER_X, 8, 3)
+    T.corners(screen, frame, T.UI_AMBER, L.ss(24), 2)
+    T.txt_px(screen, "> TUTORIAL COMPLETE", (L.sx(394), L.sy(230)), L.ss(11),
+             T.UI_GREEN)
+    blit_text(screen, "你已经会改所有权了。", (L.sx(391), L.sy(252)),
+              L.ss(41), WHITE, bold=True)
+    T.dotted(screen, (L.sx(394), L.sy(317)), (L.sx(1526), L.sy(317)),
+             T.UI_AMBER_X, 8, 3)
     draw_wrap(screen,
               "接下来是真正的远征：5 个区、18 个固定房间、5 个 Boss。"
               "每次清房三选一卡牌，每两房三选一模块，Boss 后进入安全屋整备。",
-              (394, 336), 17, WHITE, 1080, 29)
+              (L.sx(394), L.sy(336)), L.ss(17), WHITE, L.sx(1080), L.ss(29))
     draw_wrap(screen,
               "卡组会越来越重，画质会越来越低——你要决定带什么、留多少空。",
-              (394, 394), 17, WHITE, 1080, 29)
-    blit_text(screen, "> 教程奖励", (394, 446), 14, T.UI_AMBER_M, mono=True)
-    blit_text(screen, "纠错码 ×1    ·    碎片 +1", (394, 475), 18, GOLD,
-              mono=True)
-    T.dotted(screen, (394, 528), (1526, 528), T.UI_AMBER_X, 8, 3)
+              (L.sx(394), L.sy(394)), L.ss(17), WHITE, L.sx(1080), L.ss(29))
+    blit_text(screen, "> 教程奖励", (L.sx(394), L.sy(446)), L.ss(14),
+              T.UI_AMBER_M, mono=True)
+    blit_text(screen, "纠错码 ×1    ·    碎片 +1", (L.sx(394), L.sy(475)),
+              L.ss(18), GOLD, mono=True)
+    T.dotted(screen, (L.sx(394), L.sy(528)), (L.sx(1526), L.sy(528)),
+             T.UI_AMBER_X, 8, 3)
     out = {}
-    out["run"] = _tbutton(screen, (394, 550, 516, 62), "进入正式远征", CYAN, 20)
-    out["title"] = _tbutton(screen, (938, 550, 516, 62), "返回标题", DIM, 18)
-    T.txt_px(screen, "> 进入后可以随时在整备页查看构筑", (1526, 648), 10,
-             T.UI_AMBER_X, anchor="topright")
+    out["run"] = _tbutton(screen, (L.sx(394), L.sy(550), L.sx(516),
+                                   L.sy(62)), "进入正式远征", CYAN, L.ss(20))
+    out["title"] = _tbutton(screen, (L.sx(938), L.sy(550), L.sx(516),
+                                     L.sy(62)), "返回标题", DIM, L.ss(18))
+    T.txt_px(screen, "> 进入后可以随时在整备页查看构筑",
+             (L.sx(1526), L.sy(648)), L.ss(10), T.UI_AMBER_X,
+             anchor="topright")
     return out

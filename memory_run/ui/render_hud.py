@@ -214,12 +214,12 @@ class HudMixin:
         if age < 0 or age > 1.6:
             return
         a = 255 if age < 0.9 else int(255 * (1.6 - age) / 0.7)
-        r = pygame.Rect(31, H - 320, 228, 149)
+        r = pygame.Rect(W - 268, H - 330, 228, 149)
         s = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
         T.card_face(s, pygame.Rect(0, 0, r.w, r.h), card)
         s.set_alpha(a)
         screen.blit(s, r.topleft)
-        T.txt_px(screen, "> LAST_CAST", (31, H - 344), 10, T.UI_AMBER_M, mono=True,
+        T.txt_px(screen, "> LAST_CAST", (W - 268, H - 354), 10, T.UI_AMBER_M, mono=True,
               alpha=a)
 
     # ------------------------------------------------------------ 过渡与提示

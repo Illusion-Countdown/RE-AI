@@ -6,8 +6,12 @@ from memory_run.ui import theme as T
 # 2K 逻辑坐标（1920 基准 ×4/3）
 CARD_W, CARD_H = 300, 173
 LEFT_X = 44
-TOP_Y = 470
 GAP = 20
+# 竖直居中：可用区间 = MEMORY_GRID 下沿 → 底部提示上方
+STACK_H = 3 * CARD_H + 2 * GAP
+TOP_MIN = 470
+BOTTOM_MAX = H - 110
+TOP_Y = TOP_MIN + max(0, (BOTTOM_MAX - TOP_MIN - STACK_H) // 2)
 SELECT_SHIFT = 20          # 选中时向右挪一点，避免压住下一张
 
 

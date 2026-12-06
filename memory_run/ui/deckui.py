@@ -15,6 +15,7 @@ import pygame
 
 from memory_run.const import *
 from memory_run.core.cards import CARD_DEFS, SHAPE_NAMES
+from memory_run.ui import layout as L
 from memory_run.ui import theme as T
 from memory_run.ui.render import draw_wrap
 
@@ -895,8 +896,9 @@ class DeckEditor:
             self.buttons[key] = r
 
 
-def draw_option_cards(screen, options, y=260, w=350, h=330, gap=36, start_x=None):
-    """奖励三选一的终端风卡面。"""
+def draw_option_cards(screen, options, y=260, w=350, h=330, gap=36,
+                      start_x=None):
+    """奖励三选一的终端风卡面（2K）。"""
     rects = []
     if start_x is None:
         start_x = (W - (len(options) * w + (len(options) - 1) * gap)) // 2
@@ -906,36 +908,41 @@ def draw_option_cards(screen, options, y=260, w=350, h=330, gap=36, start_x=None
         col = d["color"]
         pygame.draw.rect(screen, (9, 8, 6), r)
         pygame.draw.rect(screen, dim(col, 0.85), r, 1)
-        pygame.draw.rect(screen, col, (r.x + 1, r.y + 1, r.w - 2, 3))
-        T.corners(screen, r, col, 14, 2)
-        T.txt_px(screen, "> CARD %02d" % (i + 1), (r.x + 14, r.y + 12), 9,
-                 T.UI_AMBER_M)
+        pygame.draw.rect(screen, col, (r.x + 1, r.y + 1, r.w - 2, L.ss(4)))
+        T.corners(screen, r, col, L.ss(14), 2)
+        T.txt_px(screen, "> CARD %02d" % (i + 1),
+                 (r.x + L.sx(14), r.y + L.sy(12)), L.ss(9), T.UI_AMBER_M)
         T.txt_px(screen, "%s · W%d" % (key, d["work"]),
-                 (r.right - 14, r.y + 12), 8, dim(col, 0.9), anchor="topright")
-        T.dotted(screen, (r.x + 14, r.y + 32), (r.right - 14, r.y + 32),
-                 T.UI_AMBER_X, 7, 3)
+                 (r.right - L.sx(14), r.y + L.sy(12)), L.ss(8),
+                 dim(col, 0.9), anchor="topright")
+        T.dotted(screen, (r.x + L.sx(14), r.y + L.sy(32)),
+                 (r.right - L.sx(14), r.y + L.sy(32)), T.UI_AMBER_X, 7, 3)
         # 大形状
         gw, gh = d["shape"]
-        cell = min(48, 220 / max(gw, gh))
+        cell = min(L.ss(48), L.ss(220) / max(gw, gh))
         ox = r.centerx - gw * cell / 2
-        oy = r.y + 64
+        oy = r.y + L.sy(64)
         for yy in range(gh):
             for xx in range(gw):
                 cr = pygame.Rect(ox + xx * cell, oy + yy * cell,
                                  cell - 4, cell - 4)
                 pygame.draw.rect(screen, dim(col, 0.28), cr)
                 pygame.draw.rect(screen, col, cr, 1)
-        blit_text(screen, d["cn"], (r.centerx, r.y + 176), 28, WHITE,
-                  bold=True, anchor="midtop")
-        blit_text(screen, d["en"], (r.centerx, r.y + 212), 10, dim(col, 0.9),
-                  mono=True, anchor="midtop")
-        T.dotted(screen, (r.x + 18, r.y + 234), (r.right - 18, r.y + 234),
-                 T.UI_AMBER_X, 7, 3)
-        draw_wrap(screen, d["desc"], (r.x + 18, r.y + 246), 13, WHITE,
-                  r.w - 36, 19)
+        blit_text(screen, d["cn"], (r.centerx, r.y + L.sy(176)), L.ss(28),
+                  WHITE, bold=True, anchor="midtop")
+        blit_text(screen, d["en"], (r.centerx, r.y + L.sy(212)), L.ss(10),
+                  dim(col, 0.9), mono=True, anchor="midtop")
+        T.dotted(screen, (r.x + L.sx(18), r.y + L.sy(234)),
+                 (r.right - L.sx(18), r.y + L.sy(234)), T.UI_AMBER_X, 7, 3)
+        draw_wrap(screen, d["desc"], (r.x + L.sx(18), r.y + L.sy(246)),
+                  L.ss(13), WHITE, r.w - L.sx(36), L.ss(19))
         T.txt_px(screen, "工作 %d · %s" % (d["work"], SHAPE_NAMES[d["shape"]]),
-                 (r.x + 18, r.bottom - 34), 8, T.UI_AMBER_M)
-        T.txt_px(screen, "[%d]" % (i + 1), (r.right - 16, r.bottom - 34), 9,
+                 (r.x + L.sx(18), r.bottom - L.sy(34)), L.ss(8),
+                 T.UI_AMBER_M)
+        T.txt_px(screen, "[%d]" % (i + 1), (r.right - L.sx(16),
+                                            r.bottom - L.sy(34)), L.ss(9),
                  col, anchor="topright")
         rects.append(r)
     return rects
+
+

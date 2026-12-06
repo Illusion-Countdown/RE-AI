@@ -13,6 +13,7 @@ from memory_run.platform import audio
 from memory_run.core.cards import CARD_DEFS
 from memory_run.content import DEFAULT_GIRL_ID, TUTORIAL_COUNT, RUN_ROOMS
 from memory_run.content.level_schema import load_levels
+from memory_run.ui import layout as L
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import RunState
 from memory_run.ui.deckui import DeckEditor
@@ -790,26 +791,30 @@ class App:
         screen = self.screen
         screen.fill((7, 9, 13))
         draw_title_bg(screen, self.t)
-        panel(screen, pygame.Rect(380, 190, 840, 480), (9, 12, 18),
-              (44, 60, 76), 8)
+        panel(screen, pygame.Rect(W // 2 - L.sx(420), L.sy(190), L.sx(840),
+                                  L.sy(340)), (9, 12, 18), (44, 60, 76), 8)
         reason = {"hp": "进程崩溃", "render": "渲染崩溃",
                   "necro": "内存崩坏", "alias": "别名池死亡",
                   "self": "自毁"}.get(self.death_reason, "进程终止")
-        blit_text(screen, reason, (W // 2, 240), 42, RED, bold=True,
+        blit_text(screen, reason, (W // 2, L.sy(240)), L.ss(42), RED, bold=True,
                   anchor="center")
         blit_text(screen, f"REF 快照回滚：剩余 {self.run.refs} 次",
-                  (W // 2, 300), 18, WHITE, anchor="center")
+                  (W // 2, L.sy(300)), L.ss(18), WHITE, anchor="center")
         blit_text(screen, "本次房间的坏死格和已用卡会重置；网格与模块保留。",
-                  (W // 2, 336), 13, DIM, anchor="center")
+                  (W // 2, L.sy(336)), L.ss(13), DIM, anchor="center")
         if self.death_reason == "render":
             blit_text(screen, "提示：修坏死格、删卡、扩格都会让画质回升。",
-                      (W // 2, 366), 13, AMBER, anchor="center")
+                      (W // 2, L.sy(366)), L.ss(13), AMBER, anchor="center")
         if self.death_reason == "necro":
             blit_text(screen, "提示：坏死格 ≥50% 会直接结束本局；ECC 和安全屋能修。",
-                      (W // 2, 366), 13, AMBER, anchor="center")
+                      (W // 2, L.sy(366)), L.ss(13), AMBER, anchor="center")
+        bw, bgap = L.sx(250), L.sx(20)
+        bx = W // 2 - (bw * 2 + bgap) // 2
         self.ui = {
-            "retry": button(screen, (540, 430, 250, 52), "重试本房", CYAN, size=18),
-            "giveup": button(screen, (810, 430, 250, 52), "放弃本局", RED, size=16),
+            "retry": button(screen, (bx, L.sy(430), bw, L.sy(52)),
+                             "重试本房", CYAN, size=L.ss(18)),
+            "giveup": button(screen, (bx + bw + bgap, L.sy(430), bw,
+                                      L.sy(52)), "放弃本局", RED, size=L.ss(16)),
         }
 
     def draw_notice(self):

@@ -11,6 +11,25 @@ from memory_run.ui import theme as T
 from memory_run.content import TUTORIAL_COUNT, RUN_ROOMS
 
 
+def _wrap_t(s, size, maxw):
+    """按 T.txt 的实际像素宽度换行（theme.txt 内部会放大字号）。"""
+    lines, cur = [], ""
+    for ch in str(s):
+        if ch == "\n":
+            lines.append(cur)
+            cur = ""
+            continue
+        test = cur + ch
+        if T.txt_w(test, size) > maxw and cur:
+            lines.append(cur)
+            cur = ch
+        else:
+            cur = test
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 class HudMixin:
     def draw_ui(self, screen, b, mouse):
         self.draw_top(screen, b)
@@ -25,25 +44,25 @@ class HudMixin:
     def draw_top(self, screen, b):
         r = b.room
         zone = b.run.zone_name
-        T.txt_px(screen, "> ZONE.%02d" % max(1, b.run.zone), (34, 5), 8,
-              T.UI_AMBER_L, mono=True)
-        T.txt(screen, zone, (34, 24), 14, T.UI_AMBER, bloom=0.3)
-        T.txt(screen, f"{r['code']} · {r['title']}", (34, 62), 10, T.UI_AMBER_M)
+        T.txt_px(screen, "> ZONE.%02d" % max(1, b.run.zone), (45, 7), 10,
+                 T.UI_AMBER_L, mono=True)
+        T.txt(screen, zone, (45, 32), 18, T.UI_AMBER, bloom=0.3)
+        T.txt(screen, f"{r['code']} · {r['title']}", (45, 83), 13, T.UI_AMBER_M)
 
         # 计时
         mm = int(b.time // 60)
         ss = int(b.time % 60)
-        T.txt_px(screen, "RUN", (W // 2 - 120, 2), 8, T.UI_AMBER_L, mono=True)
-        T.txt(screen, f"{mm:02d}:{ss:02d}", (W // 2 - 120, 29), 20,
+        T.txt_px(screen, "RUN", (W // 2 - 160, 3), 10, T.UI_AMBER_L, mono=True)
+        T.txt(screen, f"{mm:02d}:{ss:02d}", (W // 2 - 160, 39), 26,
               T.UI_AMBER_H, mono=True, bloom=0.45)
 
         # 进度
         total = max(1, TUTORIAL_COUNT + len(RUN_ROOMS))
         cur = max(1, min(total, b.run.step + 1))
-        px = W // 2 + 79
-        T.txt_px(screen, "STEP", (px, 22), 10, T.UI_AMBER_L, mono=True)
-        T.seg_bar(screen, px, 41, 149, cur / total, T.UI_AMBER, segs=10, h=10)
-        T.txt(screen, f"{cur:02d}/{total}", (px + 158, 36), 10, T.UI_AMBER_M,
+        px = W // 2 + 105
+        T.txt_px(screen, "STEP", (px, 29), 13, T.UI_AMBER_L, mono=True)
+        T.seg_bar(screen, px, 55, 199, cur / total, T.UI_AMBER, segs=10, h=13)
+        T.txt(screen, f"{cur:02d}/{total}", (px + 211, 48), 13, T.UI_AMBER_M,
               mono=True)
 
         # 右上：HP / WORK / QUAL / REF
@@ -57,66 +76,67 @@ class HudMixin:
             ("QUAL", q / 100.0, f"{int(q)}%", qcol, 10),
         )
         for i, (label, frac, val, col, segs) in enumerate(rows):
-            y = 7 + i * 29
-            T.txt_px(screen, label, (1562, y + 2), 10, T.UI_AMBER_L, mono=True)
-            T.seg_bar(screen, 1627, y, 168, frac, col, segs=segs, h=10)
-            T.txt(screen, val, (1886, y), 10, T.UI_WHITE, mono=True,
+            y = 9 + i * 39
+            T.txt_px(screen, label, (2083, y + 2), 13, T.UI_AMBER_L, mono=True)
+            T.seg_bar(screen, 2170, y, 224, frac, col, segs=segs, h=13)
+            T.txt(screen, val, (2515, y), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
-        T.txt_px(screen, "REF", (1562, 96), 10, T.UI_AMBER_L, mono=True)
+        T.txt_px(screen, "REF", (2083, 128), 13, T.UI_AMBER_L, mono=True)
         for i in range(3):
-            cx = 1646 + i * 22
+            cx = 2195 + i * 29
             on = i < b.run.refs
             if on:
-                pygame.draw.rect(screen, T.UI_AMBER, (cx - 5, 94, 10, 12))
+                pygame.draw.rect(screen, T.UI_AMBER, (cx - 7, 126, 14, 16))
             else:
-                pygame.draw.rect(screen, T.UI_AMBER_X, (cx - 5, 94, 10, 12))
-                pygame.draw.rect(screen, T.UI_AMBER_L, (cx - 5, 94, 10, 12), 1)
+                pygame.draw.rect(screen, T.UI_AMBER_X, (cx - 7, 126, 14, 16))
+                pygame.draw.rect(screen, T.UI_AMBER_L, (cx - 7, 126, 14, 16), 1)
         if b.erase_streak:
-            T.txt(screen, f"CASCADE x{b.erase_streak}", (1886, 113), 10,
+            T.txt(screen, f"CASCADE x{b.erase_streak}", (2515, 150), 13,
                   T.UI_GREEN, mono=True, anchor="topright")
 
         # Boss 血条
         boss = next((n for n in b.graph.nodes
                      if n.alive and n.data.get("boss")), None)
         if boss:
-            bw = 672
+            bw = 896
             bx = W // 2 - bw // 2
-            T.txt(screen, boss.name, (bx, 125), 10, T.UI_AMBER_M, mono=True)
-            T.seg_bar(screen, bx, 142, bw, clamp(boss.hp / max(1, boss.max_hp), 0, 1),
-                      MAGENTA, segs=24, h=7)
+            T.txt(screen, boss.name, (bx, 165), 13, T.UI_AMBER_M, mono=True)
+            T.seg_bar(screen, bx, 189, bw,
+                      clamp(boss.hp / max(1, boss.max_hp), 0, 1),
+                      MAGENTA, segs=24, h=9)
             if boss.data.get("boss") == "gc" and boss.data.get("invuln"):
                 label = "IMMUNE · 拆掉三根塔架"
             else:
                 label = f"{int(boss.hp)}/{int(boss.max_hp)}"
-            T.txt(screen, label, (bx + bw, 125), 10, T.UI_WHITE, mono=True,
+            T.txt(screen, label, (bx + bw, 165), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
 
     # ------------------------------------------------------------ 左侧内存块
 
     def draw_memory(self, screen, b):
-        x, y, w, h = 31, 151, 278, 293
+        x, y, w, h = 41, 201, 351, 391
         T.panel_block(screen, (x, y, w, h), (8, 7, 6, 168), T.UI_AMBER_X)
-        T.txt_px(screen, "> MEMORY_GRID", (x + 14, y + 12), 10, T.UI_AMBER_M,
-              mono=True)
+        T.txt_px(screen, "> MEMORY_GRID", (x + 19, y + 16), 13, T.UI_AMBER_M,
+                 mono=True)
         total_cells = b.deck.grid.w * b.deck.grid.h
         used = sum(1 for c in b.deck.cards if c.anchor)
-        T.txt(screen, f"{used}/{total_cells}", (x + w - 14, y + 12), 10,
+        T.txt(screen, f"{used}/{total_cells}", (x + w - 19, y + 16), 13,
               T.UI_AMBER_M, mono=True, anchor="topright")
-        self.mini_grid(screen, pygame.Rect(x + 14, y + 34, w - 29, 142),
+        self.mini_grid(screen, pygame.Rect(x + 19, y + 45, w - 39, 189),
                        b.deck.grid)
         free = max(1, b.deck.grid.free_count())
-        T.txt(screen, f"WORK {int(b.work_used)}/{free}", (x + 14, y + 190), 10,
+        T.txt(screen, f"WORK {int(b.work_used)}/{free}", (x + 19, y + 253), 13,
               T.UI_CYAN, mono=True)
-        T.seg_bar(screen, x + 14, y + 209, w - 29, 1 - b.work_used / free,
-                  T.UI_CYAN, segs=10, h=7)
+        T.seg_bar(screen, x + 19, y + 279, w - 39, 1 - b.work_used / free,
+                  T.UI_CYAN, segs=10, h=9)
         T.txt(screen, f"PILE {len(b.pile)}   RECYCLE {b.returned}   "
-                      f"USED {len(b.used)}", (x + 14, y + 228), 10,
+                      f"USED {len(b.used)}", (x + 19, y + 304), 13,
               T.UI_AMBER_M, mono=True)
-        T.txt(screen, f"HAND {b.hand.total()}/3", (x + 14, y + 250), 10,
+        T.txt(screen, f"HAND {b.hand.total()}/3", (x + 19, y + 333), 13,
               T.UI_AMBER_L, mono=True)
         if b.run.modules:
             names = " ".join(m["name"] for m in b.run.modules[-3:])
-            T.txt(screen, names, (x + 14, y + 271), 10, T.UI_AMBER_L)
+            T.txt(screen, names, (x + 19, y + 361), 13, T.UI_AMBER_L)
 
     def mini_grid(self, screen, rect, grid):
         cw = rect.w / grid.w
@@ -155,7 +175,7 @@ class HudMixin:
             card = b.aim["card"]
         if card:
             self.draw_card_detail(screen, card,
-                                  pygame.Rect(W - 482, 115, 446, 283))
+                                  pygame.Rect(W - 643, 153, 595, 377))
             return
 
         msg = b.toast_msg if b.toast_t > 0 else b.room.get("hint", "")
@@ -165,42 +185,42 @@ class HudMixin:
             msg = "进程没了。回滚快照，别停在原地。"
         if not msg:
             return
-        x, y = W - 482, 149
-        T.txt_px(screen, "> GUIDE", (x, 115), 10, T.UI_AMBER_M, mono=True)
-        pygame.draw.line(screen, T.UI_AMBER_X, (x, 137), (x + 446, 137), 1)
-        lines = wrap(msg, 20, 430)
+        x, y = W - 643, 198
+        T.txt_px(screen, "> GUIDE", (x, 153), 13, T.UI_AMBER_M, mono=True)
+        pygame.draw.line(screen, T.UI_AMBER_X, (x, 183), (x + 595, 183), 1)
+        lines = _wrap_t(msg, 16, 573)
         for i, ln in enumerate(lines[:4]):
-            T.txt(screen, ln, (x, y + i * 34), 12, T.UI_AMBER_M)
+            T.txt(screen, ln, (x, y + i * 45), 16, T.UI_AMBER_M)
         if b.toast_t > 0:
-            pygame.draw.line(screen, dim(CYAN, 0.5), (x - 12, y),
-                             (x - 12, y + 34 * len(lines[:4])), 2)
+            pygame.draw.line(screen, dim(CYAN, 0.5), (x - 16, y),
+                             (x - 16, y + 45 * len(lines[:4])), 2)
 
     def draw_card_detail(self, screen, card, rect):
         d = card.d
         T.panel_block(screen, rect, (10, 8, 6, 216), T.UI_AMBER_X)
-        pygame.draw.rect(screen, d["color"], (rect.x, rect.y, rect.w, 4))
-        T.txt_px(screen, "> CARD_DETAIL", (rect.x + 17, rect.y + 14), 10,
+        pygame.draw.rect(screen, d["color"], (rect.x, rect.y, rect.w, 5))
+        T.txt_px(screen, "> CARD_DETAIL", (rect.x + 23, rect.y + 19), 13,
               T.UI_AMBER_L, mono=True)
-        T.txt_px(screen, "WORK " + str(d["work"]), (rect.right - 17, rect.y + 12),
-              10, T.UI_AMBER, mono=True, anchor="topright")
+        T.txt_px(screen, "WORK " + str(d["work"]), (rect.right - 23, rect.y + 16),
+              13, T.UI_AMBER, mono=True, anchor="topright")
         T.txt(screen, d["cn"] + ("++" if card.up else ""),
-              (rect.x + 17, rect.y + 36), 20,
+              (rect.x + 23, rect.y + 48), 27,
               GOLD if card.up else T.UI_WHITE, bloom=0.3)
-        T.txt(screen, d["en"], (rect.x + 17, rect.y + 86), 10, d["color"],
+        T.txt(screen, d["en"], (rect.x + 23, rect.y + 115), 13, d["color"],
               mono=True)
-        T.dotted(screen, (rect.x + 17, rect.y + 113),
-                 (rect.right - 17, rect.y + 113), T.UI_AMBER_X, 8, 3)
-        y = rect.y + 125
-        lines = wrap(d["desc"], 18, rect.w - 34)
+        T.dotted(screen, (rect.x + 23, rect.y + 151),
+                 (rect.right - 23, rect.y + 151), T.UI_AMBER_X, 8, 3)
+        y = rect.y + 167
+        lines = _wrap_t(d["desc"], 15, rect.w - 46)
         for i, ln in enumerate(lines[:3]):
-            T.txt(screen, ln, (rect.x + 17, y + i * 31), 11, T.UI_AMBER_M)
+            T.txt(screen, ln, (rect.x + 23, y + i * 41), 15, T.UI_AMBER_M)
         if card.up:
-            T.txt(screen, "++ " + d["up"], (rect.x + 17, rect.bottom - 53), 10,
+            T.txt(screen, "++ " + d["up"], (rect.x + 23, rect.bottom - 71), 13,
                   GOLD)
         T.txt(screen, "目标：" + {"edge": "划一条边", "two": "拖两个对象",
                                 "node": "点一个对象", "area": "点一块区域",
                                 "self": "自己", "dead": "自动修复"}[d["target"]],
-              (rect.x + 17, rect.bottom - 29), 10, T.UI_AMBER_L)
+              (rect.x + 23, rect.bottom - 39), 13, T.UI_AMBER_L)
 
     # ------------------------------------------------------------ 用牌时左上角牌面
 
@@ -213,12 +233,12 @@ class HudMixin:
         if age < 0 or age > 1.6:
             return
         a = 255 if age < 0.9 else int(255 * (1.6 - age) / 0.7)
-        r = pygame.Rect(31, 120, 228, 149)
+        r = pygame.Rect(W - 268, H - 330, 228, 149)
         s = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
         T.card_face(s, pygame.Rect(0, 0, r.w, r.h), card)
         s.set_alpha(a)
         screen.blit(s, r.topleft)
-        T.txt_px(screen, "> LAST_CAST", (31, 96), 10, T.UI_AMBER_M, mono=True,
+        T.txt_px(screen, "> LAST_CAST", (W - 268, H - 354), 10, T.UI_AMBER_M, mono=True,
               alpha=a)
 
     # ------------------------------------------------------------ 过渡与提示

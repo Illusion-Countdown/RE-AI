@@ -20,14 +20,15 @@ from memory_run.ui import theme as T
 from memory_run.ui.render import draw_wrap
 
 # ---------------------------------------------------------------- 版式常量
-LX = 46                     # 左栏左边距
-LW = 566                    # 左栏宽度（46 → 612）
-RX = 690                    # 右栏左边距
-RW = 870                    # 右栏宽度（690 → 1560）
-GRID_TOP = 176              # 网格上沿
-POOL_TOP = 114              # 卡池第一行
-MSG_Y = 806                 # 底部署名字幕条
-BTN_Y = 836                 # 底部按钮行
+# 括号里是 1920×1080 设计基准的数字，统一经 L.sx / L.sy 换算到 2K 逻辑坐标。
+LX = L.sx(46)               # 左栏左边距（46）
+LW = L.sx(566)              # 左栏宽度（46 → 612）
+RX = L.sx(690)              # 右栏左边距（690）
+RW = L.sx(870)              # 右栏宽度（690 → 1560）
+GRID_TOP = L.sy(176)        # 网格上沿（176）
+POOL_TOP = L.sy(114)        # 卡池第一行（114）
+MSG_Y = L.sy(806)           # 底部署名字幕条（806）
+BTN_Y = L.sy(836)           # 底部按钮行（836）
 
 AMBER_LINE = (86, 62, 30)
 GRID_LINE = (58, 44, 26)
@@ -45,14 +46,14 @@ class DeckEditor:
         self.rot = 0
         self.msg = ""
         self.msg_t = 0.0
-        self.grid_rect = pygame.Rect(LX, GRID_TOP, 380, 380)
-        self.cell = 72
+        self.grid_rect = pygame.Rect(LX, GRID_TOP, L.sx(380), L.sy(380))
+        self.cell = L.ss(72)
         self.tray_rects = []
         self.buttons = {}
         self.reg_rects = {}
         self.rd_rects = []
         self.tray_scroll = 0
-        self.sell_rect = pygame.Rect(RX, 700, RW, 96)
+        self.sell_rect = pygame.Rect(RX, L.sy(700), RW, L.sy(96))
         # ---- 动画状态
         self._t_cur = 0.0
         self._prev_t = None
@@ -70,9 +71,9 @@ class DeckEditor:
         self._rd_x = None
         self._drag_xy = None
         self._pool_lay = {}
-        self._bench_y = 470
-        self._bench_card_y = 496
-        self._wp_y = 700
+        self._bench_y = L.sy(470)
+        self._bench_card_y = L.sy(496)
+        self._wp_y = L.sy(700)
         self._intro_t0 = None
         self._code_lines = self._make_code()
         self._layout()
@@ -94,7 +95,7 @@ class DeckEditor:
 
     def _layout(self):
         g = self.run.deck.grid
-        self.cell = int(min(72, 540 / max(1, max(g.w, g.h))))
+        self.cell = int(min(L.ss(72), L.ss(540) / max(1, max(g.w, g.h))))
         self.grid_rect = pygame.Rect(LX, GRID_TOP, self.cell * g.w,
                                      self.cell * g.h)
 
@@ -104,34 +105,36 @@ class DeckEditor:
         n = len(cards)
         bench = self.run.deck.vault[:12]
         brows = max(1, (len(bench) + 2) // 3)
-        bench_h = 26 + brows * 32
-        span = 796 - POOL_TOP
-        fixed = bench_h + 74 + 96          # BENCH + WORK POINT + SELL
+        bench_h = L.sy(26) + brows * L.sy(32)
+        span = L.sy(796) - POOL_TOP
+        fixed = bench_h + L.sy(74) + L.sy(96)   # BENCH + WORK POINT + SELL
         chosen = None
-        for cols, ch, gap in ((5, 78, 8), (5, 72, 8), (5, 64, 6),
-                              (5, 58, 6), (6, 56, 5), (6, 52, 5)):
+        for cols, ch, gap in ((5, L.sy(78), L.sy(8)), (5, L.sy(72), L.sy(8)),
+                              (5, L.sy(64), L.sy(6)), (5, L.sy(58), L.sy(6)),
+                              (6, L.sy(56), L.sy(5)), (6, L.sy(52), L.sy(5))):
             rows = max(1, (n + cols - 1) // cols)
             pool_h = rows * (ch + gap) - gap
-            if pool_h + fixed + 3 * 12 <= span:
+            if pool_h + fixed + 3 * L.sy(12) <= span:
                 chosen = (cols, ch, gap, rows, pool_h)
                 break
         if chosen is None:
             cols = 6
-            ch, gap = 52, 5
+            ch, gap = L.sy(52), L.sy(5)
             rows = max(1, (n + cols - 1) // cols)
             chosen = (cols, ch, gap, rows, rows * (ch + gap) - gap)
         cols, ch, gap, rows, pool_h = chosen
         pool_bottom = POOL_TOP + pool_h
         self._pool_lay = {"x": RX, "y": POOL_TOP,
-                          "cw": 166 if cols == 5 else 138,
+                          "cw": L.sx(166) if cols == 5 else L.sx(138),
                           "ch": ch, "gap": gap, "cols": cols,
                           "bottom": pool_bottom}
-        gapt = max(12.0, min(120.0, (span - pool_h - fixed) / 3.0))
+        gapt = max(L.sy(12), min(L.sy(120), (span - pool_h - fixed) / 3.0))
         self._bench_y = int(pool_bottom + gapt)
-        self._bench_card_y = self._bench_y + 26
-        self._bench_bottom = self._bench_card_y + 4 + brows * 32
+        self._bench_card_y = self._bench_y + L.sy(26)
+        self._bench_bottom = self._bench_card_y + L.sy(4) + brows * L.sy(32)
         self._wp_y = int(self._bench_bottom + gapt)
-        self.sell_rect = pygame.Rect(RX, int(self._wp_y + 74 + gapt), RW, 96)
+        self.sell_rect = pygame.Rect(RX, int(self._wp_y + L.sy(74) + gapt),
+                                     RW, L.sy(96))
 
     # ================================================================ 工具
     def say(self, s):
@@ -148,6 +151,7 @@ class DeckEditor:
         return self._ease((self._t_cur - self._t_enter - base - idx * step) / dur)
 
     def _txt(self, screen, p, s, pos, size, color, **kw):
+        """size 由调用处以 L.ss(1920 基准字号) 给出，这里只处理透明度/亮度。"""
         kw.setdefault("anchor", "topleft")
         a = int(kw.pop("alpha", 255) * max(0.0, min(1.0, p)))
         if p < 0.999:
@@ -156,7 +160,7 @@ class DeckEditor:
                   **kw)
 
     def _px(self, screen, p, s, pos, size, color, **kw):
-        """装饰性英文/数字：等宽小字。"""
+        """装饰性英文/数字：等宽小字。size 同样以 L.ss() 传入。"""
         kw.setdefault("anchor", "topleft")
         a = int(kw.pop("alpha", 255) * max(0.0, min(1.0, p)))
         if p < 0.999:
@@ -168,14 +172,15 @@ class DeckEditor:
         return col if p >= 0.999 else dim(col, 0.18 + 0.82 * p)
 
     def _badge(self, screen, num, x, y, p=1.0):
-        plate = pygame.Rect(int(x), int(y), 20, 18)
+        plate = pygame.Rect(int(x), int(y), L.sx(20), L.sy(18))
         pygame.draw.rect(screen, self._c(AMBER, p), plate)
-        blit_text(screen, num, plate.center, 11, (12, 10, 8),
+        blit_text(screen, num, plate.center, L.ss(11), (12, 10, 8),
                   anchor="center", bold=True, mono=True,
                   alpha=int(255 * max(0.0, min(1.0, p))))
 
     def _divider(self, screen, x0, y, x1, p=1.0, color=(74, 54, 26)):
-        T.dotted(screen, (x0, y), (x1, y), self._c(color, p), 9, 3, 1)
+        T.dotted(screen, (x0, y), (x1, y), self._c(color, p), L.sx(9),
+                 L.sx(3), 1)
 
     def _grid_cell(self, pos):
         if not self.grid_rect.collidepoint(pos):
@@ -248,9 +253,9 @@ class DeckEditor:
         for rect, _card in self.tray_rects:
             if rect.collidepoint(pos):
                 return True
-        lay = self._pool_lay or {"x": RX, "y": POOL_TOP, "cw": 166,
-                                 "ch": 78, "gap": 8, "cols": 5,
-                                 "bottom": 452}
+        lay = self._pool_lay or {"x": RX, "y": POOL_TOP, "cw": L.sx(166),
+                                 "ch": L.sy(78), "gap": L.sy(8), "cols": 5,
+                                 "bottom": L.sy(452)}
         return pygame.Rect(lay["x"], lay["y"],
                            lay["cols"] * (lay["cw"] + lay["gap"]),
                            lay["bottom"] - lay["y"]).collidepoint(pos)
@@ -405,30 +410,33 @@ class DeckEditor:
     # ---------------------------------------------------------------- 底
     def _draw_bg(self, screen):
         screen.fill((10, 9, 7))
-        for gx in range(0, W, 48):
+        for gx in range(0, W, L.sx(48)):
             pygame.draw.line(screen, (24, 19, 12), (gx, 0), (gx, H), 1)
-        for gy in range(0, H, 48):
+        for gy in range(0, H, L.sy(48)):
             pygame.draw.line(screen, (24, 19, 12), (0, gy), (W, gy), 1)
-        glow(screen, W // 2, H // 2, 680, (76, 50, 18), 0.09)
+        glow(screen, W // 2, H // 2, L.sx(680), (76, 50, 18), 0.09)
 
     # ---------------------------------------------------------------- 抬头
     def _draw_header(self, screen):
         run = self.run
         p = self._p(0)
-        self._px(screen, p, "> LOADOUT", (LX, 26), 9, T.UI_AMBER_M)
-        self._txt(screen, p, "整备", (LX - 4, 46), 30, AMBER, bold=True)
+        self._px(screen, p, "> LOADOUT", (LX, L.sy(26)), L.ss(9), T.UI_AMBER_M)
+        self._txt(screen, p, "整备", (LX - L.sx(4), L.sy(46)), L.ss(30), AMBER,
+                  bold=True)
         self._txt(screen, p,
                   f"{run.zone_name}  ·  下一步 {run.room['code'] if run.room else '—'}"
-                  f"  ·  碎片 {run.shards}", (LX, 92), 12, DIM)
+                  f"  ·  碎片 {run.shards}", (LX, L.sy(92)), L.ss(12), DIM)
 
     # ---------------------------------------------------------------- 网格
     def _draw_grid(self, screen, g):
         p = self._p(1)
         r = self.grid_rect
-        self._badge(screen, "1", LX, 146, p)
-        self._px(screen, p, "MEMORY GRID", (LX + 28, 148), 10, T.UI_AMBER_M)
+        self._badge(screen, "1", LX, L.sy(146), p)
+        self._px(screen, p, "MEMORY GRID", (LX + L.sx(28), L.sy(148)),
+                 L.ss(10), T.UI_AMBER_M)
 
-        T.panel_block(screen, (r.x - 14, r.y - 14, r.w + 28, r.h + 28),
+        T.panel_block(screen, (r.x - L.sx(14), r.y - L.sy(14),
+                               r.w + L.sx(28), r.h + L.sy(28)),
                       fill=(8, 7, 6, 210), line=self._c(GRID_LINE, p))
 
         for y in range(g.h):
@@ -441,17 +449,20 @@ class DeckEditor:
                     for i in range(3):
                         pygame.draw.circle(
                             screen, self._c((140, 44, 56), p),
-                            (cell.centerx + ((i * 17) % 26) - 13,
-                             cell.centery + ((i * 23) % 22) - 11), 2)
+                            (cell.centerx + L.sx(((i * 17) % 26) - 13),
+                             cell.centery + L.sy(((i * 23) % 22) - 11)),
+                            L.ss(2))
                 else:
                     pygame.draw.rect(screen, self._c((16, 13, 10), p), cell)
                     pygame.draw.rect(screen, self._c((48, 36, 22), p), cell, 1)
                     for (ax, ay, dx, dy) in ((cell.x, cell.y, 1, 1),
                                              (cell.right, cell.bottom, -1, -1)):
                         pygame.draw.line(screen, self._c((70, 52, 26), p),
-                                         (ax, ay), (ax + dx * 7, ay), 1)
+                                         (ax, ay),
+                                         (ax + dx * L.sx(7), ay), 1)
                         pygame.draw.line(screen, self._c((70, 52, 26), p),
-                                         (ax, ay), (ax, ay + dy * 7), 1)
+                                         (ax, ay),
+                                         (ax, ay + dy * L.sy(7)), 1)
 
         # 已放入的卡（整块画，避免相邻卡共享边框而糊在一起）
         done = set()
@@ -466,24 +477,27 @@ class DeckEditor:
                              r.y + min(rows) * self.cell,
                              (max(cols) - min(cols) + 1) * self.cell,
                              (max(rows) - min(rows) + 1) * self.cell)
-            rr = rr.inflate(-2, -2)
+            rr = rr.inflate(-L.ss(2), -L.ss(2))
             col = card.color
             surf = pygame.Surface(rr.size, pygame.SRCALPHA)
             surf.fill((*col, int(46 * max(0.15, p))))
             screen.blit(surf, rr.topleft)
             pygame.draw.rect(screen, self._c(GOLD if card.up else col, p),
                              rr, 2)
-            self._txt(screen, p, card.name, (rr.centerx, rr.centery - 10), 17,
+            self._txt(screen, p, card.name,
+                      (rr.centerx, rr.centery - L.sy(10)), L.ss(17),
                       GOLD if card.up else WHITE, bold=True, anchor="center")
             self._px(screen, p, SHAPE_NAMES[card.d["shape"]],
-                     (rr.centerx, rr.centery + 12), 8, dim(col, 0.95),
-                     anchor="center")
+                     (rr.centerx, rr.centery + L.sy(12)), L.ss(8),
+                     dim(col, 0.95), anchor="center")
             if g.card_corroded(card):
                 pygame.draw.line(screen, self._c(RED, p),
-                                 (rr.x + 5, rr.y + 5),
-                                 (rr.right - 5, rr.bottom - 5), 3)
-                self._px(screen, p, "CORRODED", (rr.centerx, rr.bottom + 3),
-                         8, RED, anchor="midtop")
+                                 (rr.x + L.sx(5), rr.y + L.sy(5)),
+                                 (rr.right - L.sx(5), rr.bottom - L.sy(5)),
+                                 L.ss(3))
+                self._px(screen, p, "CORRODED",
+                         (rr.centerx, rr.bottom + L.sy(3)), L.ss(8), RED,
+                         anchor="midtop")
 
         self._draw_place_fx(screen)
         self._draw_preview(screen, g)
@@ -516,17 +530,19 @@ class DeckEditor:
             k = min(1.0, k)
             cell = pygame.Rect(r.x + cc_ * self.cell, r.y + rr_ * self.cell,
                                self.cell, self.cell)
-            s = pygame.Surface((cell.w - 6, cell.h - 6), pygame.SRCALPHA)
+            s = pygame.Surface((cell.w - L.ss(6), cell.h - L.ss(6)),
+                               pygame.SRCALPHA)
             s.fill((*col, int(110 * k)))
-            screen.blit(s, (cell.x + 3, cell.y + 3))
+            screen.blit(s, (cell.x + L.ss(3), cell.y + L.ss(3)))
             pygame.draw.rect(screen, col, cell, 1)
-            T.corners(screen, cell.inflate(-6, -6), col, 8, 2)
+            T.corners(screen, cell.inflate(-L.ss(6), -L.ss(6)), col, L.ss(8),
+                      2)
             lit += 1
         foot = pygame.Rect(r.x + c0 * self.cell, r.y + r0 * self.cell,
                            w * self.cell, h * self.cell)
-        T.dashed_rect(screen, foot, col, 8, 3)
+        T.dashed_rect(screen, foot, col, L.sx(8), L.sx(3))
         blit_text(screen, f"{card.name}  {w}×{h} · {min(lit, w * h)}/{w * h} 格",
-                  (foot.x, foot.y - 18), 11, col)
+                  (foot.x, foot.y - L.sy(18)), L.ss(11), col)
 
     def _draw_place_fx(self, screen):
         """放下后：一道连续光带整张卡自上而下扫过，方格之间不分段。"""
@@ -544,7 +560,7 @@ class DeckEditor:
                            ww * self.cell - 2, hh * self.cell - 2)
         k = max(0.0, min(1.0, age / dur))
         sweep = k * k * (3 - 2 * k)          # 匀速感更强的平滑扫描
-        band_h = max(26, int(rect.h * 0.55))
+        band_h = max(L.sy(26), int(rect.h * 0.55))
         by = rect.y - band_h + int((rect.h + band_h) * sweep)
         band = pygame.Surface((rect.w, band_h), pygame.SRCALPHA)
         for i in range(band_h):
@@ -564,8 +580,9 @@ class DeckEditor:
             screen.blit(glow_s, rect.topleft)
         # +N 格
         k3 = min(1.0, age / 0.6)
-        blit_text(screen, f"+{fx['n']} 格", (rect.x + 4, rect.y - 20 - 12 * k3),
-                  12, PALE, alpha=int(235 * (1 - k3) ** 1.4))
+        blit_text(screen, f"+{fx['n']} 格",
+                  (rect.x + L.sx(4), rect.y - L.sy(20) - L.sy(12) * k3),
+                  L.ss(12), PALE, alpha=int(235 * (1 - k3) ** 1.4))
 
     def _shown_occ(self):
         g = self.run.deck.grid
@@ -588,32 +605,38 @@ class DeckEditor:
 
     def _draw_stats(self, screen, p):
         g = self.run.deck.grid
-        sy = self.grid_rect.bottom + 30
+        sy = self.grid_rect.bottom + L.sy(30)
         occ = self._shown_occ()
         dead = len(g.dead)
         free = g.free_count()
         total = g.w * g.h
-        self._txt(screen, p, "占用", (LX, sy), 12, T.UI_AMBER_M)
-        self._txt(screen, p, f"{int(round(occ)):02d}", (LX + 32, sy - 5), 17,
-                  WHITE, bold=True, mono=True)
-        self._txt(screen, p, f"/{total}", (LX + 62, sy), 11, DIM, mono=True)
-        self._txt(screen, p, "空闲", (LX + 112, sy), 12, T.UI_AMBER_M)
-        self._txt(screen, p, f"{free:02d}", (LX + 144, sy - 5), 17,
+        self._txt(screen, p, "占用", (LX, sy), L.ss(12), T.UI_AMBER_M)
+        self._txt(screen, p, f"{int(round(occ)):02d}",
+                  (LX + L.sx(32), sy - L.sy(5)), L.ss(17), WHITE, bold=True,
+                  mono=True)
+        self._txt(screen, p, f"/{total}", (LX + L.sx(62), sy), L.ss(11), DIM,
+                  mono=True)
+        self._txt(screen, p, "空闲", (LX + L.sx(112), sy), L.ss(12),
+                  T.UI_AMBER_M)
+        self._txt(screen, p, f"{free:02d}",
+                  (LX + L.sx(144), sy - L.sy(5)), L.ss(17),
                   GREEN if free >= 3 else RED, bold=True, mono=True)
         if dead:
-            self._txt(screen, p, "坏格", (LX + 190, sy), 12, T.UI_AMBER_M)
-            self._txt(screen, p, f"{dead:02d}", (LX + 222, sy - 5), 17, RED,
-                      bold=True, mono=True)
+            self._txt(screen, p, "坏格", (LX + L.sx(190), sy), L.ss(12),
+                      T.UI_AMBER_M)
+            self._txt(screen, p, f"{dead:02d}",
+                      (LX + L.sx(222), sy - L.sy(5)), L.ss(17), RED, bold=True,
+                      mono=True)
         if free < 3:
             self._txt(screen, p, "空闲不足 3 格，开战会失败",
-                      (LX, sy + 24), 11, RED)
+                      (LX, sy + L.sy(24)), L.ss(11), RED)
         q = self.run.deck.quality(0)
         qcol = GREEN if q >= 75 else (AMBER if q >= 50 else RED)
-        qy = sy + (42 if free < 3 else 24)
-        T.seg_bar(screen, LX, qy, 240, q / 100.0, qcol, segs=12, h=8,
-                  gap=3, empty=(40, 30, 16))
-        self._txt(screen, p, f"画质 {int(q)}%", (LX + 250, qy - 3), 12, qcol,
-                  mono=True)
+        qy = sy + (L.sy(42) if free < 3 else L.sy(24))
+        T.seg_bar(screen, LX, qy, L.sx(240), q / 100.0, qcol, segs=12,
+                  h=L.sy(8), gap=L.sx(3), empty=(40, 30, 16))
+        self._txt(screen, p, f"画质 {int(q)}%",
+                  (LX + L.sx(250), qy - L.sy(3)), L.ss(12), qcol, mono=True)
 
     # ---------------------------------------------------------------- 卡池
     def _pool_lit(self, card):
@@ -639,16 +662,18 @@ class DeckEditor:
         x, y = lay["x"], lay["y"]
         cw, ch, gap = lay["cw"], lay["ch"], lay["gap"]
         cols = lay["cols"]
-        compact = ch < 68
+        compact = ch < L.sy(68)
         cards = sorted(list(self.run.deck.cards),
                        key=lambda c: (c.key, c.up, c.uid))
         placed = sum(1 for c in cards if c.anchor)
 
-        self._badge(screen, "2", 664, 86, p)
-        self._px(screen, p, "CARD POOL", (RX, 88), 10, T.UI_AMBER_M)
+        self._badge(screen, "2", L.sx(664), L.sy(86), p)
+        self._px(screen, p, "CARD POOL", (RX, L.sy(88)), L.ss(10),
+                 T.UI_AMBER_M)
         self._px(screen, p, f"{placed}/{len(cards)} IN GRID",
-                 (1552, 89), 9, T.UI_AMBER_L, anchor="topright")
-        self._divider(screen, RX, 104, 1552, p)
+                 (L.sx(1552), L.sy(89)), L.ss(9), T.UI_AMBER_L,
+                 anchor="topright")
+        self._divider(screen, RX, L.sy(104), L.sx(1552), p)
 
         for i, card in enumerate(cards):
             r = pygame.Rect(x + (i % cols) * (cw + gap),
@@ -663,22 +688,24 @@ class DeckEditor:
                                          0.16 * (1 - 0.6 * d)), p), r)
             pygame.draw.rect(screen, self._c(lit_col, p), r, 1)
             pygame.draw.rect(screen, self._c(lit_col, p),
-                             (r.x + 1, r.y + 1, r.w - 2, 3))
+                             (r.x + 1, r.y + 1, r.w - 2, L.sy(3)))
             gw, gh = card.d["shape"]
-            iy = r.y + (34 if not compact else 28)
+            iy = r.y + (L.sy(34) if not compact else L.sy(28))
             for yy in range(gh):
                 for xx in range(gw):
-                    cell = pygame.Rect(r.x + 12 + xx * 9, iy + yy * 9, 8, 8)
+                    cell = pygame.Rect(r.x + L.sx(12) + xx * L.sx(9),
+                                       iy + yy * L.sy(9), L.sx(8), L.sy(8))
                     pygame.draw.rect(screen, self._c(lit_col, p), cell, 1)
-            self._txt(screen, p, card.name, (r.x + 12, r.y + 8),
-                      16 if not compact else 14,
+            self._txt(screen, p, card.name, (r.x + L.sx(12), r.y + L.sy(8)),
+                      L.ss(16) if not compact else L.ss(14),
                       GOLD if card.up else name_col, bold=True)
             if not compact:
                 self._px(screen, p, SHAPE_NAMES[card.d["shape"]],
-                         (r.x + 14 + gw * 9, iy + 1), 9, dim(col, 0.9))
+                         (r.x + L.sx(14) + gw * L.sx(9), iy + 1), L.ss(9),
+                         dim(col, 0.9))
             if card.up:
-                self._px(screen, p, "++", (r.right - 8, r.y + 8), 10, GOLD,
-                         anchor="topright")
+                self._px(screen, p, "++", (r.right - L.sx(8), r.y + L.sy(8)),
+                         L.ss(10), GOLD, anchor="topright")
             t0 = self._pulse.get(card.uid)
             if t0 is not None:
                 age = self._t_cur - t0
@@ -686,7 +713,7 @@ class DeckEditor:
                     self._pulse.pop(card.uid, None)
                 else:
                     k = max(0.0, min(1.0, age / 0.32))
-                    g2 = r.inflate(int(14 * k), int(14 * k))
+                    g2 = r.inflate(int(L.ss(14) * k), int(L.ss(14) * k))
                     pygame.draw.rect(screen, dim(AMBER, 1 - k), g2, 1)
 
         # 卡池高亮框：拿到哪张就滑到哪张
@@ -706,57 +733,64 @@ class DeckEditor:
             for j, tv in enumerate((target.x, target.y, target.w, target.h)):
                 self._hl[j] += (tv - self._hl[j]) * k
             box = pygame.Rect(int(self._hl[0]), int(self._hl[1]),
-                              int(self._hl[2]), int(self._hl[3])).inflate(10, 10)
+                              int(self._hl[2]), int(self._hl[3])).inflate(
+                                  L.ss(10), L.ss(10))
             pygame.draw.rect(screen, AMBER, box, 2)
-            T.corners(screen, box, WHITE, 12, 2)
+            T.corners(screen, box, WHITE, L.ss(12), 2)
 
     # ---------------------------------------------------------------- BENCH
     def _draw_bench(self, screen):
         p = self._p(3)
         bench = list(self.run.deck.vault)
         by = self._bench_y
-        self._badge(screen, "3", 664, by - 2, p)
-        self._txt(screen, p, "BENCH", (RX, by), 16, AMBER)
-        self._txt(screen, p, f"{len(bench)} 张未入网格", (RX + 76, by + 3), 12,
-                  (150, 166, 186))
-        self._divider(screen, RX, by + 22, 1552, p)
+        self._badge(screen, "3", L.sx(664), by - L.sy(2), p)
+        self._txt(screen, p, "BENCH", (RX, by), L.ss(16), AMBER)
+        self._txt(screen, p, f"{len(bench)} 张未入网格",
+                  (RX + L.sx(76), by + L.sy(3)), L.ss(12), (150, 166, 186))
+        self._divider(screen, RX, by + L.sy(22), L.sx(1552), p)
 
         shown = bench[:12]
-        cy = self._bench_card_y + 4
+        cy = self._bench_card_y + L.sy(4)
         if not shown:
-            box = pygame.Rect(RX, cy, RW, 28)
-            T.dashed_rect(screen, box, self._c(GRID_LINE, p), 7, 3)
-            self._txt(screen, p, "所有卡都在卡组里。", (box.x + 12, box.y + 6),
-                      12, (140, 156, 176))
+            box = pygame.Rect(RX, cy, RW, L.sy(28))
+            T.dashed_rect(screen, box, self._c(GRID_LINE, p), L.sx(7),
+                          L.sx(3))
+            self._txt(screen, p, "所有卡都在卡组里。",
+                      (box.x + L.sx(12), box.y + L.sy(6)), L.ss(12),
+                      (140, 156, 176))
             return
         for i, card in enumerate(shown):
             col = CARD_DEFS[card.key]["color"]
-            r = pygame.Rect(RX + (i % 3) * 196, cy + (i // 3) * 32, 188, 28)
+            r = pygame.Rect(RX + (i % 3) * L.sx(196),
+                            cy + (i // 3) * L.sy(32), L.sx(188), L.sy(28))
             pygame.draw.rect(screen, self._c(dim(col, 0.12), p), r)
             pygame.draw.rect(screen, self._c(dim(col, 0.8), p), r, 1)
-            self._txt(screen, p, card.name, (r.x + 8, r.y + 6), 12, WHITE)
+            self._txt(screen, p, card.name, (r.x + L.sx(8), r.y + L.sy(6)),
+                      L.ss(12), WHITE)
             self._px(screen, p, SHAPE_NAMES[card.d["shape"]],
-                     (r.right - 8, r.y + 8), 8, dim(col, 0.85),
-                     anchor="topright")
+                     (r.right - L.sx(8), r.y + L.sy(8)), L.ss(8),
+                     dim(col, 0.85), anchor="topright")
 
     # ---------------------------------------------------------------- 画质档位
     def _draw_work_point(self, screen):
         p = self._p(4)
         y = self._wp_y
-        self._badge(screen, "4", 664, y - 2, p)
-        self._px(screen, p, "WORK POINT", (RX, y), 10, T.UI_AMBER_M)
+        self._badge(screen, "4", L.sx(664), y - L.sy(2), p)
+        self._px(screen, p, "WORK POINT", (RX, y), L.ss(10), T.UI_AMBER_M)
         labels = [("高保真", "100%", GREEN), ("平衡", "75%", AMBER),
                   ("低码率", "50%", RED)]
         self.rd_rects = []
         for i, (nm, cap, col) in enumerate(labels):
-            r = pygame.Rect(RX + i * 150, y + 22, 138, 52)
+            r = pygame.Rect(RX + i * L.sx(150), y + L.sy(22), L.sx(138),
+                            L.sy(52))
             on = self.run.rd_choice == i
             pygame.draw.rect(screen, self._c(dim(col, 0.10 if on else 0.05), p),
                              r)
             pygame.draw.rect(screen, self._c(dim(col, 0.55), p), r, 1)
-            self._txt(screen, p, nm, (r.x + 10, r.y + 7), 14, WHITE)
-            self._txt(screen, p, cap, (r.right - 10, r.y + 8), 14, col,
-                      mono=True, anchor="topright")
+            self._txt(screen, p, nm, (r.x + L.sx(10), r.y + L.sy(7)),
+                      L.ss(14), WHITE)
+            self._txt(screen, p, cap, (r.right - L.sx(10), r.y + L.sy(8)),
+                      L.ss(14), col, mono=True, anchor="topright")
             self.rd_rects.append(r)
 
         if not self.rd_rects:
@@ -769,33 +803,37 @@ class DeckEditor:
             self._rd_x += (tx - self._rd_x) * (1 - math.exp(-self._dt * 12))
             if abs(tx - self._rd_x) < 0.4:
                 self._rd_x = float(tx)
-        box = pygame.Rect(int(self._rd_x), y + 22, 138, 52)
+        box = pygame.Rect(int(self._rd_x), y + L.sy(22), L.sx(138), L.sy(52))
         pygame.draw.rect(screen, self._c(AMBER, p), box, 2)
-        T.corners(screen, box, WHITE, 10, 2)
+        T.corners(screen, box, WHITE, L.ss(10), 2)
 
     # ---------------------------------------------------------------- SELL
     def _draw_sell(self, screen):
         p = self._p(5)
         r = self.sell_rect
-        self._badge(screen, "5", r.x - 26, r.y - 2, p)
+        self._badge(screen, "5", r.x - L.sx(26), r.y - L.sy(2), p)
         hov = self.held is not None and r.collidepoint(pygame.mouse.get_pos())
         fill = (54, 30, 16) if hov else (26, 18, 20)
         pygame.draw.rect(screen, self._c(fill, p), r)
         pygame.draw.rect(screen, self._c(WHITE if hov else GOLD, p), r,
-                         3 if hov else 2)
-        T.corners(screen, r.inflate(-8, -8), self._c(AMBER, p), 14, 2)
-        glow(screen, r.centerx, r.centery, 210, GOLD, 0.13 if hov else 0.06)
+                         L.ss(3) if hov else L.ss(2))
+        T.corners(screen, r.inflate(-L.ss(8), -L.ss(8)), self._c(AMBER, p),
+                  L.ss(14), 2)
+        glow(screen, r.centerx, r.centery, L.sx(210), GOLD,
+             0.13 if hov else 0.06)
         # 斜线底纹：不写字也能看出这是“丢弃区”
-        hatch = pygame.Surface((r.w - 6, r.h - 6), pygame.SRCALPHA)
-        for hx in range(-r.h, r.w, 18):
+        hatch = pygame.Surface((r.w - L.ss(6), r.h - L.ss(6)),
+                               pygame.SRCALPHA)
+        for hx in range(-r.h, r.w, L.sx(18)):
             pygame.draw.line(hatch, (*AMBER, 16), (hx, r.h), (hx + r.h, 0), 1)
-        screen.blit(hatch, (r.x + 3, r.y + 3))
-        self._txt(screen, p, "SELL / 卖卡", (r.x + 20, r.y + 14), 17, GOLD,
-                  bold=True)
+        screen.blit(hatch, (r.x + L.ss(3), r.y + L.ss(3)))
+        self._txt(screen, p, "SELL / 卖卡", (r.x + L.sx(20), r.y + L.sy(14)),
+                  L.ss(17), GOLD, bold=True)
         if self.held:
             price = self.run.card_sell_price(self.held)
-            self._txt(screen, p, f"+{price} 碎片", (r.right - 24, r.centery),
-                      24, WHITE, bold=True, anchor="midright")
+            self._txt(screen, p, f"+{price} 碎片",
+                      (r.right - L.sx(24), r.centery), L.ss(24), WHITE,
+                      bold=True, anchor="midright")
 
     def _draw_sell_fx(self, screen):
         """卖卡：数字累加后飞向顶部 SHARDS。"""
@@ -808,24 +846,26 @@ class DeckEditor:
             return
         k = min(1.0, age / 0.55)
         shown = int(fs["price"] * min(1.0, k * 1.6))
-        x0 = fs.get("x0", 1200)
-        y0 = fs.get("y0", 740)
-        x = x0 + (1490 - x0) * (1 - (1 - k) ** 2)
-        y = y0 + (44 - y0) * (1 - (1 - k) ** 2)
-        blit_text(screen, f"+{shown} 碎片", (x, y), 22, (255, 236, 180),
+        x0 = fs.get("x0", L.sx(1200))
+        y0 = fs.get("y0", L.sy(740))
+        x = x0 + (L.sx(1490) - x0) * (1 - (1 - k) ** 2)
+        y = y0 + (L.sy(44) - y0) * (1 - (1 - k) ** 2)
+        blit_text(screen, f"+{shown} 碎片", (x, y), L.ss(22), (255, 236, 180),
                   anchor="center", bold=True, alpha=int(255 * (1 - k ** 3)))
-        glow(screen, x, y, 34, GOLD, 0.35 * (1 - k))
+        glow(screen, x, y, L.sx(34), GOLD, 0.35 * (1 - k))
 
     # ---------------------------------------------------------------- 字幕条
     def _draw_msg(self, screen):
-        self._divider(screen, LX, MSG_Y - 6, 1552, 1.0)
-        self._px(screen, 1.0, ">", (LX, MSG_Y), 11, AMBER)
+        self._divider(screen, LX, MSG_Y - L.sy(6), L.sx(1552), 1.0)
+        self._px(screen, 1.0, ">", (LX, MSG_Y), L.ss(11), AMBER)
         if self.msg_t > 0 and self.msg:
-            self._txt(screen, 1.0, self.msg, (LX + 20, MSG_Y - 1), 13, WHITE)
+            self._txt(screen, 1.0, self.msg, (LX + L.sx(20), MSG_Y - L.sy(1)),
+                      L.ss(13), WHITE)
         else:
             self._txt(screen, 1.0,
                       "拖卡进网格 · 拖到 SELL 卖 · R 旋转 · ESC 返回",
-                      (LX + 20, MSG_Y - 1), 12, (128, 142, 160))
+                      (LX + L.sx(20), MSG_Y - L.sy(1)), L.ss(12),
+                      (128, 142, 160))
 
     # ---------------------------------------------------------------- 手中卡
     def _draw_held(self, screen):
@@ -842,38 +882,43 @@ class DeckEditor:
         w, h = card.shape
         if self._grid_cell((mx, my)) is not None:
             return
-        x = int(self._drag_xy[0]) + 20
-        y = int(self._drag_xy[1]) + 16
+        x = int(self._drag_xy[0]) + L.sx(20)
+        y = int(self._drag_xy[1]) + L.sy(16)
         label = card.name
-        tw = text_w(label, 14, bold=True)
-        chip = pygame.Rect(x, y, max(126, tw + 54), 32)
-        if chip.right > W - 30:
-            chip.right = int(self._drag_xy[0]) - 20
-        if chip.bottom > H - 40:
-            chip.bottom = int(self._drag_xy[1]) - 20
+        tw = text_w(label, L.ss(14), bold=True)
+        chip = pygame.Rect(x, y, max(L.sx(126), tw + L.sx(54)), L.sy(32))
+        if chip.right > W - L.sx(30):
+            chip.right = int(self._drag_xy[0]) - L.sx(20)
+        if chip.bottom > H - L.sy(40):
+            chip.bottom = int(self._drag_xy[1]) - L.sy(20)
         pygame.draw.rect(screen, (10, 9, 7), chip)
         pygame.draw.rect(screen, card.color, chip, 2)
-        pygame.draw.rect(screen, card.color, (chip.x + 2, chip.y + 2, 3,
-                                              chip.h - 4))
-        T.corners(screen, chip.inflate(6, 6), WHITE, 8, 2)
-        blit_text(screen, label, (chip.x + 12, chip.y + 7), 14, WHITE,
-                  bold=True)
-        T.txt_px(screen, f"{w}×{h}", (chip.right - 8, chip.y + 10), 6,
+        pygame.draw.rect(screen, card.color,
+                         (chip.x + L.sx(2), chip.y + L.sy(2), L.sx(3),
+                          chip.h - L.sy(4)))
+        T.corners(screen, chip.inflate(L.ss(6), L.ss(6)), WHITE, L.ss(8), 2)
+        blit_text(screen, label, (chip.x + L.sx(12), chip.y + L.sy(7)),
+                  L.ss(14), WHITE, bold=True)
+        T.txt_px(screen, f"{w}×{h}",
+                 (chip.right - L.sx(8), chip.y + L.sy(10)), L.ss(6),
                  card.color, anchor="topright")
         cell = self.cell
         foot = pygame.Rect(int(self._drag_xy[0] - w * cell / 2),
                            int(self._drag_xy[1] - h * cell / 2),
                            w * cell, h * cell)
-        T.dashed_rect(screen, foot, dim(card.color, 0.9), 8, 3)
+        T.dashed_rect(screen, foot, dim(card.color, 0.9), L.sx(8), L.sx(3))
 
     # ---------------------------------------------------------------- 外框
     def _draw_frame(self, screen):
-        pygame.draw.rect(screen, AMBER_LINE, (20, 20, W - 40, H - 40), 1)
-        T.corners(screen, (20, 20, W - 40, H - 40), AMBER, 26, 2)
-        pygame.draw.line(screen, (70, 52, 26), (660, 32), (660, MSG_Y - 12), 1)
+        pygame.draw.rect(screen, AMBER_LINE,
+                         (L.sx(20), L.sy(20), W - L.sx(40), H - L.sy(40)), 1)
+        T.corners(screen, (L.sx(20), L.sy(20), W - L.sx(40), H - L.sy(40)),
+                  AMBER, L.ss(26), 2)
+        pygame.draw.line(screen, (70, 52, 26), (L.sx(660), L.sy(32)),
+                         (L.sx(660), MSG_Y - L.sy(12)), 1)
         if getattr(self, "_scan", None) is None:
             sc = pygame.Surface((W, H), pygame.SRCALPHA)
-            for yy in range(0, H, 3):
+            for yy in range(0, H, L.sy(3)):
                 pygame.draw.line(sc, (0, 0, 0, 34), (0, yy), (W, yy))
             self._scan = sc
         screen.blit(self._scan, (0, 0))
@@ -881,18 +926,24 @@ class DeckEditor:
 
     def _draw_buttons(self, screen):
         specs = [
-            ("start", (LX, BTN_Y, 230, 36), "开始战斗", CYAN),
-            ("auto", (LX + 246, BTN_Y, 150, 36), "自动整理", DIM),
-            ("repair", (LX + 412, BTN_Y, 150, 36), "修 1 格 (2)", GREEN),
-            ("shop", (LX + 578, BTN_Y, 150, 36), "商店", GOLD),
-            ("back", (LX + 744, BTN_Y, 120, 36), "返回", DIM),
+            ("start", (LX, BTN_Y, L.sx(230), L.sy(36)), "开始战斗", CYAN),
+            ("auto", (LX + L.sx(246), BTN_Y, L.sx(150), L.sy(36)), "自动整理",
+             DIM),
+            ("repair", (LX + L.sx(412), BTN_Y, L.sx(150), L.sy(36)),
+             "修 1 格 (2)", GREEN),
+            ("shop", (LX + L.sx(578), BTN_Y, L.sx(150), L.sy(36)), "商店",
+             GOLD),
+            ("back", (LX + L.sx(744), BTN_Y, L.sx(120), L.sy(36)), "返回",
+             DIM),
         ]
         for key, rect, label, col in specs:
             r = pygame.Rect(*rect)
             pygame.draw.rect(screen, (14, 12, 9), r)
             pygame.draw.rect(screen, dim(col, 0.85), r, 1)
-            pygame.draw.line(screen, col, (r.x, r.y), (r.x + 5, r.y), 2)
-            blit_text(screen, label, r.center, 14, WHITE, anchor="center")
+            pygame.draw.line(screen, col, (r.x, r.y),
+                             (r.x + L.sx(5), r.y), L.ss(2))
+            blit_text(screen, label, r.center, L.ss(14), WHITE,
+                      anchor="center")
             self.buttons[key] = r
 
 

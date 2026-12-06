@@ -769,13 +769,15 @@ class App:
         self.editor.draw(self.screen, self.t)
         # 顶部状态条
         blit_text(self.screen, "SAFEHOUSE" if self.safehouse else "PREPARATION",
-                  (W - 30, 26), 10, DIM, mono=True, anchor="topright")
+                  (W - L.sx(30), L.sy(26)), L.ss(10), DIM, mono=True,
+                  anchor="topright")
         blit_text(self.screen, f"STEP {self.run.step + 1:02d}/{max(1, len(self.levels))}   "
                                f"HP {self.run.hp}/{self.run.max_hp}   "
                                f"REF {self.run.refs}   SHARDS {self.run.shards}",
-                  (W - 30, 44), 12, WHITE, mono=True, anchor="topright")
+                  (W - L.sx(30), L.sy(44)), L.ss(12), WHITE, mono=True,
+                  anchor="topright")
         blit_text(self.screen, f"{self.run.zone_name}",
-                  (W - 30, 62), 10, CYAN, anchor="topright")
+                  (W - L.sx(30), L.sy(62)), L.ss(10), CYAN, anchor="topright")
         self.ui = dict(self.editor.buttons)
 
     def draw_battle(self):

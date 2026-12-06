@@ -73,10 +73,10 @@ class HandMixin:
 
         T.txt(screen, "1/2/3 选牌   SHIFT 上一张   SPACE 下一张   "
                       "左键划线 CUT   右键 WRITE",
-              (W // 2, H - 48), 10, T.UI_AMBER_L, anchor="midtop")
+              (W // 2, H - 64), 13, T.UI_AMBER_L, anchor="midtop")
         # FOCUS
-        T.txt_px(screen, "FOCUS", (W - 286, H - 91), 10, T.UI_AMBER_L, mono=True)
-        T.seg_bar(screen, W - 286, H - 72, 209, b.focus / max(1, b.focus_max),
-                  PURPLE, segs=10, h=7)
-        T.txt(screen, "中键减速  ·  E 冲刺", (W - 29, H - 48), 10, T.UI_AMBER_X,
+        T.txt_px(screen, "FOCUS", (W - 381, H - 121), 13, T.UI_AMBER_L, mono=True)
+        T.seg_bar(screen, W - 381, H - 96, 279, b.focus / max(1, b.focus_max),
+                  PURPLE, segs=10, h=9)
+        T.txt(screen, "中键减速  ·  E 冲刺", (W - 39, H - 64), 13, T.UI_AMBER_X,
               anchor="topright", mono=True)

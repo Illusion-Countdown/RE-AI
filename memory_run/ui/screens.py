@@ -400,19 +400,21 @@ def _tbutton(screen, rect, label, color=DIM, size=17):
 
 
 def draw_result_header(screen, run, result, mode="card"):
-    band = pygame.Rect(0, 0, W, 221)
+    band = pygame.Rect(0, 0, W, L.sy(221))
     screen.fill((9, 8, 6), band)
     perfect = bool(result and result.get("perfect"))
     col = GOLD if perfect else GREEN
     title = "PERFECT CLEAR" if perfect else "ROOM CLEARED"
     T.txt_px(screen, "> RESULT // %s" % ("PERFECT" if perfect else "CLEAR"),
-             (55, 24), 11, T.UI_AMBER_M)
-    blit_text(screen, title, (50, 46), 38, col, bold=True, mono=True)
-    T.dotted(screen, (53, 103), (W - 53, 103), T.UI_AMBER_X, 8, 3)
+             (L.sx(55), L.sy(24)), L.ss(11), T.UI_AMBER_M)
+    blit_text(screen, title, (L.sx(50), L.sy(46)), L.ss(38), col, bold=True,
+              mono=True)
+    T.dotted(screen, (L.sx(53), L.sy(103)), (W - L.sx(53), L.sy(103)),
+             T.UI_AMBER_X, 8, 3)
     blit_text(screen, f"{run.room['code']}  {run.room['title']}  /  {run.zone_name}",
-              (55, 113), 16, DIM, mono=True)
+              (L.sx(55), L.sy(113)), L.ss(16), DIM, mono=True)
     if result:
-        x = 55
+        x = L.sx(55)
         chips = [
             ("SCORE", "+%d" % result.get("score", 0), WHITE),
             ("QUALITY", "%d%%" % int(result.get("quality", 0)), WHITE),
@@ -423,16 +425,17 @@ def draw_result_header(screen, run, result, mode="card"):
             ("SHARDS", "+%d" % result.get("shards", 0), GOLD),
         ]
         for name, val, c in chips:
-            T.txt_px(screen, name, (x, 151), 10, T.UI_AMBER_L)
-            blit_text(screen, val, (x + 74, 146), 19, c, mono=True, bold=True)
-            x += 202
+            T.txt_px(screen, name, (x, L.sy(151)), L.ss(10), T.UI_AMBER_L)
+            blit_text(screen, val, (x + L.sx(74), L.sy(146)), L.ss(19), c,
+                      mono=True, bold=True)
+            x += L.sx(202)
         if perfect:
             T.txt_px(screen, "> 无伤 · 画质≥75 · 无新坏死：额外稀有卡 +2 碎片",
-                     (55, 187), 10, GOLD)
+                     (L.sx(55), L.sy(187)), L.ss(10), GOLD)
     hint = {"card": "三选一：选一张带进网格；放不下会进仓库。",
             "module": "三选一模块：规则改变，不是数值。",
             "rule": "Boss 规则：三选一，永久生效。"}[mode]
-    T.txt_px(screen, hint, (W - 55, 187), 10, T.UI_AMBER_L,
+    T.txt_px(screen, hint, (W - L.sx(55), L.sy(187)), L.ss(10), T.UI_AMBER_L,
              anchor="topright")
 
 
@@ -442,44 +445,54 @@ def draw_reward(screen, run, result, options, mode="card"):
     draw_result_header(screen, run, result, mode)
     out = {}
     if mode == "card":
-        rects = draw_option_cards(screen, options, y=266, w=432, h=463,
-                                  gap=46)
+        out["skip"] = _tbutton(screen, (L.sx(780), L.sy(950), L.sx(360),
+                                        L.sy(55)), "跳过（无碎片）", DIM,
+                               L.ss(17))
+        rects = draw_option_cards(screen, options, y=L.sy(266), w=L.sx(432),
+                                  h=L.sy(463), gap=L.sx(46))
         out["options"] = rects
         for i, (r, key) in enumerate(zip(rects, options)):
-            T.corners(screen, r.inflate(12, 12), CARD_DEFS[key]["color"], 22, 2)
-            T.txt_px(screen, "推荐 %d" % (i + 1), (r.centerx, r.bottom + 17),
-                     10, T.UI_AMBER_L, anchor="midtop")
-        out["skip"] = _tbutton(screen, (780, 950, 360, 55),
-                               "跳过（无碎片）", DIM, 17)
+            T.corners(screen, r.inflate(L.ss(12), L.ss(12)),
+                      CARD_DEFS[key]["color"], L.ss(22), 2)
+            T.txt_px(screen, "推荐 %d" % (i + 1),
+                     (r.centerx, r.bottom + L.sy(17)), L.ss(10),
+                     T.UI_AMBER_L, anchor="midtop")
     elif mode == "module":
         out["options"] = _choice_panels(screen, options, "MODULE", AMBER,
                                         _module_text, run)
     else:
         out["options"] = _choice_panels(screen, options, "BOSS RULE", GOLD,
                                         _rule_text, run)
-    out["deck"] = _tbutton(screen, (132, 950, 360, 55),
-                           "整备 / 商店（先调整）", CYAN, 17)
-    T.txt_px(screen, "> 点击选择  ·  选择后自动继续", (W // 2, 1034), 10,
-             T.UI_AMBER_L, anchor="midtop")
+    out["deck"] = _tbutton(screen, (L.sx(132), L.sy(950), L.sx(360),
+                                    L.sy(55)), "整备 / 商店（先调整）", CYAN,
+                           L.ss(17))
+    T.txt_px(screen, "> 点击选择  ·  选择后自动继续", (W // 2, L.sy(1034)),
+             L.ss(10), T.UI_AMBER_L, anchor="midtop")
     return out
 
 
 def draw_shop(screen, run, items):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 0.7)
-    frame = pygame.Rect(58, 58, W - 115, H - 115)
+    frame = pygame.Rect(L.sx(58), L.sy(58), W - L.sx(115), H - L.sy(115))
     T.panel_block(screen, frame, (8, 7, 6, 232), T.UI_AMBER_L)
-    T.txt_px(screen, "> BLACK MARKET // TERMINAL", (94, 70), 11, T.UI_AMBER_M)
-    blit_text(screen, "黑市", (89, 98), 48, GOLD, bold=True)
-    blit_text(screen, "当前商店只卖手牌；修复请回整备。", (94, 168), 14, DIM)
+    T.txt_px(screen, "> BLACK MARKET // TERMINAL", (L.sx(94), L.sy(70)),
+             L.ss(11), T.UI_AMBER_M)
+    blit_text(screen, "黑市", (L.sx(89), L.sy(98)), L.ss(48), GOLD, bold=True)
+    blit_text(screen, "当前商店只卖手牌；修复请回整备。", (L.sx(94), L.sy(168)),
+              L.ss(14), DIM)
     # 右上：碎片余额 + 返回
-    T.txt_px(screen, "SHARDS", (1500, 94), 10, T.UI_AMBER_L, anchor="topright")
-    blit_text(screen, str(run.shards), (1500, 115), 38, GOLD, bold=True,
-              mono=True, anchor="topright")
-    back = _tbutton(screen, (1560, 101, 204, 48), "返回  ESC", DIM, 16)
+    T.txt_px(screen, "SHARDS", (L.sx(1500), L.sy(94)), L.ss(10),
+             T.UI_AMBER_L, anchor="topright")
+    blit_text(screen, str(run.shards), (L.sx(1500), L.sy(115)), L.ss(38), GOLD,
+              bold=True, mono=True, anchor="topright")
+    back = _tbutton(screen, (L.sx(1560), L.sy(101), L.sx(204), L.sy(48)),
+                    "返回  ESC", DIM, L.ss(16))
     out = []
     for i, item in enumerate(items):
-        r = pygame.Rect(94 + (i % 3) * 576, 223 + (i // 3) * 348, 547, 322)
+        r = pygame.Rect(L.sx(94) + (i % 3) * L.sx(576),
+                        L.sy(223) + (i // 3) * L.sy(348),
+                        L.sx(547), L.sy(322))
         if item["kind"] == "card":
             import memory_run.core.cards as _cards
             d = _cards.CARD_DEFS[item["key"]]
@@ -498,27 +511,29 @@ def draw_shop(screen, run, items):
         pygame.draw.rect(screen, (10, 9, 7), r)
         pygame.draw.rect(screen, dim(col, 0.85 if can else 0.4), r, 1)
         pygame.draw.rect(screen, dim(col, 0.9 if can else 0.45),
-                         (r.x + 1, r.y + 1, r.w - 2, 4))
-        T.corners(screen, r, dim(col, 0.9 if can else 0.4), 19, 2)
-        T.txt_px(screen, "> %s %02d" % (tag, i + 1), (r.x + 17, r.y + 14), 11,
-                 T.UI_AMBER_M)
-        price_box = pygame.Rect(r.right - 103, r.y + 10, 86, 31)
+                         (r.x + 1, r.y + 1, r.w - 2, L.ss(4)))
+        T.corners(screen, r, dim(col, 0.9 if can else 0.4), L.ss(19), 2)
+        T.txt_px(screen, "> %s %02d" % (tag, i + 1),
+                 (r.x + L.sx(17), r.y + L.sy(14)), L.ss(11), T.UI_AMBER_M)
+        price_box = pygame.Rect(r.right - L.sx(103), r.y + L.sy(10),
+                                L.sx(86), L.sy(31))
         pygame.draw.rect(screen, (14, 12, 8), price_box)
         pygame.draw.rect(screen, dim(GOLD if can else DIM2, 0.9), price_box, 1)
-        blit_text(screen, "◆%d" % item["price"], price_box.center, 17,
+        blit_text(screen, "◆%d" % item["price"], price_box.center, L.ss(17),
                   GOLD if can else DIM2, mono=True, bold=True, anchor="center")
-        T.dotted(screen, (r.x + 17, r.y + 48), (r.right - 17, r.y + 48),
-                 T.UI_AMBER_X, 7, 3)
-        blit_text(screen, name, (r.x + 22, r.y + 60), 31, WHITE, bold=True)
-        blit_text(screen, sub, (r.x + 22, r.y + 101), 12, dim(col, 0.9),
-                  mono=True)
-        draw_wrap(screen, desc, (r.x + 22, r.y + 132), 16, WHITE,
-                  r.w - 168, 23)
+        T.dotted(screen, (r.x + L.sx(17), r.y + L.sy(48)),
+                 (r.right - L.sx(17), r.y + L.sy(48)), T.UI_AMBER_X, 7, 3)
+        blit_text(screen, name, (r.x + L.sx(22), r.y + L.sy(60)), L.ss(31),
+                  WHITE, bold=True)
+        blit_text(screen, sub, (r.x + L.sx(22), r.y + L.sy(101)), L.ss(12),
+                  dim(col, 0.9), mono=True)
+        draw_wrap(screen, desc, (r.x + L.sx(22), r.y + L.sy(132)), L.ss(16),
+                  WHITE, r.w - L.sx(168), L.ss(23))
         # 右侧预览：卡 = 形状网格，模块 = 符印
-        px, py = r.right - 101, r.y + 180
+        px, py = r.right - L.sx(101), r.y + L.sy(180)
         if item["kind"] == "card":
             gw, gh = d["shape"]
-            cell = 26
+            cell = L.ss(26)
             ox = px - gw * cell / 2
             oy = py - gh * cell / 2
             for yy in range(gh):
@@ -529,18 +544,281 @@ def draw_shop(screen, run, items):
                     pygame.draw.rect(screen, col, cr, 1)
         else:
             _draw_module_sigil(screen, item["id"], px, py, col)
-        br = pygame.Rect(r.x + 22, r.bottom - 70, r.w - 43, 48)
+        br = pygame.Rect(r.x + L.sx(22), r.bottom - L.sy(70),
+                         r.w - L.sx(43), L.sy(48))
         screen.fill((14, 12, 8) if can else (10, 10, 10), br)
         pygame.draw.rect(screen, dim(col, 0.9 if can else 0.35), br, 1)
         pygame.draw.line(screen, col if can else DIM2, (br.x, br.y),
                          (br.x + 7, br.y), 2)
         blit_text(screen, "购买  %d 碎片" % item["price"],
-                  (br.centerx, br.centery), 17,
+                  (br.centerx, br.centery), L.ss(17),
                   WHITE if can else DIM2, anchor="center")
         out.append(br)
-    T.txt_px(screen, "> 点击购买  ·  ESC 返回", (W // 2, 967), 10,
+    T.txt_px(screen, "> 点击购买  ·  ESC 返回", (W // 2, L.sy(967)), L.ss(10),
              T.UI_AMBER_L, anchor="midtop")
     return {"items": out, "back": back}
+
+
+def _module_text(screen, run, mid):
+    from memory_run.content import MODULE_BY_ID
+    m = MODULE_BY_ID[mid]
+    return m["name"], m["en"], m["desc"], m["color"]
+
+
+def _draw_module_sigil(screen, mid, cx, cy, color):
+    """复用/改写 DANGLING 的模块符印：规则不同，图形语言一致。"""
+    if mid == "exception":
+        pts = [(cx, cy - 41), (cx + 34, cy - 22), (cx + 26, cy + 26),
+               (cx, cy + 41), (cx - 26, cy + 26), (cx - 34, cy - 22)]
+        pygame.draw.polygon(screen, color, pts, 2)
+        blit_text(screen, "TRY", (cx, cy), 14, color, anchor="center",
+                  mono=True, bold=True)
+    elif mid == "inline":
+        for i in range(3):
+            pygame.draw.line(screen, dim(color, 0.4 + i * 0.25),
+                             (cx - 41 + i * 12, cy + 26),
+                             (cx + 26 - i * 12, cy - 26), 2)
+    elif mid == "weak_net":
+        for i in range(4):
+            pygame.draw.line(screen, dim(color, 0.25 + i * 0.2),
+                             (cx - 43, cy - 24 + i * 16),
+                             (cx + 43, cy + 10 - i * 8), 1)
+    elif mid == "steal":
+        pygame.draw.circle(screen, color, (cx - 22, cy), 22, 2)
+        pygame.draw.circle(screen, color, (cx + 22, cy), 22, 2)
+        pygame.draw.line(screen, color, (cx - 5, cy), (cx + 5, cy), 2)
+    elif mid == "cascade_bonus":
+        for i in range(3):
+            pygame.draw.circle(screen, dim(color, 0.35 + i * 0.3),
+                               (cx - 31 + i * 31, cy), 14, 2)
+    elif mid == "compressor":
+        for i in range(3):
+            pygame.draw.rect(screen, color if i < 2 else dim(color, 0.35),
+                             (cx - 36 + i * 26, cy - 22, 19, 43), 2,
+                             border_radius=2)
+    elif mid == "lossless":
+        pygame.draw.arc(screen, color, (cx - 41, cy - 24, 82, 48),
+                        0.2, 2.9, 3)
+        pygame.draw.circle(screen, color, (cx, cy), 8)
+    elif mid == "redundancy":
+        pygame.draw.rect(screen, color, (cx - 36, cy - 29, 72, 58), 2)
+        blit_text(screen, "ECC", (cx, cy), 16, color, anchor="center",
+                  mono=True, bold=True)
+    elif mid == "wreck":
+        for i in range(6):
+            a = i * math.tau / 6 + 0.4
+            pygame.draw.line(screen, dim(color, 0.4 + i * 0.08),
+                             (cx + math.cos(a) * 14, cy + math.sin(a) * 14),
+                             (cx + math.cos(a) * 41, cy + math.sin(a) * 41), 2)
+    elif mid == "necro_bomb":
+        pygame.draw.circle(screen, color, (cx, cy), 29, 2)
+        pygame.draw.line(screen, color, (cx, cy - 29), (cx + 10, cy - 43), 2)
+        blit_text(screen, "×", (cx, cy), 22, color, anchor="center", bold=True)
+    elif mid == "overload":
+        pygame.draw.polygon(screen, color,
+                            [(cx + 10, cy - 43), (cx - 19, cy + 2),
+                             (cx, cy + 2), (cx - 7, cy + 43),
+                             (cx + 26, cy - 10), (cx + 5, cy - 10)], 2)
+    elif mid == "dead_code":
+        for i in range(4):
+            pygame.draw.line(screen, dim(color, 0.35),
+                             (cx - 43, cy - 26 + i * 17),
+                             (cx + 43, cy - 26 + i * 17), 2)
+        pygame.draw.line(screen, color, (cx - 43, cy - 41),
+                         (cx + 43, cy + 36), 3)
+    elif mid == "cow":
+        pygame.draw.rect(screen, color, (cx - 36, cy - 26, 43, 53), 2)
+        pygame.draw.rect(screen, dim(color, 0.6), (cx - 14, cy - 36, 43, 53), 2)
+    elif mid == "tail_rec":
+        pygame.draw.arc(screen, color, (cx - 36, cy - 29, 72, 58),
+                        0.3, 5.6, 2)
+        pygame.draw.polygon(screen, color,
+                            [(cx + 24, cy - 29), (cx + 41, cy - 22),
+                             (cx + 24, cy - 12)])
+    else:
+        pygame.draw.circle(screen, color, (cx, cy), 34, 2)
+        blit_text(screen, "?", (cx, cy), 26, color, anchor="center",
+                  bold=True)
+
+
+def _rule_text(screen, run, rid):
+    from memory_run.content import BOSS_RULES
+    r = next(x for x in BOSS_RULES if x["id"] == rid)
+    return r["name"], "BOSS RULE", r["desc"], GOLD
+
+
+def _choice_panels(screen, options, tag, color, textfn, run=None):
+    w, h, gap = L.sx(432), L.sy(516), L.sx(46)
+    start = (W - (len(options) * w + (len(options) - 1) * gap)) // 2
+    rects = []
+    for i, oid in enumerate(options):
+        r = pygame.Rect(start + i * (w + gap), L.sy(266), w, h)
+        T.panel_block(screen, r, (9, 8, 6, 232), dim(color, 0.8))
+        name, en, desc, col = textfn(screen, run, oid)
+        T.txt_px(screen, "> %s %02d" % (tag, i + 1),
+                 (r.x + L.sx(17), r.y + L.sy(14)), L.ss(11), T.UI_AMBER_M)
+        T.dotted(screen, (r.x + L.sx(17), r.y + L.sy(38)),
+                 (r.right - L.sx(17), r.y + L.sy(38)), T.UI_AMBER_X, 7, 3)
+        T.corners(screen, r, dim(col, 0.9), L.ss(19), 2)
+        cx, cy = r.centerx, r.y + L.sy(125)
+        if tag == "MODULE":
+            _draw_module_sigil(screen, oid, cx, cy, col)
+        else:
+            T.dashed_rect(screen, pygame.Rect(cx - L.sx(55), cy - L.sy(55),
+                                              L.sx(110), L.sy(110)),
+                          dim(col, 0.6), 7, 3)
+            pygame.draw.circle(screen, col, (cx, cy), L.ss(10))
+            for k in range(4):
+                a = k * math.tau / 4 + 0.4
+                pygame.draw.line(screen, dim(col, 0.6),
+                                 (cx + math.cos(a) * L.sx(48),
+                                  cy + math.sin(a) * L.sy(48)),
+                                 (cx + math.cos(a) * L.sx(70),
+                                  cy + math.sin(a) * L.sy(70)), 2)
+        blit_text(screen, name, (r.centerx, r.y + L.sy(202)), L.ss(29), WHITE,
+                  bold=True, anchor="midtop")
+        blit_text(screen, en, (r.centerx, r.y + L.sy(242)), L.ss(12),
+                  dim(col, 0.9), mono=True, anchor="midtop")
+        T.dotted(screen, (r.x + L.sx(24), r.y + L.sy(276)),
+                 (r.right - L.sx(24), r.y + L.sy(276)), T.UI_AMBER_X, 7, 3)
+        draw_wrap(screen, desc, (r.x + L.sx(26), r.y + L.sy(293)), L.ss(17),
+                  WHITE, r.w - L.sx(53), L.ss(24))
+        T.txt_px(screen, "[%d] 点击选择" % (i + 1),
+                 (r.centerx, r.bottom - L.sy(34)), L.ss(11), col,
+                 anchor="center")
+        rects.append(r)
+    return rects
+
+
+def _module_text(screen, run, mid):
+    from memory_run.content import MODULE_BY_ID
+    m = MODULE_BY_ID[mid]
+    return m["name"], m["en"], m["desc"], m["color"]
+
+
+def _draw_module_sigil(screen, mid, cx, cy, color):
+    """复用/改写 DANGLING 的模块符印：规则不同，图形语言一致。"""
+    if mid == "exception":
+        pts = [(cx, cy - 41), (cx + 34, cy - 22), (cx + 26, cy + 26),
+               (cx, cy + 41), (cx - 26, cy + 26), (cx - 34, cy - 22)]
+        pygame.draw.polygon(screen, color, pts, 2)
+        blit_text(screen, "TRY", (cx, cy), 14, color, anchor="center",
+                  mono=True, bold=True)
+    elif mid == "inline":
+        for i in range(3):
+            pygame.draw.line(screen, dim(color, 0.4 + i * 0.25),
+                             (cx - 41 + i * 12, cy + 26),
+                             (cx + 26 - i * 12, cy - 26), 2)
+    elif mid == "weak_net":
+        for i in range(4):
+            pygame.draw.line(screen, dim(color, 0.25 + i * 0.2),
+                             (cx - 43, cy - 24 + i * 16),
+                             (cx + 43, cy + 10 - i * 8), 1)
+    elif mid == "steal":
+        pygame.draw.circle(screen, color, (cx - 22, cy), 22, 2)
+        pygame.draw.circle(screen, color, (cx + 22, cy), 22, 2)
+        pygame.draw.line(screen, color, (cx - 5, cy), (cx + 5, cy), 2)
+    elif mid == "cascade_bonus":
+        for i in range(3):
+            pygame.draw.circle(screen, dim(color, 0.35 + i * 0.3),
+                               (cx - 31 + i * 31, cy), 14, 2)
+    elif mid == "compressor":
+        for i in range(3):
+            pygame.draw.rect(screen, color if i < 2 else dim(color, 0.35),
+                             (cx - 36 + i * 26, cy - 22, 19, 43), 2,
+                             border_radius=2)
+    elif mid == "lossless":
+        pygame.draw.arc(screen, color, (cx - 41, cy - 24, 82, 48),
+                        0.2, 2.9, 3)
+        pygame.draw.circle(screen, color, (cx, cy), 8)
+    elif mid == "redundancy":
+        pygame.draw.rect(screen, color, (cx - 36, cy - 29, 72, 58), 2)
+        blit_text(screen, "ECC", (cx, cy), 16, color, anchor="center",
+                  mono=True, bold=True)
+    elif mid == "wreck":
+        for i in range(6):
+            a = i * math.tau / 6 + 0.4
+            pygame.draw.line(screen, dim(color, 0.4 + i * 0.08),
+                             (cx + math.cos(a) * 14, cy + math.sin(a) * 14),
+                             (cx + math.cos(a) * 41, cy + math.sin(a) * 41), 2)
+    elif mid == "necro_bomb":
+        pygame.draw.circle(screen, color, (cx, cy), 29, 2)
+        pygame.draw.line(screen, color, (cx, cy - 29), (cx + 10, cy - 43), 2)
+        blit_text(screen, "×", (cx, cy), 22, color, anchor="center", bold=True)
+    elif mid == "overload":
+        pygame.draw.polygon(screen, color,
+                            [(cx + 10, cy - 43), (cx - 19, cy + 2),
+                             (cx, cy + 2), (cx - 7, cy + 43),
+                             (cx + 26, cy - 10), (cx + 5, cy - 10)], 2)
+    elif mid == "dead_code":
+        for i in range(4):
+            pygame.draw.line(screen, dim(color, 0.35),
+                             (cx - 43, cy - 26 + i * 17),
+                             (cx + 43, cy - 26 + i * 17), 2)
+        pygame.draw.line(screen, color, (cx - 43, cy - 41),
+                         (cx + 43, cy + 36), 3)
+    elif mid == "cow":
+        pygame.draw.rect(screen, color, (cx - 36, cy - 26, 43, 53), 2)
+        pygame.draw.rect(screen, dim(color, 0.6), (cx - 14, cy - 36, 43, 53), 2)
+    elif mid == "tail_rec":
+        pygame.draw.arc(screen, color, (cx - 36, cy - 29, 72, 58),
+                        0.3, 5.6, 2)
+        pygame.draw.polygon(screen, color,
+                            [(cx + 24, cy - 29), (cx + 41, cy - 22),
+                             (cx + 24, cy - 12)])
+    else:
+        pygame.draw.circle(screen, color, (cx, cy), 34, 2)
+        blit_text(screen, "?", (cx, cy), 26, color, anchor="center",
+                  bold=True)
+
+
+def _rule_text(screen, run, rid):
+    from memory_run.content import BOSS_RULES
+    r = next(x for x in BOSS_RULES if x["id"] == rid)
+    return r["name"], "BOSS RULE", r["desc"], GOLD
+
+
+def _choice_panels(screen, options, tag, color, textfn, run=None):
+    w, h, gap = L.sx(432), L.sy(516), L.sx(46)
+    start = (W - (len(options) * w + (len(options) - 1) * gap)) // 2
+    rects = []
+    for i, oid in enumerate(options):
+        r = pygame.Rect(start + i * (w + gap), L.sy(266), w, h)
+        T.panel_block(screen, r, (9, 8, 6, 232), dim(color, 0.8))
+        name, en, desc, col = textfn(screen, run, oid)
+        T.txt_px(screen, "> %s %02d" % (tag, i + 1),
+                 (r.x + L.sx(17), r.y + L.sy(14)), L.ss(11), T.UI_AMBER_M)
+        T.dotted(screen, (r.x + L.sx(17), r.y + L.sy(38)),
+                 (r.right - L.sx(17), r.y + L.sy(38)), T.UI_AMBER_X, 7, 3)
+        T.corners(screen, r, dim(col, 0.9), L.ss(19), 2)
+        cx, cy = r.centerx, r.y + L.sy(125)
+        if tag == "MODULE":
+            _draw_module_sigil(screen, oid, cx, cy, col)
+        else:
+            T.dashed_rect(screen, pygame.Rect(cx - L.sx(55), cy - L.sy(55),
+                                              L.sx(110), L.sy(110)),
+                          dim(col, 0.6), 7, 3)
+            pygame.draw.circle(screen, col, (cx, cy), L.ss(10))
+            for k in range(4):
+                a = k * math.tau / 4 + 0.4
+                pygame.draw.line(screen, dim(col, 0.6),
+                                 (cx + math.cos(a) * L.sx(48),
+                                  cy + math.sin(a) * L.sy(48)),
+                                 (cx + math.cos(a) * L.sx(70),
+                                  cy + math.sin(a) * L.sy(70)), 2)
+        blit_text(screen, name, (r.centerx, r.y + L.sy(202)), L.ss(29), WHITE,
+                  bold=True, anchor="midtop")
+        blit_text(screen, en, (r.centerx, r.y + L.sy(242)), L.ss(12),
+                  dim(col, 0.9), mono=True, anchor="midtop")
+        T.dotted(screen, (r.x + L.sx(24), r.y + L.sy(276)),
+                 (r.right - L.sx(24), r.y + L.sy(276)), T.UI_AMBER_X, 7, 3)
+        draw_wrap(screen, desc, (r.x + L.sx(26), r.y + L.sy(293)), L.ss(17),
+                  WHITE, r.w - L.sx(53), L.ss(24))
+        T.txt_px(screen, "[%d] 点击选择" % (i + 1),
+                 (r.centerx, r.bottom - L.sy(34)), L.ss(11), col,
+                 anchor="center")
+        rects.append(r)
+    return rects
 
 
 def _module_text(screen, run, mid):
@@ -674,16 +952,19 @@ def draw_end(screen, run, victory, t=0.0):
     screen.fill((7, 8, 7))
     draw_endgraph(screen, t, GREEN if victory else RED, alive=victory, seed=9)
     col = GREEN if victory else RED
-    frame = pygame.Rect(48, 62, W - 96, H - 144)
+    frame = pygame.Rect(L.sx(48), L.sy(62), W - L.sx(96), H - L.sy(144))
     T.panel_block(screen, frame, (8, 7, 6, 224), T.UI_AMBER_L)
     title = "远征完成" if victory else "进程终止"
-    blit_text(screen, "> MEMORY RUN // END", (86, 91), 13, col, mono=True)
-    blit_text(screen, title, (79, 115), 72, col, bold=True, shadow=4)
+    blit_text(screen, "> MEMORY RUN // END", (L.sx(86), L.sy(91)), L.ss(13),
+              col, mono=True)
+    blit_text(screen, title, (L.sx(79), L.sy(115)), L.ss(72), col, bold=True,
+              shadow=4)
     blit_text(screen,
               "你带着一套完整的构筑从内存里活着回来了。" if victory else
               "REF 耗尽，或者画质把你从渲染管线里踢了出去。",
-              (86, 211), 19, WHITE)
-    T.dotted(screen, (86, 254), (W - 86, 254), T.UI_AMBER_X, 8, 3)
+              (L.sx(86), L.sy(211)), L.ss(19), WHITE)
+    T.dotted(screen, (L.sx(86), L.sy(254)), (W - L.sx(86), L.sy(254)),
+             T.UI_AMBER_X, 8, 3)
 
     s = run.summary()
     lines = [
@@ -697,18 +978,22 @@ def draw_end(screen, run, victory, t=0.0):
         ("剩余碎片", str(run.shards)),
     ]
     for i, (k, v) in enumerate(lines):
-        x = 91 + (i // 4) * 480
-        y = 278 + (i % 4) * 89
-        blit_text(screen, k, (x, y), 14, DIM, mono=True)
-        blit_text(screen, v, (x, y + 26), 29, WHITE, bold=True, mono=True)
+        x = L.sx(91) + (i // 4) * L.sx(480)
+        y = L.sy(278) + (i % 4) * L.sy(89)
+        blit_text(screen, k, (x, y), L.ss(14), DIM, mono=True)
+        blit_text(screen, v, (x, y + L.sy(26)), L.ss(29), WHITE, bold=True,
+                  mono=True)
 
     # 最终网格
-    blit_text(screen, "> FINAL GRID", (91, 648), 13, T.UI_AMBER_M, mono=True)
+    blit_text(screen, "> FINAL GRID", (L.sx(91), L.sy(648)), L.ss(13),
+              T.UI_AMBER_M, mono=True)
     g = run.deck.grid
-    cell = 31
+    cell = L.ss(31)
+    gy = L.sy(672)
     for r in range(g.h):
         for c in range(g.w):
-            rr = pygame.Rect(91 + c * cell, 672 + r * cell, cell - 2, cell - 2)
+            rr = pygame.Rect(L.sx(91) + c * cell, gy + r * cell, cell - 2,
+                             cell - 2)
             if (r, c) in g.dead:
                 pygame.draw.rect(screen, dim(RED, 0.7), rr, 1)
             elif (r, c) in g.owner:
@@ -716,13 +1001,17 @@ def draw_end(screen, run, victory, t=0.0):
             else:
                 pygame.draw.rect(screen, (40, 30, 16), rr, 1)
     blit_text(screen, f"{g.w}×{g.h}  ·  空闲 {g.free_count()}  ·  坏死 {len(g.dead)}",
-              (91, 672 + g.h * cell + 10), 13, DIM, mono=True)
+              (L.sx(91), gy + g.h * cell + L.sy(10)), L.ss(13), DIM,
+              mono=True)
 
     out = {}
-    out["again"] = _tbutton(screen, (1200, 840, 300, 65), "再来一局", col, 22)
-    out["title"] = _tbutton(screen, (1524, 840, 300, 65), "返回标题", DIM, 19)
-    T.txt_px(screen, "> 按 ESC 也可以在标题页重新开始", (1524, 922), 10,
-             T.UI_AMBER_X, anchor="topright")
+    out["again"] = _tbutton(screen, (L.sx(1200), L.sy(840), L.sx(300),
+                                     L.sy(65)), "再来一局", col, L.ss(22))
+    out["title"] = _tbutton(screen, (L.sx(1524), L.sy(840), L.sx(300),
+                                     L.sy(65)), "返回标题", DIM, L.ss(19))
+    T.txt_px(screen, "> 按 ESC 也可以在标题页重新开始",
+             (L.sx(1524), L.sy(922)), L.ss(10), T.UI_AMBER_X,
+             anchor="topright")
     return out
 
 

@@ -25,25 +25,25 @@ class HudMixin:
     def draw_top(self, screen, b):
         r = b.room
         zone = b.run.zone_name
-        T.txt_px(screen, "> ZONE.%02d" % max(1, b.run.zone), (34, 5), 8,
-              T.UI_AMBER_L, mono=True)
-        T.txt(screen, zone, (34, 24), 14, T.UI_AMBER, bloom=0.3)
-        T.txt(screen, f"{r['code']} · {r['title']}", (34, 62), 10, T.UI_AMBER_M)
+        T.txt_px(screen, "> ZONE.%02d" % max(1, b.run.zone), (45, 7), 10,
+                 T.UI_AMBER_L, mono=True)
+        T.txt(screen, zone, (45, 32), 18, T.UI_AMBER, bloom=0.3)
+        T.txt(screen, f"{r['code']} · {r['title']}", (45, 83), 13, T.UI_AMBER_M)
 
         # 计时
         mm = int(b.time // 60)
         ss = int(b.time % 60)
-        T.txt_px(screen, "RUN", (W // 2 - 120, 2), 8, T.UI_AMBER_L, mono=True)
-        T.txt(screen, f"{mm:02d}:{ss:02d}", (W // 2 - 120, 29), 20,
+        T.txt_px(screen, "RUN", (W // 2 - 160, 3), 10, T.UI_AMBER_L, mono=True)
+        T.txt(screen, f"{mm:02d}:{ss:02d}", (W // 2 - 160, 39), 26,
               T.UI_AMBER_H, mono=True, bloom=0.45)
 
         # 进度
         total = max(1, TUTORIAL_COUNT + len(RUN_ROOMS))
         cur = max(1, min(total, b.run.step + 1))
-        px = W // 2 + 79
-        T.txt_px(screen, "STEP", (px, 22), 10, T.UI_AMBER_L, mono=True)
-        T.seg_bar(screen, px, 41, 149, cur / total, T.UI_AMBER, segs=10, h=10)
-        T.txt(screen, f"{cur:02d}/{total}", (px + 158, 36), 10, T.UI_AMBER_M,
+        px = W // 2 + 105
+        T.txt_px(screen, "STEP", (px, 29), 13, T.UI_AMBER_L, mono=True)
+        T.seg_bar(screen, px, 55, 199, cur / total, T.UI_AMBER, segs=10, h=13)
+        T.txt(screen, f"{cur:02d}/{total}", (px + 211, 48), 13, T.UI_AMBER_M,
               mono=True)
 
         # 右上：HP / WORK / QUAL / REF
@@ -57,38 +57,39 @@ class HudMixin:
             ("QUAL", q / 100.0, f"{int(q)}%", qcol, 10),
         )
         for i, (label, frac, val, col, segs) in enumerate(rows):
-            y = 7 + i * 29
-            T.txt_px(screen, label, (1562, y + 2), 10, T.UI_AMBER_L, mono=True)
-            T.seg_bar(screen, 1627, y, 168, frac, col, segs=segs, h=10)
-            T.txt(screen, val, (1886, y), 10, T.UI_WHITE, mono=True,
+            y = 9 + i * 39
+            T.txt_px(screen, label, (2083, y + 2), 13, T.UI_AMBER_L, mono=True)
+            T.seg_bar(screen, 2170, y, 224, frac, col, segs=segs, h=13)
+            T.txt(screen, val, (2515, y), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
-        T.txt_px(screen, "REF", (1562, 96), 10, T.UI_AMBER_L, mono=True)
+        T.txt_px(screen, "REF", (2083, 128), 13, T.UI_AMBER_L, mono=True)
         for i in range(3):
-            cx = 1646 + i * 22
+            cx = 2195 + i * 29
             on = i < b.run.refs
             if on:
-                pygame.draw.rect(screen, T.UI_AMBER, (cx - 5, 94, 10, 12))
+                pygame.draw.rect(screen, T.UI_AMBER, (cx - 7, 126, 14, 16))
             else:
-                pygame.draw.rect(screen, T.UI_AMBER_X, (cx - 5, 94, 10, 12))
-                pygame.draw.rect(screen, T.UI_AMBER_L, (cx - 5, 94, 10, 12), 1)
+                pygame.draw.rect(screen, T.UI_AMBER_X, (cx - 7, 126, 14, 16))
+                pygame.draw.rect(screen, T.UI_AMBER_L, (cx - 7, 126, 14, 16), 1)
         if b.erase_streak:
-            T.txt(screen, f"CASCADE x{b.erase_streak}", (1886, 113), 10,
+            T.txt(screen, f"CASCADE x{b.erase_streak}", (2515, 150), 13,
                   T.UI_GREEN, mono=True, anchor="topright")
 
         # Boss 血条
         boss = next((n for n in b.graph.nodes
                      if n.alive and n.data.get("boss")), None)
         if boss:
-            bw = 672
+            bw = 896
             bx = W // 2 - bw // 2
-            T.txt(screen, boss.name, (bx, 125), 10, T.UI_AMBER_M, mono=True)
-            T.seg_bar(screen, bx, 142, bw, clamp(boss.hp / max(1, boss.max_hp), 0, 1),
-                      MAGENTA, segs=24, h=7)
+            T.txt(screen, boss.name, (bx, 165), 13, T.UI_AMBER_M, mono=True)
+            T.seg_bar(screen, bx, 189, bw,
+                      clamp(boss.hp / max(1, boss.max_hp), 0, 1),
+                      MAGENTA, segs=24, h=9)
             if boss.data.get("boss") == "gc" and boss.data.get("invuln"):
                 label = "IMMUNE · 拆掉三根塔架"
             else:
                 label = f"{int(boss.hp)}/{int(boss.max_hp)}"
-            T.txt(screen, label, (bx + bw, 125), 10, T.UI_WHITE, mono=True,
+            T.txt(screen, label, (bx + bw, 165), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
 
     # ------------------------------------------------------------ 左侧内存块
@@ -213,12 +214,12 @@ class HudMixin:
         if age < 0 or age > 1.6:
             return
         a = 255 if age < 0.9 else int(255 * (1.6 - age) / 0.7)
-        r = pygame.Rect(31, 120, 228, 149)
+        r = pygame.Rect(31, H - 320, 228, 149)
         s = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
         T.card_face(s, pygame.Rect(0, 0, r.w, r.h), card)
         s.set_alpha(a)
         screen.blit(s, r.topleft)
-        T.txt_px(screen, "> LAST_CAST", (31, 96), 10, T.UI_AMBER_M, mono=True,
+        T.txt_px(screen, "> LAST_CAST", (31, H - 344), 10, T.UI_AMBER_M, mono=True,
               alpha=a)
 
     # ------------------------------------------------------------ 过渡与提示

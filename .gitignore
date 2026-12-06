@@ -25,7 +25,6 @@ htmlcov/
 
 # Pygame 运行时产物（存档、日志、截图等）
 saves/
-save/
 logs/
 *.log
 screenshots/*

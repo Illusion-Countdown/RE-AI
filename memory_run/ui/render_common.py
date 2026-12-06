@@ -118,7 +118,11 @@ def draw_card_mini(screen, rect, key, up=False, dimmed=False):
 # 命名：assets/pets/frames/<gid>_<pose>[_xN].png
 #   pose = front / side / back / idle / shoot / hurt / die
 #   _xN 声明帧数（缺省按 _FRAME_COUNT 的 3/4/3）
-#   缺某个 pose 时回落到 front；hurt / die 只播一遍并停在末帧。
+#   缺文件回退：shoot/hurt/die -> front；front/side/back -> idle。
+#   hurt / die 只播一遍并停在末帧；帧率见 _POSE_FPS（10/3/14/8/8）。
+#   8 方向：facing 支持 up_left / up_right / down_left / down_right，
+#   有 <gid>_<dir> 帧就用，否则回落 side + 镜像。
+#   武器层：#82 draw_girl(weapon=..., weapon_angle=..., weapon_anchor="hand"/"back", weapon_offset=(x, y))。
 # 源图建议 512px 高（2K 下角色约 205px，336 会偏糊）；运行时按目标高度缩放，不写死源高。
 _ASSET_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -131,8 +135,19 @@ _FRAME_COUNT = {"front": 3, "side": 3, "back": 3, "idle": 4,
 # 姿势：前/侧/后/待机/射击/受击/死亡。
 # 缺文件时回落到 front；hurt / die 只播一遍并停在末帧。
 POSES = ("front", "side", "back", "idle", "shoot", "hurt", "die")
+# 8 方向：斜向没有专用帧时，用最近的水平 pose + 镜像
+DIAGONAL_FACING = ("up_left", "up_right", "down_left", "down_right")
+_SIDE_FALLBACK = {"up_left": ("side", False), "up_right": ("side", True),
+                  "down_left": ("side", False), "down_right": ("side", True)}
 _ONE_SHOT = ("hurt", "die")
-_POSE_FPS = {"idle": 2.0, "shoot": 12.0, "hurt": 10.0, "die": 8.0}
+# 播放帧率（最终规格）
+_POSE_FPS = {"front": 10.0, "side": 10.0, "back": 10.0, "idle": 3.0,
+             "shoot": 14.0, "hurt": 8.0, "die": 8.0}
+_DEFAULT_FPS = 10.0
+# 缺文件回退：shoot/hurt/die -> front；front/side/back -> idle；idle -> front
+_FALLBACK_CHAIN = {"front": "idle", "side": "idle", "back": "idle",
+                   "idle": "front", "shoot": "front", "hurt": "front",
+                   "die": "front"}
 _FRAME_TAG = re.compile(r"_x(\d+)$")
 
 
@@ -180,11 +195,14 @@ def _declared_frames(stem):
     return n if n > 0 else None
 
 
-def _strip_source(gid, pose):
+def _strip_source(gid, pose, fallback=True, _seen=None):
     """解析条带文件：优先 <gid>_<pose>_xN.png（N 为声明帧数），否则旧的 <gid>_<pose>.png。
 
+    fallback=True 时按 _FALLBACK_CHAIN 回退（shoot/hurt/die→front，front/side/back→idle）。
     返回 (path, frames)；找不到返回 (None, 0)。
     """
+    seen = set(_seen or ())
+    seen.add(pose)
     stem = "%s_%s" % (gid, pose)
     folder = os.path.join(_ASSET_DIR, "frames")
     best = None
@@ -202,10 +220,23 @@ def _strip_source(gid, pose):
     plain = os.path.join(folder, stem + ".png")
     if os.path.exists(plain):
         return plain, _FRAME_COUNT.get(pose, 3)
-    # 缺这个姿势：回落到 front（旧资源没有 shoot/hurt/die 也能跑）
-    if pose != "front":
-        return _strip_source(gid, "front")
+    # 缺这个姿势：按链回退，避免 front/idle 互相递归
+    if fallback:
+        nxt = _FALLBACK_CHAIN.get(pose)
+        if nxt and nxt not in seen:
+            return _strip_source(gid, nxt, fallback=True, _seen=seen)
     return None, 0
+
+
+def resolve_facing_pose(gid, pose, flip=False):
+    """8 方向：有专用斜向帧就用，否则回落到 side（右侧镜像）。"""
+    if pose in _SIDE_FALLBACK:
+        path, _ = _strip_source(gid, pose, fallback=False)
+        if path:
+            return pose, flip
+        side, side_flip = _SIDE_FALLBACK[pose]
+        return side, side_flip
+    return pose, flip
 
 
 def anim_index(n, t_anim, fps, once=False):
@@ -256,7 +287,9 @@ def _clear_pet_cache():
 
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
               mood=0, t=0.0, portrait=False, alpha=255, gid="deepseek",
-              facing="down", moving=False, pose=None, pose_t=None, once=None):
+              facing="down", moving=False, pose=None, pose_t=None, once=None,
+              weapon=None, weapon_angle=0.0, weapon_anchor="hand",
+              weapon_offset=(0.0, 0.0)):
     """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
 
     portrait=True 用 avatar 大图（标题、选人）；
@@ -284,30 +317,36 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
 
     # 战斗里的朝向与动作
     derived = pose is None          # 没显式指定时按朝向/移动推导
+    flip = (facing == "right")
     if derived:
         if facing in ("left", "right"):
             pose = "side"
+        elif facing in ("up_left", "up_right", "down_left", "down_right"):
+            pose = facing                      # 斜向：先找专用帧
+            flip = facing.endswith("_right")
         elif facing == "up":
             pose = "back"
         else:
             pose = "front"
         if not moving:
-            # 站定时左右朝向也用侧面，但只做很慢的两帧呼吸
+            # 站定时只做呼吸：左右用侧面 2 帧，其余用 idle
             if facing not in ("left", "right"):
                 pose = "idle"
+                flip = False
             fps = _POSE_FPS["idle"]
         else:
-            fps = 9.0
+            fps = _POSE_FPS.get(pose, _DEFAULT_FPS)
         t_anim = t
         one_shot = False
     else:
         pose = str(pose)
-        fps = _POSE_FPS.get(pose, 9.0)
+        fps = _POSE_FPS.get(pose, _DEFAULT_FPS)
         t_anim = t if pose_t is None else pose_t
         one_shot = (pose in _ONE_SHOT) if once is None else bool(once)
 
+    pose, flip = resolve_facing_pose(gid, pose, flip)
     h = max(12, int(round(168 * s)))
-    got = _pet_strip(gid, pose, h, flip=(facing == "right"))
+    got = _pet_strip(gid, pose, h, flip=flip)
     if got is None:
         pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
                            max(3, int(16 * s)))
@@ -319,12 +358,40 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         idx = anim_index(n, t_anim, fps, once=one_shot)
     frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
     rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
+    # 背后挂载：不旋转，先画再画身体（层级在角色之后）
+    if weapon is not None and weapon_anchor == "back":
+        draw_weapon(screen, weapon, 0.0, weapon_offset, cx, cy, s, flip,
+                    rotate=False)
     if alpha < 255:
         tmp = frame.copy()
         tmp.set_alpha(int(alpha))
         screen.blit(tmp, rect)
     else:
         screen.blit(frame, rect)
+    # 手持武器：画在身体之上，绕手部锚点旋转
+    if weapon is not None and weapon_anchor != "back":
+        draw_weapon(screen, weapon, weapon_angle, weapon_offset, cx, cy, s,
+                    flip, rotate=True)
+
+
+def draw_weapon(screen, weapon, angle=0.0, offset=(0.0, 0.0), cx=0, cy=0,
+                s=1.0, flip=False, rotate=True):
+    """画武器层。
+
+    offset 为相对脚底锚点的像素偏移；flip=True（朝右）时 x 取反。
+    rotate=False（背后挂载）时保持原角度，不做旋转。
+    """
+    img = weapon
+    if rotate:
+        try:
+            img = pygame.transform.rotozoom(weapon, -float(angle), 1.0)
+        except Exception:
+            img = weapon
+    ax, ay = float(offset[0]), float(offset[1])
+    if flip:
+        ax = -ax
+    pos = (int(cx + ax), int(cy + 26 * s + ay))
+    screen.blit(img, img.get_rect(center=pos))
 
 
 def draw_center(screen, s, x, y, size, color, alpha=255, bold=False, mono=False):

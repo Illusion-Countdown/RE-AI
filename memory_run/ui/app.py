@@ -355,13 +355,16 @@ class App:
     def ev_title(self, ev):
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
+            if k is None:
+                return
+            if k == "start" and not self.levels:
+                audio.play("deny")
+                self.notice = "没有可加载的自定义关卡"
+                self.notice_t = 2.0
+                return
             audio.play("ui")
             if k == "start":
-                if not self.levels:
-                    self.notice = "没有可加载的自定义关卡"
-                    self.notice_t = 2.0
-                else:
-                    self.state = "level"
+                self.state = "level"
             elif k == "help":
                 self.help_from = "title"
                 self.state = "help"
@@ -376,18 +379,22 @@ class App:
                 audio.play("ui")
                 self.state = self.help_from
         elif ev.type == pygame.KEYDOWN and ev.key in (pygame.K_ESCAPE, pygame.K_SPACE):
+            audio.play("ui")
             self.state = self.help_from
 
     def ev_level(self, ev):
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            audio.play("ui")
             self.state = "title"
             return
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_UP, pygame.K_DOWN):
             if self.levels:
                 step = -1 if ev.key == pygame.K_UP else 1
                 self.level_index = (self.level_index + step) % len(self.levels)
+                audio.play("select")
             return
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_SPACE):
+            audio.play("ui")
             self.card_counts = {key: 0 for key in CARD_DEFS}
             self.state = "cards"
             return
@@ -431,6 +438,12 @@ class App:
             return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
+            if k is None:
+                return
+            if (isinstance(k, str) and k.startswith("minus_")
+                    and self.card_counts.get(k[6:], 0) <= 0):
+                audio.play("deny")
+                return
             audio.play("ui")
             if k == "back":
                 self.state = "level"
@@ -450,6 +463,7 @@ class App:
     def ev_deck(self, ev):
         if ev.type == pygame.KEYDOWN:
             if ev.key == pygame.K_ESCAPE:
+                audio.play("ui")
                 if self.editor.held:
                     self.editor.key(ev.key)
                 elif self.prep_context == "reward":
@@ -470,6 +484,7 @@ class App:
         if ev.type == pygame.MOUSEBUTTONDOWN:
             # 右键只用于把拿起的卡放回；不要在持卡时触发按钮或开战。
             if ev.button == 3 and self.editor.held is not None:
+                audio.play("ui")
                 self.editor.click(ev.pos, 3)
                 return
             if ev.button != 1 or self.editor.held is not None:
@@ -479,13 +494,16 @@ class App:
                 self.deck_start()
                 return
             if k == "auto":
+                audio.play("place")
                 self.editor.auto_arrange()
                 return
             if k == "repair":
                 n = self.run.repair_dead(1, 2)
+                audio.play("meta" if n else "deny")
                 self.editor.say(f"修复 {n} 格" if n else "碎片不足或没有坏死格")
                 return
             if k == "shop":
+                audio.play("ui")
                 self.shop_from = "deck"
                 self.shop_items = self.run.make_shop_items()
                 self.state = "shop"
@@ -510,11 +528,13 @@ class App:
 
     def ev_shop(self, ev):
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            audio.play("ui")
             self.state = self.shop_from
             return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
             if k == "back":
+                audio.play("ui")
                 self.state = self.shop_from
                 return
             if isinstance(k, int) and 0 <= k < len(self.shop_items):
@@ -522,9 +542,9 @@ class App:
                 self.notice = msg
                 if ok:
                     self.shop_items.pop(k)
-                    audio.play("win")
+                    audio.play("place")
                 else:
-                    audio.play("weak")
+                    audio.play("deny")
 
     def open_prep(self, context, msg=""):
         self.prep_context = context
@@ -625,6 +645,7 @@ class App:
 
     def ev_pause(self, ev):
         if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            audio.play("ui")
             self.state = "battle"
             return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
@@ -642,14 +663,17 @@ class App:
     def ev_choice(self, ev, mode):
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             if "deck" in self.ui and self.ui["deck"].collidepoint(ev.pos):
+                audio.play("ui")
                 self.open_prep("reward", "奖励前整备：可调整卡组、修格、进商店；完成后返回奖励。")
                 return
             if mode == "card":
                 for i, rect in enumerate(self.ui.get("options", [])):
                     if rect.collidepoint(ev.pos):
+                        audio.play("ui")
                         self.choose_card(i)
                         return
                 if "skip" in self.ui and self.ui["skip"].collidepoint(ev.pos):
+                    audio.play("ui")
                     self.choose_card(-1)
                     return
             else:
@@ -668,6 +692,7 @@ class App:
                 audio.play("ui")
                 self.retry()
             elif k == "giveup":
+                audio.play("ui")
                 self.run.refs = 0
                 self.end_run(False)
 
@@ -689,6 +714,7 @@ class App:
     def ev_end(self, ev):
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
+            audio.play("ui")
             if k == "again":
                 self.new_run(self.levels[self.level_index],
                              self.last_deck_keys)

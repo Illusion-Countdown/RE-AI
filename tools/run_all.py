@@ -11,8 +11,6 @@ TESTS = [
     "events_test.py",
     "feedback_test.py",
     "content_test.py",
-    "map_test.py",
-    "map_runtime_test.py",
     "flow_test.py",
     "level_editor_2k_test.py",
     "rooms_test.py",

@@ -113,6 +113,8 @@ class App:
                 self.notice_t = 2.0
                 return
             level = self.levels[0]
+        if self._is_shop_level(level):
+            return self.start_shop_level(level)
         if deck_keys is None:
             deck_keys = [key for key, count in self.card_counts.items()
                          for _ in range(count)]
@@ -525,6 +527,10 @@ class App:
             return
         if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN, pygame.K_SPACE):
             audio.play("ui")
+            level = self.levels[self.level_index] if self.levels else None
+            if self._is_shop_level(level):
+                self.start_shop_level(level)
+                return
             self.card_counts = {key: 0 for key in CARD_DEFS}
             self.state = "cards"
             return
@@ -534,6 +540,10 @@ class App:
             if k == "back":
                 self.state = "title"
             elif k == "start":
+                level = self.levels[self.level_index] if self.levels else None
+                if self._is_shop_level(level):
+                    self.start_shop_level(level)
+                    return
                 self.card_counts = {key: 0 for key in CARD_DEFS}
                 self.state = "cards"
             elif k == "editor":
@@ -650,6 +660,27 @@ class App:
                     self.state = "title"
                 return
             self.editor.click(ev.pos, 1)
+
+    @staticmethod
+    def _is_shop_level(level):
+        """自定义关卡 = 商店：复用现有 draw_shop，不进入战斗。"""
+        return isinstance(level, dict) and level.get("type") == "shop"
+
+    def start_shop_level(self, level):
+        """进入商店型自定义关卡；碎片由关卡 ``shards`` 提供。"""
+        if not self._is_shop_level(level):
+            return False
+        self.run = RunState(level=level, deck_keys=[])
+        try:
+            self.run.shards = max(0, int(level.get("shards", 0)))
+        except (TypeError, ValueError):
+            self.run.shards = 0
+        self.shop_from = "level"
+        self.shop_items = self.run.make_shop_items()
+        self.state = "shop"
+        self.notice = "商店关卡：购买后返回选关"
+        self.notice_t = 2.0
+        return True
 
     def enter_shop(self, from_state="deck"):
         self.shop_from = from_state

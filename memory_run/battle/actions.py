@@ -175,6 +175,10 @@ class ActionsMixin:
         if e is None or not e.alive:
             return False
         dst = e.dst
+        # LOH 是 pinned 大对象：与它相连的引用链不可剪断。
+        if dst.kind == "LOH" or e.src.kind == "LOH":
+            self.nope("PINNED：大对象引用链不可剪断")
+            return False
         if dst.data.get("cut_immune") and not dst.data.get("cast_stripped"):
             self.nope(f"{dst.name} 拒绝被 CUT：先用 CAST 赋予类型")
             return False

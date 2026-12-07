@@ -1,0 +1,193 @@
+# -*- coding: utf-8 -*-
+"""v0.6 运行时层普通/精英敌人的行为回归。"""
+import os
+import sys
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pygame
+
+from memory_run.const import W, H, PLAY
+from memory_run.run.runstate import RunState
+from memory_run.ui.battle_factory import create_battle
+
+
+def make_level(enemies, edges, code="unit_v06"):
+    nodes = [{"id": "scope", "kind": "ROOT", "p": [0.5, 0.08],
+              "name": "SCOPE"}]
+    for spec in enemies:
+        nodes.append(spec)
+    return {
+        "code": code, "title": code, "cn": code, "zone": 0,
+        "danger": 1, "boss": False, "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def make_battle(enemies, edges):
+    level = make_level(enemies, edges)
+    run = RunState(level=level, deck_keys=[])
+    battle = create_battle(run)
+    battle.state = "playing"
+    battle.intro_t = 0.0
+    return battle
+
+
+def find(battle, kind):
+    return next(n for n in battle.graph.nodes
+                if n.alive and n.kind == kind)
+
+
+def input_idle():
+    return {"mouse": (PLAY.centerx, PLAY.centery), "mvx": 0, "mvy": 0}
+
+
+def tick(battle, seconds):
+    inp = input_idle()
+    for _ in range(int(seconds * 60)):
+        battle.update(1 / 60, inp)
+        if battle.finished:
+            break
+
+
+def test_runner():
+    b = make_battle(
+        [{"id": "runner", "kind": "RUNNER", "p": [0.5, 0.7],
+          "name": "RUNNER.01"}],
+        [("scope", "runner", "STRONG")],
+    )
+    tick(b, 1.0)
+    n = find(b, "RUNNER")
+    assert not b.projectiles, "RUNNER must not create projectiles"
+    assert (n.data.get("dash_windup", 0) > 0 or
+            n.data.get("dash_t", 0) > 0 or
+            n.data.get("dash_cd", 0) > 0), "RUNNER never entered dash state"
+    print("RUNNER ok")
+
+
+def test_brute():
+    b = make_battle(
+        [{"id": "brute", "kind": "BRUTE", "p": [0.5, 0.7],
+          "name": "BRUTE.01"}],
+        [("scope", "brute", "STRONG")],
+    )
+    tick(b, 2.0)
+    n = find(b, "BRUTE")
+    assert not b.projectiles, "BRUTE must not create projectiles"
+    assert (n.data.get("charge_windup", 0) > 0 or
+            n.data.get("charge_t", 0) > 0 or
+            n.data.get("charge_stun", 0) > 0 or
+            n.data.get("charge_cd", 0) > 0), "BRUTE never entered charge state"
+    print("BRUTE ok")
+
+
+def test_marksman():
+    b = make_battle(
+        [{"id": "marksman", "kind": "MARKSMAN", "p": [0.5, 0.5],
+          "name": "MARKSMAN.01"}],
+        [("scope", "marksman", "STRONG")],
+    )
+    tick(b, 1.2)
+    n = find(b, "MARKSMAN")
+    assert not b.projectiles, "MARKSMAN must not create projectiles"
+    assert n.data.get("aim_t", 0) > 0 or n.data.get("aim_cd", 0) > 0, \
+        "MARKSMAN never aimed/fired"
+    print("MARKSMAN ok")
+
+
+def test_short():
+    b = make_battle(
+        [{"id": "short", "kind": "SHORT", "p": [0.5, 0.86],
+          "name": "SHORT.01"}],
+        [],
+    )
+    n = find(b, "SHORT")
+    assert n.immortal and not n.collectible, "SHORT must not be GC-erased"
+    start_dead = len(b.deck.grid.dead)
+    tick(b, 2.0)
+    assert not any(x.alive and x.kind == "SHORT" for x in b.graph.nodes), \
+        "SHORT did not self-destruct"
+    assert len(b.deck.grid.dead) >= start_dead, "SHORT death lost dead-cell data"
+    print("SHORT ok")
+
+
+def test_splitter():
+    b = make_battle(
+        [{"id": "split", "kind": "SPLITTER", "p": [0.5, 0.55],
+          "name": "SPLIT.01"}],
+        [("scope", "split", "STRONG")],
+    )
+    n = find(b, "SPLITTER")
+    assert int(n.data.get("split_gen", 0)) == 0
+    b.apply_damage(n, 9999, source="test")
+    gen1 = [x for x in b.graph.nodes if x.alive and x.kind == "SPLITTER"
+            and int(x.data.get("split_gen", 0)) == 1]
+    assert len(gen1) == 2, f"expected 2 gen1, got {len(gen1)}"
+    for x in list(gen1):
+        b.apply_damage(x, 9999, source="test")
+    gen2 = [x for x in b.graph.nodes if x.alive and x.kind == "SPLITTER"
+            and int(x.data.get("split_gen", 0)) == 2]
+    assert len(gen2) == 4, f"expected 4 gen2, got {len(gen2)}"
+    for x in list(gen2):
+        b.apply_damage(x, 9999, source="test")
+    assert not any(x.alive and x.kind == "SPLITTER" for x in b.graph.nodes)
+    assert b.split_debris, "split debris was not recorded"
+    print("SPLITTER ok")
+
+
+def test_gate():
+    b = make_battle(
+        [{"id": "gate", "kind": "GATE", "p": [0.5, 0.5],
+          "name": "GATE.01"}],
+        [("scope", "gate", "STRONG"), ("scope", "gate", "STRONG")],
+    )
+    g = find(b, "GATE")
+    assert b.gate_lock_count(g) == 2, "GATE should have 2 locks"
+    hp = g.hp
+    b.apply_damage(g, 10, source="test")
+    assert abs((hp - g.hp) - 2.0) < 0.01, (hp, g.hp)
+    edges = list(b.graph.incoming(g, "STRONG"))
+    assert len(edges) == 2
+    b.cut_edge(edges[0])
+    assert b.gate_lock_count(g) == 1
+    hp = g.hp
+    b.apply_damage(g, 10, source="test")
+    assert abs((hp - g.hp) - 7.0) < 0.01, (hp, g.hp)
+    print("GATE ok")
+
+
+def test_loh():
+    b = make_battle(
+        [{"id": "loh", "kind": "LOH", "p": [0.5, 0.5],
+          "name": "LOH.01"}],
+        [("scope", "loh", "STRONG")],
+    )
+    n = find(b, "LOH")
+    assert n.immortal and not n.collectible
+    edge = next(e for e in b.graph.edges if e.dst is n)
+    assert b.cut_edge(edge) is False, "LOH edge must not be cuttable"
+    assert edge.alive, "LOH edge was removed by CUT"
+    hp = n.hp
+    b.apply_damage(n, 10, source="test")
+    assert n.hp == hp - 10
+    print("LOH ok")
+
+
+def main():
+    pygame.init()
+    pygame.display.set_mode((W, H))
+    test_runner()
+    test_brute()
+    test_marksman()
+    test_short()
+    test_splitter()
+    test_gate()
+    test_loh()
+    pygame.quit()
+    print("ENEMY V06 OK")
+
+
+if __name__ == "__main__":
+    main()

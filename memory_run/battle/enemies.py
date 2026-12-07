@@ -66,6 +66,26 @@ class EnemiesMixin:
             n.data["necro"] = True
         elif kind == "ERASER":
             n.r = ws(32)
+        elif kind == "RUNNER":
+            n.r = ws(20)
+        elif kind == "BRUTE":
+            n.r = ws(34)
+        elif kind == "MARKSMAN":
+            n.r = ws(24)
+        elif kind == "SHORT":
+            n.r = ws(18)
+            n.immortal = True
+            n.collectible = False
+        elif kind == "SPLITTER":
+            n.r = ws(32)
+            n.data["split_gen"] = 0
+        elif kind == "GATE":
+            n.r = ws(32)
+        elif kind == "LOH":
+            n.r = ws(56)
+            n.immortal = True
+            n.collectible = False
+            n.data["pinned"] = True
         else:
             n.r = ws(24) if n.max_hp < 100 else ws(28)
         px, py = spec.get("p", (0.5, 0.5))
@@ -76,6 +96,7 @@ class EnemiesMixin:
         n.timers["phase"] = 0.0
         n.data["barrier_used"] = False
         n.born_anim = 0.45
+        self._init_enemy_data(n)
         self.graph.add_node(n)
         by_id[spec["id"]] = n
         return n
@@ -90,6 +111,7 @@ class EnemiesMixin:
         for a, b, kind in room["edges"]:
             if a in by_id and b in by_id:
                 self.graph.add_edge(by_id[a], by_id[b], kind, unique=False)
+        self._mark_gate_locks()
         self.by_id.update(by_id)
         self.root = by_id.get("scope", self.root)
         self.room = room
@@ -148,6 +170,23 @@ class EnemiesMixin:
                         t = allies[0]
                         t.data["shield_t"] = 4.0
                         self.bus.emit(events.BATTLE_WARD, target=t)
+            elif n.kind == "RUNNER":
+                self.update_runner(n, dt)
+            elif n.kind == "BRUTE":
+                self.update_brute(n, dt)
+            elif n.kind == "MARKSMAN":
+                self.update_marksman(n, dt)
+            elif n.kind == "SHORT":
+                self.update_short(n, dt)
+            elif n.kind == "SPLITTER":
+                gen = int(n.data.get("split_gen", 0))
+                period, speed, dmg = ((2.6, 150, 6), (2.4, 165, 5),
+                                      (2.2, 180, 4))[min(gen, 2)]
+                self.enemy_attack(n, dt, period, speed, dmg, GOLD)
+            elif n.kind == "GATE":
+                self.enemy_attack(n, dt, 2.8, 170, 5.0, CYAN)
+            elif n.kind == "LOH":
+                self.update_loh(n, dt)
             elif n.kind == "KERNEL":
                 self.enemy_attack(n, dt, 2.0, 230, 6.0, CYAN)
             elif n.kind == "BOMB":
@@ -162,6 +201,252 @@ class EnemiesMixin:
                 self.enemy_attack(n, dt, 2.8, 180, 5.0, AMBER, necro=True)
             elif n.kind == "ERASER":
                 self.enemy_attack(n, dt, 2.2, 240, 6.0, WHITE)
+
+    # ================================================================ v0.6 敌人
+
+    def _init_enemy_data(self, n):
+        """给新增普通/精英初始化行为状态。"""
+        kind = n.kind
+        if kind == "RUNNER":
+            n.data.setdefault("dash_cd", 0.0)
+            n.data.setdefault("dash_windup", 0.0)
+            n.data.setdefault("dash_t", 0.0)
+            n.data.setdefault("dash_hit", False)
+        elif kind == "BRUTE":
+            n.data.setdefault("charge_cd", 0.0)
+            n.data.setdefault("charge_windup", 0.0)
+            n.data.setdefault("charge_t", 0.0)
+            n.data.setdefault("charge_stun", 0.0)
+            n.data.setdefault("charge_hit", False)
+            n.data.setdefault("charge_vx", 0.0)
+            n.data.setdefault("charge_vy", 0.0)
+        elif kind == "MARKSMAN":
+            n.data.setdefault("aim_cd", 0.0)
+            n.data.setdefault("aim_t", 0.0)
+            n.data.setdefault("aim_x", n.x)
+            n.data.setdefault("aim_y", n.y)
+        elif kind == "SHORT":
+            n.data.setdefault("fuse", None)
+        elif kind == "SPLITTER":
+            n.data.setdefault("split_gen", 0)
+        elif kind == "LOH":
+            n.data.setdefault("heavy_cd", 2.0)
+            n.data.setdefault("burst_cd", 5.0)
+            n.data.setdefault("heavy_windup", 0.0)
+            n.data.setdefault("loh_mode", None)
+
+    def _mark_gate_locks(self):
+        """GATE 场上的前两条强入边作为锁；不额外造边。"""
+        for gate in self.graph.nodes:
+            if gate.kind != "GATE":
+                continue
+            incoming = [e for e in self.graph.incoming(gate, STRONG)
+                        if e.alive and e.src is not self.player_node]
+            for e in incoming:
+                if not getattr(e, "gate_lock", False):
+                    e.gate_lock = True
+                if self.gate_lock_count(gate) >= 2:
+                    break
+
+    def gate_lock_count(self, n):
+        return sum(1 for e in self.graph.incoming(n, STRONG)
+                   if e.alive and getattr(e, "gate_lock", False))
+
+    def _walk_toward(self, n, dt, speed, stop=0.0, keep=None):
+        dx = self.player_node.x - n.x
+        dy = self.player_node.y - n.y
+        d = math.hypot(dx, dy) or 1
+        if d > max(stop, 1):
+            sp = wf(speed)
+            n.x += dx / d * sp * dt
+            n.y += dy / d * sp * dt
+        n.x = clamp(n.x, PLAY.x + n.r, PLAY.right - n.r)
+        n.y = clamp(n.y, PLAY.y + n.r, PLAY.bottom - n.r)
+        return d
+
+    def update_runner(self, n, dt):
+        if n.data.get("dash_t", 0.0) > 0:
+            n.x += n.data["dash_vx"] * dt
+            n.y += n.data["dash_vy"] * dt
+            n.x = clamp(n.x, PLAY.x + n.r, PLAY.right - n.r)
+            n.y = clamp(n.y, PLAY.y + n.r, PLAY.bottom - n.r)
+            if not n.data.get("dash_hit") and vdist(
+                    n.x, n.y, self.player_node.x, self.player_node.y) < n.r + PLAYER_R + ws(5):
+                n.data["dash_hit"] = True
+                self.damage_player(3.0, force=True)
+            n.data["dash_t"] = max(0.0, n.data["dash_t"] - dt)
+            if n.data["dash_t"] <= 0:
+                n.data["dash_cd"] = 1.2
+            return
+        if n.data.get("dash_windup", 0.0) > 0:
+            n.data["dash_windup"] = max(0.0, n.data["dash_windup"] - dt)
+            if n.data["dash_windup"] <= 0:
+                dx = self.player_node.x - n.x
+                dy = self.player_node.y - n.y
+                d = math.hypot(dx, dy) or 1
+                n.data["dash_vx"] = dx / d * wf(650)
+                n.data["dash_vy"] = dy / d * wf(650)
+                n.data["dash_t"] = 0.18
+                n.data["dash_hit"] = False
+            return
+        n.data["dash_cd"] = max(0.0, n.data.get("dash_cd", 0.0) - dt)
+        d = self._walk_toward(n, dt, 100.0)
+        if d < ws(600) and n.data["dash_cd"] <= 0:
+            n.data["dash_windup"] = 0.35
+
+    def update_brute(self, n, dt):
+        if n.data.get("charge_stun", 0.0) > 0:
+            n.data["charge_stun"] = max(0.0, n.data["charge_stun"] - dt)
+            return
+        if n.data.get("charge_t", 0.0) > 0:
+            raw_x = n.x + n.data["charge_vx"] * dt
+            raw_y = n.y + n.data["charge_vy"] * dt
+            n.x = clamp(raw_x, PLAY.x + n.r, PLAY.right - n.r)
+            n.y = clamp(raw_y, PLAY.y + n.r, PLAY.bottom - n.r)
+            if abs(n.x - raw_x) > 0.01 or abs(n.y - raw_y) > 0.01:
+                # 撞墙/边界：短暂硬直
+                n.data["charge_stun"] = 1.2
+                n.data["charge_t"] = 0.0
+            if not n.data.get("charge_hit") and vdist(
+                    n.x, n.y, self.player_node.x, self.player_node.y) < n.r + PLAYER_R + ws(7):
+                n.data["charge_hit"] = True
+                self.damage_player(8.0, force=True)
+            n.data["charge_t"] = max(0.0, n.data["charge_t"] - dt)
+            if n.data["charge_t"] <= 0:
+                n.data["charge_cd"] = 2.4
+            return
+        if n.data.get("charge_windup", 0.0) > 0:
+            n.data["charge_windup"] = max(0.0, n.data["charge_windup"] - dt)
+            if n.data["charge_windup"] <= 0:
+                dx = self.player_node.x - n.x
+                dy = self.player_node.y - n.y
+                d = math.hypot(dx, dy) or 1
+                n.data["charge_vx"] = dx / d * wf(300)
+                n.data["charge_vy"] = dy / d * wf(300)
+                n.data["charge_t"] = 0.55
+                n.data["charge_hit"] = False
+            return
+        n.data["charge_cd"] = max(0.0, n.data.get("charge_cd", 0.0) - dt)
+        d = self._walk_toward(n, dt, 40.0)
+        if d < ws(700) and n.data["charge_cd"] <= 0:
+            n.data["charge_windup"] = 0.7
+
+    def update_marksman(self, n, dt):
+        if n.data.get("aim_t", 0.0) > 0:
+            n.data["aim_t"] = max(0.0, n.data["aim_t"] - dt)
+            if n.data["aim_t"] <= 0:
+                self._fire_marksman_laser(n)
+            return
+        n.data["aim_cd"] = max(0.0, n.data.get("aim_cd", 0.0) - dt)
+        if n.data["aim_cd"] <= 0:
+            n.data["aim_x"] = self.player_node.x
+            n.data["aim_y"] = self.player_node.y
+            n.data["aim_t"] = 0.8
+
+    def _fire_marksman_laser(self, n):
+        px, py = n.data.get("aim_x", n.x), n.data.get("aim_y", n.y)
+        dist = vdist(n.x, n.y, px, py)
+        if dist <= ws(900) and seg_point_dist(
+                self.player_node.x, self.player_node.y, n.x, n.y, px, py) <= ws(14):
+            self.damage_player(7.0, force=True)
+        n.data["aim_cd"] = 3.4
+        self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
+
+    def update_short(self, n, dt):
+        fuse = n.data.get("fuse")
+        if fuse is None:
+            d = self._walk_toward(n, dt, 155.0)
+            if d < n.r + PLAYER_R + ws(20):
+                n.data["fuse"] = 0.25
+            return
+        n.data["fuse"] = max(0.0, fuse - dt)
+        if n.data["fuse"] <= 0 and n.alive:
+            self.damage_player(8.0, force=True)
+            self.run.add_dead_cells(1)
+            self.kill_node(n, source="suicide")
+
+    def update_loh(self, n, dt):
+        if n.data.get("heavy_windup", 0.0) > 0:
+            n.data["heavy_windup"] = max(0.0, n.data["heavy_windup"] - dt)
+            if n.data["heavy_windup"] <= 0:
+                if n.data.get("loh_mode") == "heavy":
+                    self._fire_loh_heavy(n)
+                elif n.data.get("loh_mode") == "burst":
+                    self._fire_loh_burst(n)
+                n.data["loh_mode"] = None
+            return
+        n.data["heavy_cd"] = max(0.0, n.data.get("heavy_cd", 0.0) - dt)
+        n.data["burst_cd"] = max(0.0, n.data.get("burst_cd", 0.0) - dt)
+        if n.data["heavy_cd"] <= 0:
+            n.data["heavy_cd"] = 3.8
+            n.data["heavy_windup"] = 0.7
+            n.data["loh_mode"] = "heavy"
+            return
+        if n.data["burst_cd"] <= 0:
+            n.data["burst_cd"] = 7.5
+            n.data["heavy_windup"] = 0.9
+            n.data["loh_mode"] = "burst"
+            return
+        self._walk_toward(n, dt, 25.0, stop=ws(360))
+
+    def _fire_loh_heavy(self, n):
+        ang = math.atan2(self.player_node.y - n.y, self.player_node.x - n.x)
+        speed = wf(95)
+        self.projectiles.append(Projectile(
+            n.x, n.y, math.cos(ang) * speed, math.sin(ang) * speed,
+            ws(12), 14.0, TEAL))
+        self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
+
+    def _fire_loh_burst(self, n):
+        speed = wf(100)
+        gaps = {0, 6, 12}
+        for i in range(18):
+            if i in gaps:
+                continue
+            ang = i * math.tau / 18 + self.time * 0.15
+            self.projectiles.append(Projectile(
+                n.x, n.y, math.cos(ang) * speed, math.sin(ang) * speed,
+                ws(6), 3.0, TEAL))
+        self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
+
+    def handle_enemy_death(self, n, source=None):
+        """SPLITTER 的死亡分裂；其他敌人直接返回。"""
+        if n.kind != "SPLITTER":
+            return
+        gen = int(n.data.get("split_gen", 0))
+        if gen >= 2:
+            return
+        sources = [e.src for e in self.graph.incoming(n, STRONG)
+                   if e.alive and e.src is not self.player_node and e.src is not n]
+        # 灰色展示残骸：不进入 graph
+        self.split_debris.append({"x": n.x, "y": n.y, "gen": gen, "t": 2.0})
+        # 分裂爆裂：只对玩家结算，避免递归触发其他死亡
+        rad = ws(150)
+        d = vdist(self.player_node.x, self.player_node.y, n.x, n.y)
+        if d < rad:
+            self.damage_player(6.0 * (1.0 - d / rad), force=True)
+        self.bus.emit(events.BATTLE_EXPLODE, x=n.x, y=n.y, radius=rad,
+                      color=GOLD, dud=False)
+        next_gen = gen + 1
+        hp = {1: 48.0, 2: 24.0}[next_gen]
+        radius = ws(24) if next_gen == 1 else ws(17)
+        for i in range(2):
+            ox = ws(45) if i == 0 else -ws(45)
+            child = Node("SPLITTER", n.x + ox, n.y + ws(25),
+                         f"SPLIT.{next_gen}.{i + 1}", hp=hp)
+            child.r = radius
+            child.data["split_gen"] = next_gen
+            child.data["barrier_used"] = False
+            child.born_anim = 0.45
+            child.timers["atk"] = self.run.rng.uniform(1.8, 3.0)
+            child.timers["special"] = self.run.rng.uniform(2.0, 5.0)
+            child.timers["phase"] = 0.0
+            child.x = clamp(child.x, PLAY.x + child.r, PLAY.right - child.r)
+            child.y = clamp(child.y, PLAY.y + child.r, PLAY.bottom - child.r)
+            self.graph.add_node(child)
+            src = sources[i % len(sources)] if sources else self.root
+            if src is not None and src.alive:
+                self.graph.add_edge(src, child, STRONG, unique=False)
 
     def enemy_move(self, n, dt, speed, keep):
         speed = wf(speed)

@@ -16,6 +16,11 @@ from memory_run.content.level_schema import load_levels
 from memory_run.ui import layout as L
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import RunState
+from memory_run.run.mapstate import GOP_START, MapState
+from memory_run.run.mapsave import (
+    SaveError, capture_run, load_map_state, load_session, restore_run,
+    save_session as save_map_file,
+)
 from memory_run.ui.deckui import DeckEditor
 from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
@@ -71,6 +76,8 @@ class App:
         self.last_deck_keys = []
         self.editor_scene = None
         self.run = None
+        self.map_state = None
+        self.map_layer_index = 0
         self.battle = None
         self.editor = None
         self.renderer = BattleRenderer()
@@ -147,6 +154,16 @@ class App:
             self.run.hp = max(1, int(b.hp))
             self.result = res
             self.battle = None
+            if self.map_state is not None:
+                node = self.map_state.commit(self.map_state.head)
+                if not self.map_complete():
+                    self.notice = self.map_state.last_error or "地图提交失败"
+                    self.notice_t = 2.0
+                if node and node.get("type") == "guardian":
+                    self.end_run(True)
+                else:
+                    self.state = "map"
+                return
             # 当前自定义关卡没有通关奖励；直接结算。
             self.end_run(True)
         else:
@@ -157,6 +174,117 @@ class App:
                 self.end_run(False)
             else:
                 self.state = "retry"
+
+    # ================================================================ 地图
+    def start_map(self, map_data, gop=GOP_START):
+        """进入 Git 地图；地图数据由 content.map_schema 校验。"""
+        if self.run is None:
+            raise RuntimeError("start_map 需要先创建 RunState")
+        self.map_state = MapState(
+            map_data, gop=gop,
+            payload_provider=lambda: capture_run(self.run),
+            payload_restorer=lambda data: restore_run(self.run, data))
+        self.run.map = self.map_state
+        self.state = "map"
+        return True
+
+    def map_arrive(self, cid):
+        return bool(self.map_state and self.map_state.arrive(cid))
+
+    def map_enter(self, cid=None):
+        return self.map_state.enter(cid) if self.map_state else None
+
+    def map_enter_node(self, cid=None):
+        """展开地图节点；战斗 / Boss / 守卫节点进入对应关卡。"""
+        if self.map_state is None:
+            return False
+        commit = self.map_state.enter(cid)
+        if commit is None:
+            return False
+        ctype = commit.get("type")
+        if commit.get("status") == "placeholder" or ctype not in (
+                "battle", "boss", "guardian"):
+            if ctype in ("event", "shop", "reward", "punishment"):
+                self.notice = "该房间内容由 #130 接入"
+                self.notice_t = 2.0
+            self.state = "map"
+            return True
+        level = self._level_for_commit(commit)
+        if level is None:
+            self.notice = "缺少战斗关卡: %s" % commit.get("level")
+            self.notice_t = 2.0
+            return False
+        self.run.level = level
+        self.start_battle()
+        return True
+
+    def _level_for_commit(self, commit):
+        code = commit.get("level")
+        if code:
+            for level in self.levels:
+                if level.get("code") == code:
+                    return level
+            return None
+        for level in self.levels:
+            if level.get("boss"):
+                return level
+        return self.levels[0] if self.levels else None
+
+    def map_complete(self):
+        if not self.map_state or not self.map_state.complete():
+            return False
+        self.save_map_session()
+        return True
+
+    def map_merge(self, target):
+        if not self.map_state or not self.map_state.merge(target):
+            return False
+        self.save_map_session()
+        return True
+
+    def map_revert(self, target):
+        if not self.map_state or not self.map_state.revert(target):
+            return False
+        self.save_map_session()
+        return True
+
+    def save_map_session(self):
+        if self.map_state is None:
+            return False
+        try:
+            save_map_file(self.map_state,
+                          seed=self.run.seed if self.run else None,
+                          layer_index=self.map_layer_index,
+                          run=capture_run(self.run) if self.run else None)
+            return True
+        except SaveError as exc:
+            self.notice = str(exc)
+            self.notice_t = 2.0
+            return False
+
+    def load_map_session(self, path=None):
+        """读取单存档；失败时提示并回标题，不抛出。"""
+        try:
+            session = load_session(path)
+            run = RunState(level=self.levels[0] if self.levels else None,
+                           deck_keys=[])
+            if isinstance(session.get("run"), dict):
+                restore_run(run, session["run"])
+            state = load_map_state(
+                session,
+                payload_provider=lambda: capture_run(run),
+                payload_restorer=lambda data: restore_run(run, data))
+        except (SaveError, ValueError) as exc:
+            self.notice = str(exc)
+            self.notice_t = 2.0
+            self.state = "title"
+            return False
+        self.run = run
+        self.run.map = state
+        self.map_state = state
+        self.map_layer_index = int(session.get("layer_index", 0))
+        self.state = "map"
+        return True
 
     def retry(self):
         self.run.restore_room_snapshot()
@@ -345,6 +473,8 @@ class App:
             self.ev_retry(ev)
         elif self.state == "end":
             self.ev_end(ev)
+        elif self.state == "map":
+            self.ev_map(ev)
 
     def _hit(self, pos):
         for key, rect in self.ui.items():
@@ -782,6 +912,8 @@ class App:
             self.draw_retry()
         elif self.state == "end":
             self.ui = draw_end(self.screen, self.run, self.run.victory, self.t)
+        elif self.state == "map":
+            self.draw_map()
         self.draw_notice()
         if audio.is_muted():
             blit_text(self.screen, "MUTED · 按 M 恢复声音", (W // 2, H - 6), 9,
@@ -805,6 +937,31 @@ class App:
         blit_text(self.screen, f"{self.run.zone_name}",
                   (W - L.sx(30), L.sy(62)), L.ss(10), CYAN, anchor="topright")
         self.ui = dict(self.editor.buttons)
+
+    def draw_map(self):
+        """地图占位画面；完整界面由 B 的地图场景接入。"""
+        screen = self.screen
+        screen.fill((7, 9, 13))
+        draw_title_bg(screen, self.t)
+        blit_text(screen, "GIT MAP", (W // 2, L.sy(170)), L.ss(44), CYAN,
+                  bold=True, anchor="center")
+        if self.map_state is not None:
+            blit_text(screen, str(self.map_state.data.get("title", "")),
+                      (W // 2, L.sy(240)), L.ss(20), WHITE, anchor="center")
+            blit_text(screen, "HEAD  %s" % self.map_state.head,
+                      (W // 2, L.sy(285)), L.ss(16), DIM, anchor="center")
+            blit_text(screen, "GOP  %d" % self.map_state.gop,
+                      (W // 2, L.sy(315)), L.ss(16), AMBER, anchor="center")
+            reachable = ", ".join(self.map_state.reachable()) or "—"
+            blit_text(screen, "可达  %s" % reachable,
+                      (W // 2, L.sy(350)), L.ss(14), CYAN, anchor="center")
+        blit_text(screen, "地图界面由 B 接入；Esc 返回标题",
+                  (W // 2, H - L.sy(48)), L.ss(14), DIM, anchor="center")
+        self.ui = {}
+
+    def ev_map(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            self.state = "title"
 
     def draw_battle(self):
         mouse = self._mouse_pos()

@@ -40,6 +40,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.two_drag = None
         self.slash = []
         self.projectiles = []
+        self.split_debris = []       # SPLITTER 灰色展示树（不进入 graph）
         self.pending_cuts = []
         self.pending_explosions = []
         self.aliases = []
@@ -153,6 +154,27 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                 n.immortal = True
             elif kind == "PYLON":
                 n.r = ws(24)
+            elif kind == "RUNNER":
+                n.r = ws(20)
+            elif kind == "BRUTE":
+                n.r = ws(34)
+            elif kind == "MARKSMAN":
+                n.r = ws(24)
+            elif kind == "SHORT":
+                n.r = ws(18)
+                # 短路者没有引用边，只能伤害击杀
+                n.immortal = True
+                n.collectible = False
+            elif kind == "SPLITTER":
+                n.r = ws(32)
+                n.data["split_gen"] = 0
+            elif kind == "GATE":
+                n.r = ws(32)
+            elif kind == "LOH":
+                n.r = ws(56)
+                n.immortal = True
+                n.collectible = False
+                n.data["pinned"] = True
             else:
                 n.r = ws(24) if n.max_hp < 100 else ws(28)
             n.x = PLAY.x + spec["p"][0] * PLAY.w
@@ -163,6 +185,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             n.timers["phase"] = 0.0
             n.data["barrier_used"] = False
             n.born_anim = 0.45
+            self._init_enemy_data(n)
             by_id[spec["id"]] = n
             g.add_node(n)
         # 玩家是一个真实节点（LINK 的起点、WRITE 的源）
@@ -179,6 +202,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             if a in by_id and b in by_id:
                 g.add_edge(by_id[a], by_id[b], kind, unique=False)
         g.time = 0.0
+        self._mark_gate_locks()
         self.by_id = by_id
         self.root = by_id.get("scope") or next(
             (n for n in g.nodes if n.kind == "ROOT"), None)

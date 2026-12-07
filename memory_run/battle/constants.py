@@ -21,11 +21,18 @@ WRITE_RANGE = ws(170)
 DEFAULT_HP = {
     "MINION": 24, "CYCLER": 50, "ALLOCATOR": 70, "WARD": 100,
     "PYLON": 80, "QUANTIZER": 100, "GC_CORE": 600,
+    # v0.6 运行时层普通/精英
+    "RUNNER": 20, "BRUTE": 96, "MARKSMAN": 48, "SHORT": 12,
+    "SPLITTER": 96, "GATE": 96, "LOH": 320,
 }
 NODE_COLOR = {
     "MINION": RED, "CYCLER": PURPLE, "ALLOCATOR": TEAL,
     "WARD": BLUE, "PYLON": MAGENTA, "QUANTIZER": GREEN,
     "GC_CORE": MAGENTA, "ROOT": (96, 112, 132),
+    # v0.6 新敌人颜色；具体视觉由 B 再统一
+    "RUNNER": AMBER, "BRUTE": RED, "MARKSMAN": BLUE,
+    "SHORT": GOLD, "SPLITTER": PURPLE, "GATE": CYAN,
+    "LOH": TEAL,
 }
 # 给关卡工具/新代码使用的别名
 ENEMY_HP = DEFAULT_HP

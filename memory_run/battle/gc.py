@@ -7,6 +7,10 @@ class GcMixin:
             return
         if n.kind == "ROOT":
             return
+        # GATE：锁越多减伤越高；没有锁时正常受伤。
+        if n.kind == "GATE":
+            locks = self.gate_lock_count(n)
+            dmg *= (1.0, 0.7, 0.2)[min(2, locks)]
         # 过载是“玩家造成的所有伤害”，统一放在伤害入口，不能只加 WRITE。
         if self.run.has("overload") and self.quality() < 50:
             dmg *= 1.15
@@ -91,6 +95,7 @@ class GcMixin:
             self.die("self")
             return
         x, y, kind = n.x, n.y, n.kind
+        self.handle_enemy_death(n, source)
         self._queue_destructor(n, x, y, kind)
         self.graph.remove_node(n)
         self.clock.add_hitstop(0.015)
@@ -227,6 +232,7 @@ class GcMixin:
     def gc_erase(self, n):
         x, y, kind = n.x, n.y, n.kind
         count, max_depth = self.graph.subtree_stats(n)
+        self.handle_enemy_death(n, "gc")
         self._queue_destructor(n, x, y, kind)
         self.graph.remove_node(n)
         self.gc_cascade_count += 1

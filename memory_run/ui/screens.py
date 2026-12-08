@@ -139,13 +139,17 @@ def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
               mono=True, anchor="center")
 
     buttons = {}
+    # 正式闯关是主入口；自定义关卡保留为第二个入口，两者互不影响。
+    buttons["campaign"] = button(
+        screen, (L.sx(108), L.sy(386), L.sx(372), L.sy(88)),
+        "开始远征", CYAN, "正式闯关 · 第一层 运行时层", size=L.ss(28))
     buttons["start"] = button(
-        screen, (L.sx(108), L.sy(396), L.sx(372), L.sy(74)),
-        "进入自定义关卡", CYAN, "放置工具关卡 · 自由选卡", size=L.ss(26))
-    buttons["help"] = button(screen, (L.sx(108), L.sy(487), L.sx(372), L.sy(50)),
-                             "操作与规则", DIM, size=L.ss(19))
-    buttons["quit"] = button(screen, (L.sx(108), L.sy(552), L.sx(372), L.sy(50)),
-                             "退出", DIM, size=L.ss(19))
+        screen, (L.sx(108), L.sy(488), L.sx(372), L.sy(62)),
+        "自定义关卡", DIM, "放置工具关卡 · 自由选卡", size=L.ss(22))
+    buttons["help"] = button(screen, (L.sx(108), L.sy(562), L.sx(372), L.sy(48)),
+                             "操作与规则", DIM, size=L.ss(18))
+    buttons["quit"] = button(screen, (L.sx(108), L.sy(622), L.sx(372), L.sy(48)),
+                             "退出", DIM, size=L.ss(18))
     # AI 娘选择：自机不是数据结构
     blit_text(screen, "选择 AI 娘", (L.sx(108), L.sy(720)), L.ss(14), DIM,
               mono=True)

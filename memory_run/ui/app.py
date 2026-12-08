@@ -22,6 +22,7 @@ from memory_run.run.mapsave import (
     save_session as save_map_file,
 )
 from memory_run.ui.deckui import DeckEditor
+from memory_run.ui.entry import draw_entry, load_entry_map
 from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
@@ -78,6 +79,8 @@ class App:
         self.run = None
         self.map_state = None
         self.map_layer_index = 0
+        self.entry_layer = None
+        self.entry_placeholder = False
         self.battle = None
         self.editor = None
         self.renderer = BattleRenderer()
@@ -189,6 +192,63 @@ class App:
         self.run.map = self.map_state
         self.state = "map"
         return True
+
+    # ---------------------------------------------------------------- 正式入口
+    def open_entry(self):
+        """打开正式闯关入口：读第一层地图，失败时用占位骨架兜底。"""
+        try:
+            self.entry_layer, self.entry_placeholder = load_entry_map()
+        except Exception:
+            self.entry_layer, self.entry_placeholder = None, True
+            self.notice = "第一层地图加载失败"
+            self.notice_t = 2.0
+        self.state = "entry"
+        return isinstance(self.entry_layer, dict)
+
+    def start_campaign(self):
+        """从正式入口开始一局：默认牌组 + 第一层 Git 地图。"""
+        layer = self.entry_layer
+        if not isinstance(layer, dict) or not layer.get("commits"):
+            self.open_entry()
+            layer = self.entry_layer
+        if not isinstance(layer, dict) or not layer.get("commits"):
+            audio.play("deny")
+            self.notice = "第一层地图不可用"
+            self.notice_t = 2.0
+            return False
+        level = None
+        for item in self.levels:
+            if item.get("code") == "custom_01":
+                level = item
+                break
+        if level is None and self.levels:
+            level = self.levels[0]
+        self.run = RunState(level=level, girl_id=self.girl_id)
+        self.map_layer_index = 0
+        self.start_map(layer)
+        self.notice = "第一层 · %s" % layer.get("title", "")
+        self.notice_t = 2.0
+        audio.play("gcstart", 0.7)
+        return True
+
+    def ev_entry(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            audio.play("ui")
+            self.state = "title"
+            return
+        if ev.type == pygame.KEYDOWN and ev.key in (pygame.K_RETURN,
+                                                    pygame.K_SPACE):
+            audio.play("ui")
+            self.start_campaign()
+            return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            k = self._hit(ev.pos)
+            if k == "enter":
+                audio.play("ui")
+                self.start_campaign()
+            elif k == "back":
+                audio.play("ui")
+                self.state = "title"
 
     def map_arrive(self, cid):
         return bool(self.map_state and self.map_state.arrive(cid))
@@ -455,6 +515,8 @@ class App:
                 return
         if self.state == "title":
             self.ev_title(ev)
+        elif self.state == "entry":
+            self.ev_entry(ev)
         elif self.state == "help":
             self.ev_help(ev)
         elif self.state == "level":
@@ -495,7 +557,9 @@ class App:
                 self.notice_t = 2.0
                 return
             audio.play("ui")
-            if k == "start":
+            if k == "campaign":
+                self.open_entry()
+            elif k == "start":
                 self.state = "level"
             elif k == "help":
                 self.help_from = "title"
@@ -916,6 +980,9 @@ class App:
         self.screen.fill((6, 8, 12))
         if self.state == "title":
             self.ui = draw_title(self.screen, self.t, self.girl_id)
+        elif self.state == "entry":
+            self.ui = draw_entry(self.screen, self.t, self.girl_id,
+                                 self.entry_layer, self.entry_placeholder)
         elif self.state == "help":
             self.ui = draw_help(self.screen)
         elif self.state == "level":
@@ -1077,6 +1144,9 @@ class App:
         self.state = "title"
         self.draw()
         pygame.image.save(self.screen, os.path.join(outdir, "01_title.png"))
+        self.open_entry()
+        self.draw()
+        pygame.image.save(self.screen, os.path.join(outdir, "01b_entry.png"))
         self.state = "level"
         self.draw()
         pygame.image.save(self.screen, os.path.join(outdir, "02_level.png"))

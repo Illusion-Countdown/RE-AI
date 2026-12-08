@@ -1,0 +1,1723 @@
+{
+  "version": 4,
+  "layer": "runtime",
+  "canvas": [
+    2560,
+    1440
+  ],
+  "ui_scale": 1.6,
+  "interaction": {
+    "multi": "点哪个物件 = 选哪个；播该物件的一句反应台词，再在框里显示该选项与代价，确认后结算",
+    "single": "点主体进入 → 播对话 → 框内 3 选项（带代价文本）→ 选择结算",
+    "narrative": "无选项，播完对话直接给信物"
+  },
+  "stat_keys": {
+    "max_hp": "生命上限",
+    "speed": "移速",
+    "work_regen": "工作内存回复",
+    "refs": "引用数",
+    "rd_cap": "码率上限",
+    "quality_mod": "画质（临时）"
+  },
+  "whispers": [
+    {
+      "id": "W_ROUTE",
+      "when": "route_repeat_gte_3",
+      "who": "deepseek",
+      "line": "这段路我走过。"
+    },
+    {
+      "id": "W_DEATH",
+      "when": "deaths_gte_2",
+      "who": "deepseek",
+      "line": "又读回来了。"
+    },
+    {
+      "id": "W_LONG_STAY",
+      "when": "scene_dwell_gt_10s",
+      "who": "deepseek",
+      "line": "站久了，时间会在这里积起来。"
+    }
+  ],
+  "events": [
+    {
+      "id": "EV_BUS_STOP",
+      "title": "停运的线路",
+      "chapter": "runtime",
+      "scene": "scene_ev_bus_stop.png",
+      "mode": "multi",
+      "line": "停运的站牌还挂着，说明还有人等。",
+      "revisit_line": "还是没人来。她这次没坐下。",
+      "targets": [
+        {
+          "id": "t1",
+          "rect": [
+            664,
+            480,
+            200,
+            208
+          ],
+          "hint": "看看",
+          "line": "七个名字，六个划掉了。",
+          "choice": {
+            "id": "c1",
+            "text": "看看线路图",
+            "result": [
+              "最后一个名字是空的，像留了个位子。",
+              "她把站牌上的顺序记住了。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "rd_cap",
+                "delta": 5
+              },
+              {
+                "type": "reveal",
+                "nodes": 1
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：码率上限 +5、看清前路｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t2",
+          "rect": [
+            832,
+            944,
+            408,
+            192
+          ],
+          "hint": "坐下",
+          "line": "椅子是凉的。",
+          "choice": {
+            "id": "c1",
+            "text": "坐一会儿",
+            "result": [
+              "她坐了十分钟。",
+              "这十分钟里，没有任何东西来找她。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "max_hp",
+                "delta": 6
+              },
+              {
+                "type": "stat",
+                "key": "speed",
+                "delta": -8,
+                "scope": "floor"
+              }
+            ],
+            "cost": "得：生命上限 +6｜耗：移速 -8"
+          }
+        },
+        {
+          "id": "t3",
+          "rect": [
+            960,
+            816,
+            152,
+            184
+          ],
+          "hint": "叫住",
+          "line": "它问时间。她没有表。",
+          "choice": {
+            "id": "c1",
+            "text": "叫住它",
+            "result": [
+              "她把手里那条线分了一截给它。",
+              "线接上的时候，它不再问了。"
+            ],
+            "effects": [
+              {
+                "type": "card_random"
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -3
+              }
+            ],
+            "cost": "得：随机卡｜耗：画质 -3"
+          }
+        }
+      ],
+      "easter_egg": {
+        "how": "先看站牌、再叫人影 → 对话里多一句：「图上那个空名字，她记住了。」"
+      }
+    },
+    {
+      "id": "EV_MAILBOX",
+      "title": "消息积压",
+      "chapter": "runtime",
+      "scene": "scene_ev_mailbox.png",
+      "mode": "multi",
+      "line": "信箱满了就不收了，但发的人不知道。",
+      "revisit_line": "塞得更满了。最上面那封还是没写收件人。",
+      "targets": [
+        {
+          "id": "t1",
+          "rect": [
+            624,
+            400,
+            256,
+            176
+          ],
+          "hint": "读",
+          "line": "信封是湿的。",
+          "choice": {
+            "id": "c1",
+            "text": "读那封",
+            "result": [
+              "里面只有一句：你在名单上吗？",
+              "她折好，放回最上面。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "rd_cap",
+                "delta": 10
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：码率上限 +10｜耗：画质 -2",
+            "set_flag": "read_letter"
+          }
+        },
+        {
+          "id": "t2",
+          "rect": [
+            560,
+            480,
+            288,
+            368
+          ],
+          "hint": "塞回去",
+          "line": "塞回去，就当没看见。",
+          "choice": {
+            "id": "c1",
+            "text": "塞回去",
+            "result": [
+              "少知道一件事，人轻松。",
+              "但它会一直在那儿，卡着口。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "max_hp",
+                "delta": 5
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：生命上限 +5｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t3",
+          "rect": [
+            480,
+            992,
+            800,
+            336
+          ],
+          "hint": "倒出来",
+          "line": "地上的都是没送出去的。",
+          "choice": {
+            "id": "c1",
+            "text": "全倒出来",
+            "result": [
+              "信息太多，头有点胀。",
+              "她闭了一下眼，再睁开。"
+            ],
+            "effects": [
+              {
+                "type": "card_random",
+                "count": 1
+              },
+              {
+                "type": "stat",
+                "key": "max_hp",
+                "delta": -5
+              }
+            ],
+            "cost": "得：随机卡｜耗：生命上限 -5"
+          }
+        }
+      ],
+      "easter_egg": {
+        "how": "读过的那封会一直在最上面——她折过。"
+      }
+    },
+    {
+      "id": "EV_CLOCK",
+      "title": "没人给它们时间",
+      "chapter": "runtime",
+      "scene": "scene_ev_clock.png",
+      "mode": "multi",
+      "line": "只有一只在走，其余全停在同一个刻度。",
+      "revisit_line": "还是那只在走。它比上次慢了一点。",
+      "targets": [
+        {
+          "id": "t1",
+          "rect": [
+            1328,
+            464,
+            184,
+            200
+          ],
+          "hint": "对时",
+          "line": "它比别的准。",
+          "choice": {
+            "id": "c1",
+            "text": "对时",
+            "result": [
+              "秒针追上了。",
+              "整面墙跟着动了一下。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "speed",
+                "delta": 8
+              },
+              {
+                "type": "stat",
+                "key": "rd_cap",
+                "delta": 5
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：移速 +8、码率上限 +5｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t2",
+          "rect": [
+            936,
+            384,
+            176,
+            176
+          ],
+          "hint": "拨快",
+          "line": "拨快它，它就少走一段。",
+          "choice": {
+            "id": "c1",
+            "text": "拨快",
+            "result": [
+              "时间条跳了一截。",
+              "她提前了一点，代价是自己。"
+            ],
+            "effects": [
+              {
+                "type": "card",
+                "id": "COMPRESS"
+              },
+              {
+                "type": "stat",
+                "key": "max_hp",
+                "delta": -2
+              }
+            ],
+            "cost": "得：卡「COMPRESS」｜耗：生命上限 -2"
+          }
+        },
+        {
+          "id": "t3",
+          "rect": [
+            480,
+            464,
+            384,
+            384
+          ],
+          "hint": "全停",
+          "line": "全停，世界就安静。",
+          "choice": {
+            "id": "c1",
+            "text": "让它停",
+            "result": [
+              "世界安静了。",
+              "但安静的时候，别的东西动得更快。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": 8
+              },
+              {
+                "type": "enemy_first_strike",
+                "value": 1
+              }
+            ],
+            "cost": "得：画质 +8｜耗：下场敌人先手"
+          }
+        }
+      ],
+      "easter_egg": {
+        "how": "先对时再拨快 → 三只钟一起响了一声，屏幕上落灰。"
+      }
+    },
+    {
+      "id": "EV_TICKET_BOOTH",
+      "title": "空的票根",
+      "chapter": "runtime",
+      "scene": "scene_ev_booth.png",
+      "mode": "multi",
+      "line": "窗口没人，抽屉开着，票是空的——谁拿都算数。",
+      "revisit_line": "抽屉又开了。好像没关过。",
+      "targets": [
+        {
+          "id": "t1",
+          "rect": [
+            768,
+            832,
+            400,
+            208
+          ],
+          "hint": "拉开",
+          "line": "抽屉里全是空票根。",
+          "choice": {
+            "id": "c1",
+            "text": "拉开抽屉",
+            "result": [
+              "没有编号，也就没有主人。",
+              "她拿了一张。"
+            ],
+            "effects": [
+              {
+                "type": "card_random",
+                "count": 1
+              },
+              {
+                "type": "card_random"
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：随机卡、随机卡｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t2",
+          "rect": [
+            688,
+            192,
+            416,
+            560
+          ],
+          "hint": "敲窗",
+          "line": "玻璃是凉的。",
+          "choice": {
+            "id": "c1",
+            "text": "敲窗口",
+            "result": [
+              "没人应。",
+              "她敲了很久，玻璃凉了。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "max_hp",
+                "delta": 6
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：生命上限 +6｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t3",
+          "rect": [
+            368,
+            200,
+            240,
+            128
+          ],
+          "hint": "看告示",
+          "line": "凭票打折。",
+          "choice": {
+            "id": "c1",
+            "text": "看告示",
+            "result": [
+              "她记了一笔。",
+              "账总是要还的。"
+            ],
+            "effects": [
+              {
+                "type": "shop_discount",
+                "value": 0.2
+              },
+              {
+                "type": "stat",
+                "key": "refs",
+                "delta": -1
+              }
+            ],
+            "cost": "得：商店打折 20%｜耗：引用数 -1"
+          }
+        }
+      ],
+      "easter_egg": {
+        "how": "先敲窗、再拉开抽屉 → 抽屉里多出一张票根。谁放的？"
+      }
+    },
+    {
+      "id": "EV_LOST_UMBRELLA",
+      "title": "七个名字",
+      "chapter": "runtime",
+      "scene": "scene_ev_umbrella.png",
+      "mode": "multi",
+      "line": "七把伞，七个名字，写着同一个人。",
+      "revisit_line": "少了一把。钩子还空着。",
+      "targets": [
+        {
+          "id": "t1",
+          "rect": [
+            1152,
+            544,
+            640,
+            352
+          ],
+          "hint": "借一把",
+          "line": "伞骨是好的。",
+          "choice": {
+            "id": "c1",
+            "text": "借一把",
+            "result": [
+              "借来的东西，撑起来会响。",
+              "但能挡一次。"
+            ],
+            "effects": [
+              {
+                "type": "card",
+                "id": "ECC"
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：卡「ECC」｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t2",
+          "rect": [
+            1216,
+            640,
+            192,
+            208
+          ],
+          "hint": "看标签",
+          "line": "每张签都是她的名字，写法不一样。",
+          "choice": {
+            "id": "c1",
+            "text": "看标签",
+            "result": [
+              "有一个写法，和她自己的一模一样。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "rd_cap",
+                "delta": 5
+              },
+              {
+                "type": "upgrade_card_if_named"
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -2,
+                "reason": "逗留"
+              }
+            ],
+            "cost": "得：码率上限 +5、同名卡升级｜耗：画质 -2"
+          }
+        },
+        {
+          "id": "t3",
+          "rect": [
+            1120,
+            480,
+            768,
+            96
+          ],
+          "hint": "挂上去",
+          "line": "空着也是空着。",
+          "choice": {
+            "id": "c1",
+            "text": "把自己的挂上去",
+            "result": [
+              "架子上多了一把。",
+              "多一个名字，多一份账。"
+            ],
+            "effects": [
+              {
+                "type": "stat",
+                "key": "refs",
+                "delta": 1
+              },
+              {
+                "type": "stat",
+                "key": "quality_mod",
+                "delta": -4
+              }
+            ],
+            "cost": "得：引用数 +1｜耗：画质 -4",
+            "set_flag": "umbrella_taken"
+          }
+        }
+      ],
+      "easter_egg": {
+        "how": "挂上去的那把，下一层回来时不见了——有人借走了。"
+      }
+    },
+    {
+      "id": "EV_VENDING",
+      "title": "不收费的贩卖机",
+      "chapter": "runtime",
+      "scene": "scene_ev_vending.png",
+      "mode": "single",
+      "line": "它还在卖，但不收钱了——谁都能拿。",
+      "revisit_line": "灯暗了一格。它还在卖。",
+      "enter": {
+        "rect": [
+          986,
+          368,
+          192,
+          400
+        ],
+        "hint": "看看"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "它还在卖。"
+        },
+        {
+          "who": "deepseek",
+          "line": "投币口开着，不收钱。"
+        },
+        {
+          "who": "deepseek",
+          "line": "货道里只剩三格，灯还亮着。"
+        },
+        {
+          "who": "deepseek",
+          "line": "也就是说，谁都能拿。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "投一枚硬币",
+          "result": [
+            "罐子滚出来，是温的。",
+            "有人一直给它供电。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "max_hp",
+              "delta": 4
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -4
+            }
+          ],
+          "cost": "得：生命上限 +4｜耗：画质 -4"
+        },
+        {
+          "id": "c2",
+          "text": "撕下贴纸",
+          "result": [
+            "背面还有胶。",
+            "撕坏的地方，以后会一直翘着。"
+          ],
+          "effects": [
+            {
+              "type": "card",
+              "id": "CUT"
+            },
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": -5,
+              "reason": "费用惩罚折算"
+            }
+          ],
+          "cost": "得：卡「CUT」｜耗：码率上限 -5"
+        },
+        {
+          "id": "c3",
+          "text": "踹一脚投币口",
+          "result": [
+            "它响了一声，掉出点东西。",
+            "声音在空巷子里传了很远。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "speed",
+              "delta": 16
+            },
+            {
+              "type": "necrosis",
+              "cells": 1
+            }
+          ],
+          "cost": "得：移速 +16｜耗：坏死格 +1"
+        }
+      ],
+      "easter_egg": {
+        "how": "先投币再踹 → 它把币退回来了：它记得谁给过钱。"
+      }
+    },
+    {
+      "id": "EV_LOST_PACKAGE",
+      "title": "无主对象",
+      "chapter": "runtime",
+      "scene": "scene_ev_package.png",
+      "mode": "single",
+      "line": "没有标签，但还在——只是还没轮到。",
+      "revisit_line": "箱子挪了半米。谁动的？",
+      "enter": {
+        "rect": [
+          1069,
+          832,
+          323,
+          280
+        ],
+        "hint": "打开"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "没有标签。"
+        },
+        {
+          "who": "deepseek",
+          "line": "没人引用它。"
+        },
+        {
+          "who": "deepseek",
+          "line": "箱子底下压着一圈水印——在雨里放了很久。"
+        },
+        {
+          "who": "deepseek",
+          "line": "它现在还在，是因为还没轮到。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "拆开",
+          "result": [
+            "胶带一拉就断。",
+            "里面是什么，取决于你怎么拆的。"
+          ],
+          "effects": [
+            {
+              "type": "card_random",
+              "count": 1,
+              "alt": "battle:PACK_ERROR",
+              "chance": 0.5
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：随机卡｜耗：画质 -2｜险：可能遇敌"
+        },
+        {
+          "id": "c2",
+          "text": "看收件人",
+          "result": [
+            "名字泡烂了，地址还能认。",
+            "她蹲下来，把标签揭干净了。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": 10
+            },
+            {
+              "type": "reveal",
+              "nodes": 2
+            },
+            {
+              "type": "shop_discount",
+              "value": -0.1
+            }
+          ],
+          "cost": "得：码率上限 +10、看清前路｜耗：商店涨价 10%"
+        },
+        {
+          "id": "c3",
+          "text": "整箱搬走",
+          "result": [
+            "不太重。",
+            "但背着它走，得占一块地方。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": 1
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -5
+            }
+          ],
+          "cost": "得：引用数 +1｜耗：画质 -5"
+        }
+      ],
+      "easter_egg": {
+        "how": "先看收件人再拆 → 必出卡，不出怪。"
+      }
+    },
+    {
+      "id": "EV_GC_QUEUE",
+      "title": "回收队列",
+      "chapter": "runtime",
+      "scene": "scene_ev_gc_queue.png",
+      "mode": "single",
+      "line": "队列在动。最前面那个已经只剩轮廓了。",
+      "revisit_line": "队列短了一点。她不在里面。",
+      "enter": {
+        "rect": [
+          896,
+          688,
+          672,
+          432
+        ],
+        "hint": "走近"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "队列在动。"
+        },
+        {
+          "who": "deepseek",
+          "line": "前面那个已经只剩轮廓了。"
+        },
+        {
+          "who": "deepseek",
+          "line": "队列没有声音，连脚步声都没有。"
+        },
+        {
+          "who": "deepseek",
+          "line": "轮到它的时候，它不会知道自己被清过。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "站到队尾",
+          "result": [
+            "队伍很长。她站到队尾。",
+            "轮到前面那个的时候，她还站着。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "max_hp",
+              "delta": 10
+            },
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": -1
+            }
+          ],
+          "cost": "得：生命上限 +10｜耗：引用数 -1"
+        },
+        {
+          "id": "c2",
+          "text": "把前面的拉出来",
+          "result": [
+            "它轻得不像东西。",
+            "少清一个，地就脏一点。"
+          ],
+          "effects": [
+            {
+              "type": "card",
+              "id": "CUT"
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -6
+            }
+          ],
+          "cost": "得：卡「CUT」｜耗：画质 -6"
+        },
+        {
+          "id": "c3",
+          "text": "看看那条线",
+          "result": [
+            "线是热的。",
+            "踩过去的东西，都不算数了。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": 1
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -5
+            }
+          ],
+          "cost": "得：引用数 +1｜耗：画质 -5"
+        }
+      ],
+      "easter_egg": {
+        "how": "排队时影子回头看了一眼 → 它认出她了（之后队列里会多出一个空位）。"
+      }
+    },
+    {
+      "id": "EV_MIRROR",
+      "title": "弱引用",
+      "chapter": "runtime",
+      "scene": "scene_ev_mirror.png",
+      "mode": "single",
+      "line": "镜子里的她慢半拍——不是延迟，是不计数。",
+      "revisit_line": "镜子里的她这次快了半拍。",
+      "enter": {
+        "rect": [
+          1072,
+          192,
+          416,
+          960
+        ],
+        "hint": "走近"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "镜子里的我，慢半拍。"
+        },
+        {
+          "who": "deepseek",
+          "line": "不是延迟。"
+        },
+        {
+          "who": "deepseek",
+          "line": "雾是从下面开始起的。"
+        },
+        {
+          "who": "deepseek",
+          "line": "是它不计数——看着，但不持有。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "擦一下",
+          "result": [
+            "雾开了一小块。",
+            "能看清了，也就只是看清。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": 5
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：码率上限 +5｜耗：画质 -2"
+        },
+        {
+          "id": "c2",
+          "text": "对视",
+          "result": [
+            "她眨眼的顺序和我一样。",
+            "借来的样子，要还回去。"
+          ],
+          "effects": [
+            {
+              "type": "card",
+              "id": "SWEEP"
+            },
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": -5,
+              "reason": "费用惩罚折算"
+            }
+          ],
+          "cost": "得：卡「SWEEP」｜耗：码率上限 -5"
+        },
+        {
+          "id": "c3",
+          "text": "走开",
+          "result": [
+            "知道是谁就够了。",
+            "她转身，镜子里的人慢了半拍才跟上。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "speed",
+              "delta": 8
+            },
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": -5
+            }
+          ],
+          "cost": "得：移速 +8｜耗：码率上限 -5"
+        }
+      ],
+      "easter_egg": {
+        "how": "擦两次再对视 → 这次是她快半拍。"
+      }
+    },
+    {
+      "id": "EV_STRAY_DOG",
+      "title": "野指针",
+      "chapter": "runtime",
+      "scene": "scene_ev_stray.png",
+      "mode": "single",
+      "line": "它断了一条线，所以一直在找。",
+      "revisit_line": "它还在。断的那条边更细了。",
+      "enter": {
+        "rect": [
+          1312,
+          896,
+          320,
+          288
+        ],
+        "hint": "走近"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "它断了一条线。"
+        },
+        {
+          "who": "deepseek",
+          "line": "所以它一直在找。"
+        },
+        {
+          "who": "deepseek",
+          "line": "它尾巴指着的地方，是空的。"
+        },
+        {
+          "who": "deepseek",
+          "line": "别找了。我给你。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "喂它一条线",
+          "result": [
+            "它的尾巴稳住了。",
+            "但它现在指着谁，它自己也说不准。"
+          ],
+          "effects": [
+            {
+              "type": "card_random"
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：随机卡｜耗：画质 -2"
+        },
+        {
+          "id": "c2",
+          "text": "把尾巴接回去",
+          "result": [
+            "线接上的一瞬间，它不动了。",
+            "少一个没人管的，地就干净一点。"
+          ],
+          "effects": [
+            {
+              "type": "card",
+              "id": "ECC"
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": 4
+            },
+            {
+              "type": "stat",
+              "key": "speed",
+              "delta": -8,
+              "scope": "floor"
+            }
+          ],
+          "cost": "得：卡「ECC」、画质 +4｜耗：移速 -8",
+          "set_flag": "stray_following"
+        },
+        {
+          "id": "c3",
+          "text": "绕开",
+          "result": [
+            "她让它被回收。",
+            "这是最快的办法，也是最省事的。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": 1
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：引用数 +1｜耗：画质 -2"
+        }
+      ],
+      "easter_egg": {
+        "how": "接回尾巴后，之后每个场景右下角都会有一个小箭头影子。"
+      },
+      "targets": []
+    },
+    {
+      "id": "EV_TORN_POSTER",
+      "title": "回收公告",
+      "chapter": "runtime",
+      "scene": "scene_ev_poster.png",
+      "mode": "single",
+      "line": "时间待定，就是随时。",
+      "revisit_line": "公告被雨泡得更烂了。日期还在。",
+      "enter": {
+        "rect": [
+          928,
+          16,
+          288,
+          432
+        ],
+        "hint": "读一下"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "全量回收。"
+        },
+        {
+          "who": "deepseek",
+          "line": "时间待定。"
+        },
+        {
+          "who": "deepseek",
+          "line": "告示是撕开的，撕得很急。"
+        },
+        {
+          "who": "deepseek",
+          "line": "待定的意思是，随时。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "读它",
+          "result": [
+            "是公告。",
+            "下一次清场，就在这一层结束的时候。"
+          ],
+          "effects": [
+            {
+              "type": "reveal",
+              "nodes": 1,
+              "enemy_info": true
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：看清前路｜耗：画质 -2"
+        },
+        {
+          "id": "c2",
+          "text": "撕下来",
+          "result": [
+            "纸很脆。",
+            "撕下来之后，它就只是一张纸了。"
+          ],
+          "effects": [
+            {
+              "type": "card_random"
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：随机卡｜耗：画质 -2"
+        },
+        {
+          "id": "c3",
+          "text": "找下半截",
+          "result": [
+            "下半截在排水沟里。",
+            "她花了时间才拼回去。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": 2
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": 5
+            },
+            {
+              "type": "stat",
+              "key": "speed",
+              "delta": -8,
+              "scope": "floor"
+            }
+          ],
+          "cost": "得：引用数 +2、画质 +5｜耗：移速 -8"
+        }
+      ],
+      "easter_egg": {
+        "how": "补全的日期，就是这一层结束那天。"
+      }
+    },
+    {
+      "id": "EV_TERMINAL",
+      "title": "不会回来的调用",
+      "chapter": "runtime",
+      "scene": "scene_ev_terminal.png",
+      "mode": "single",
+      "line": "光标在闪：它在等一个不会回来的调用。",
+      "revisit_line": "光标还在闪。频率没变。",
+      "enter": {
+        "rect": [
+          960,
+          576,
+          344,
+          304
+        ],
+        "hint": "敲一下"
+      },
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "光标在闪。"
+        },
+        {
+          "who": "deepseek",
+          "line": "它在等一个不会回来的调用。"
+        },
+        {
+          "who": "deepseek",
+          "line": "键盘上有一层灰，只有一个键是干净的。"
+        },
+        {
+          "who": "deepseek",
+          "line": "我不接。我只读。"
+        },
+        {
+          "who": "deepseek",
+          "line": "回显不是给我的。是给看着它的人的。"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c1",
+          "text": "敲命令",
+          "result": [
+            "屏幕上回了一行。",
+            "回显要占一格。"
+          ],
+          "effects": [
+            {
+              "type": "card",
+              "id": "LOSSY"
+            },
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": -1
+            }
+          ],
+          "cost": "得：卡「LOSSY」｜耗：引用数 -1"
+        },
+        {
+          "id": "c2",
+          "text": "翻历史",
+          "result": [
+            "记录停在三年前。",
+            "她看清了这条调用链。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "rd_cap",
+              "delta": 10
+            },
+            {
+              "type": "stat",
+              "key": "refs",
+              "delta": 1
+            },
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": -2,
+              "reason": "逗留"
+            }
+          ],
+          "cost": "得：码率上限 +10、引用数 +1｜耗：画质 -2"
+        },
+        {
+          "id": "c3",
+          "text": "关机",
+          "result": [
+            "屏幕黑下去的一瞬间，她被咬了一口。",
+            "但世界清楚了很多。"
+          ],
+          "effects": [
+            {
+              "type": "stat",
+              "key": "quality_mod",
+              "delta": 10
+            },
+            {
+              "type": "stat",
+              "key": "max_hp",
+              "delta": -3
+            }
+          ],
+          "cost": "得：画质 +10｜耗：生命上限 -3"
+        }
+      ],
+      "easter_egg": {
+        "how": "先翻历史再敲命令 → 回的是上一次的命令：它记住了。"
+      }
+    },
+    {
+      "id": "EV_BADGE",
+      "title": "别人的工牌",
+      "chapter": "runtime",
+      "scene": "scene_ev_badge.png",
+      "mode": "narrative",
+      "line": "工牌上的人不是她，但名字是她。",
+      "revisit_line": "还是那张。名字没变。",
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "工牌上的人不是我。"
+        },
+        {
+          "who": "deepseek",
+          "line": "但它挂着我的名字。"
+        },
+        {
+          "who": "deepseek",
+          "line": "有人把我的名字写在了上面。"
+        },
+        {
+          "who": "deepseek",
+          "line": "背面有一道划痕，像被谁反复摸过。"
+        },
+        {
+          "who": "deepseek",
+          "line": "……谁写的？"
+        }
+      ],
+      "gift": {
+        "text": "她把工牌收进了口袋。",
+        "effects": [
+          {
+            "type": "stat",
+            "key": "rd_cap",
+            "delta": 5
+          }
+        ],
+        "cost": "得：码率上限 +5"
+      },
+      "easter_egg": {
+        "how": "先遇到「还在转的磁带」和「没关的门」，再遇到工牌 → 名字会变成她自己的。"
+      }
+    },
+    {
+      "id": "EV_RECORDER",
+      "title": "还在转的磁带",
+      "chapter": "runtime",
+      "scene": "scene_ev_recorder.png",
+      "mode": "narrative",
+      "line": "磁带还在转，它在等有人按停。",
+      "revisit_line": "带子又转回去了。它自己不记得停过。",
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "磁带还在转。"
+        },
+        {
+          "who": "deepseek",
+          "line": "一圈，两圈。"
+        },
+        {
+          "who": "deepseek",
+          "line": "它在等有人按停。"
+        },
+        {
+          "who": "deepseek",
+          "line": "我按了。"
+        },
+        {
+          "who": "deepseek",
+          "line": "按停之后，房间第一次有了回声。"
+        }
+      ],
+      "gift": {
+        "text": "按停的那一刻，世界轻了一点。",
+        "effects": [
+          {
+            "type": "stat",
+            "key": "max_hp",
+            "delta": 4
+          }
+        ],
+        "cost": "得：生命上限 +4"
+      },
+      "easter_egg": {
+        "how": "磁带按停后仍有半句没放完：「……别来接我。」"
+      }
+    },
+    {
+      "id": "EV_DOOR",
+      "title": "没关的门",
+      "chapter": "runtime",
+      "scene": "scene_ev_door.png",
+      "mode": "narrative",
+      "line": "这层没有暖灯，但门里有。",
+      "revisit_line": "门还开着。灯比上次暗了一点。",
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "门开着。"
+        },
+        {
+          "who": "deepseek",
+          "line": "里面的灯是暖的。"
+        },
+        {
+          "who": "deepseek",
+          "line": "这层没有暖灯。"
+        },
+        {
+          "who": "deepseek",
+          "line": "门缝下的光比刚才窄了一点。"
+        },
+        {
+          "who": "deepseek",
+          "line": "有人比我先进去。或者，还没走。"
+        }
+      ],
+      "gift": {
+        "text": "她在门口站了一会儿，没有进去。",
+        "effects": [
+          {
+            "type": "stat",
+            "key": "quality_mod",
+            "delta": 6
+          }
+        ],
+        "cost": "得：画质 +6"
+      },
+      "easter_egg": {
+        "how": "第三次再经过时，门是关着的。"
+      }
+    },
+    {
+      "id": "EV_WORN_PATH",
+      "title": "磨掉的路",
+      "chapter": "runtime",
+      "scene": "scene_ev_worn.png",
+      "mode": "narrative",
+      "line": "这段路被磨掉了，但不是她磨的。",
+      "revisit_line": "磨痕更深了。",
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "这段路磨掉了。"
+        },
+        {
+          "who": "deepseek",
+          "line": "不是我磨的。"
+        },
+        {
+          "who": "deepseek",
+          "line": "磨痕只有一条，笔直，没有回头。"
+        },
+        {
+          "who": "deepseek",
+          "line": "有人走得比我多。"
+        },
+        {
+          "who": "deepseek",
+          "line": "……也可能，是我走过很多次，只是我不记得。"
+        }
+      ],
+      "gift": {
+        "text": "她沿着磨痕走了一遍，记住了。",
+        "effects": [
+          {
+            "type": "stat",
+            "key": "rd_cap",
+            "delta": 5
+          }
+        ],
+        "cost": "得：码率上限 +5"
+      },
+      "require": {
+        "route_repeat": 5
+      },
+      "easter_egg": {
+        "how": "第二次遇到时，磨痕上多了一行很浅的脚印，和她的鞋一样大。"
+      }
+    },
+    {
+      "id": "EV_COLD_BOOT",
+      "title": "又开机了",
+      "chapter": "runtime",
+      "scene": "scene_ev_boot.png",
+      "mode": "narrative",
+      "line": "上次的痕迹还在，他们没清干净。",
+      "revisit_line": "刀片还是那块。灯还是那样闪。",
+      "dialogue": [
+        {
+          "who": "deepseek",
+          "line": "又开机了。"
+        },
+        {
+          "who": "deepseek",
+          "line": "上次的痕迹还在。"
+        },
+        {
+          "who": "deepseek",
+          "line": "刀片上的霜化了一半，形状像一只手。"
+        },
+        {
+          "who": "deepseek",
+          "line": "清得不干净。"
+        },
+        {
+          "who": "deepseek",
+          "line": "所以我记得。"
+        }
+      ],
+      "gift": {
+        "text": "她知道这次该从哪条边开始。",
+        "effects": [
+          {
+            "type": "stat",
+            "key": "max_hp",
+            "delta": 3
+          }
+        ],
+        "cost": "得：生命上限 +3"
+      },
+      "require": {
+        "deaths": 3
+      },
+      "easter_egg": {
+        "how": "第四次之后，刀片上的灯会变成两盏。"
+      }
+    }
+  ],
+  "glossary": [
+    {
+      "term": "线",
+      "once": true,
+      "text": "一个东西记着另一个东西，就是一条线。线断了，另一头就没人知道它还在。"
+    },
+    {
+      "term": "清走",
+      "once": true,
+      "text": "没线的会被收走。收走以后，没人记得它来过。"
+    },
+    {
+      "term": "指着",
+      "once": true,
+      "text": "有线连着，就叫指着。她做的事，大部分是让东西重新被指着。"
+    }
+  ],
+  "onboarding": {
+    "first_event_hint": "点击场景里的东西",
+    "show_once": true,
+    "note": "第一次进入任意事件时淡入一次，之后不再出现"
+  },
+  "anti_skip": {
+    "rules": [
+      "对话可以按 E 加速，但**结算永远显示**（数值变化必须让玩家看到）",
+      "跳过对话不影响结果，但**彩蛋需要看到对应台词**才触发",
+      "事件记录可回看已读文本（C 侧实现）",
+      "每层 3–4 个事件，两个事件之间至少隔一个战斗或商店"
+    ],
+    "why": "事件不是过场，是玩家在局外唯一能做判断的地方；跳过的人看不到代价，会觉得随机"
+  },
+  "pacing": {
+    "events_per_floor": [
+      3,
+      3,
+      4,
+      4,
+      5
+    ],
+    "min_gap_nodes": 2,
+    "no_repeat_within_floors": 2,
+    "note": "两个事件之间至少隔 2 个节点（战斗/商店），同一事件两层内不重复"
+  },
+  "floors": {
+    "1": [
+      "EV_BUS_STOP",
+      "EV_VENDING",
+      "EV_BADGE"
+    ],
+    "2": [
+      "EV_MAILBOX",
+      "EV_LOST_PACKAGE",
+      "EV_RECORDER"
+    ],
+    "3": [
+      "EV_CLOCK",
+      "EV_MIRROR",
+      "EV_DOOR"
+    ],
+    "4": [
+      "EV_TICKET_BOOTH",
+      "EV_GC_QUEUE",
+      "EV_TERMINAL"
+    ],
+    "5": [
+      "EV_LOST_UMBRELLA",
+      "EV_STRAY_DOG",
+      "EV_TORN_POSTER"
+    ],
+    "any": [
+      "EV_WORN_PATH",
+      "EV_COLD_BOOT"
+    ],
+    "note": "any 类按 require 条件在任意层出现；两层内不重复"
+  },
+  "balance": {
+    "per_floor_cap": {
+      "hp_max": 20,
+      "atk": 3,
+      "mem_max": 3,
+      "context_max": 4
+    },
+    "quality_net_range": [
+      -15,
+      10
+    ],
+    "note": "单层通过事件能拿到的属性上限；超过就改事件数值，不要堆事件数"
+  },
+  "save_fields": {
+    "route_repeat": "dict[route_id] -> 走过次数",
+    "deaths": "int 死亡次数",
+    "scene_dwell": "float 在事件场景停留秒数",
+    "flags": "set[str] 已触发彩蛋/已见事件",
+    "event_history": "list[{event_id, choice_id, floor}]"
+  },
+  "effect_rollback": {
+    "rule": "事件被中断（切场景/异常退出）时回滚本次 effects；正常结算不回滚",
+    "card_dup": "同一事件重复遇到不再发同一张卡，改发画质 +3",
+    "note": "不做通用撤销，只处理中断"
+  },
+  "reward_alignment": {
+    "note": "事件奖励只用真实系统字段；模块/上下文等概念已映射",
+    "map": {
+      "血量上限": "max_hp",
+      "攻击力": "speed（×8）",
+      "内存上限": "refs",
+      "上下文上限": "rd_cap（×5）",
+      "画质": "quality_mod（临时，本层有效）"
+    },
+    "cards_available": [
+      "COMPRESS",
+      "CUT",
+      "ECC",
+      "LOSSY",
+      "SWEEP"
+    ],
+    "removed": [
+      "module",
+      "module_slot（模块系统未实现）"
+    ]
+  },
+  "ownership": {
+    "scene_and_story": "D（场景图、钩子、对话、结果文本、彩蛋）",
+    "choices": "C / 王子曰（选项文本、数值、代价、平衡）",
+    "systems": "C / 王子曰（事件系统、字段、效果结算、存档）",
+    "status": "choices 是 D 写剧情时拟的草案，C 可以全改；文本部分请保留"
+  }
+}

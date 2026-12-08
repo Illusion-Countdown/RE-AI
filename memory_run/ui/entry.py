@@ -14,7 +14,7 @@ import os
 import pygame
 
 from memory_run.const import (
-    W, H, BG, CYAN, DIM, DIM2, WHITE, AMBER, GREEN, RED, PURPLE, MAGENTA,
+    W, H, CYAN, DIM, DIM2, WHITE, AMBER, GREEN, RED, PURPLE, MAGENTA,
     BLUE, dim, glow, with_alpha, blit_text,
 )
 from memory_run.content import GIRL_BY_ID, GIRLS, DEFAULT_GIRL_ID

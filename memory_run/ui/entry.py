@@ -9,6 +9,7 @@
 之前，用 :func:`default_layer_map` 的占位骨架兜底，保证入口随时可进。
 """
 import math
+import os
 
 import pygame
 
@@ -44,6 +45,13 @@ NODE_CN = {
     "boss": "区 Boss",
     "guardian": "守卫",
 }
+
+# W3 对话立绘（main 的 images/portraits）：入口作为主视觉，缺图时退回 W1 桌宠。
+_ASSET_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "assets", "portraits")
+_PORTRAIT_RAW = {}
+_PORTRAIT_SCALED = {}
 
 
 # ---------------------------------------------------------------- 兜底骨架
@@ -147,6 +155,41 @@ def load_entry_map():
     if errors:                       # 兜底骨架不该失败；失败也要能进
         raise MapError("；".join(errors))
     return normalize_map(data), True
+
+
+def _portrait_raw(gid):
+    if gid in _PORTRAIT_RAW:
+        return _PORTRAIT_RAW[gid]
+    surf = None
+    for name in ("%s_neutral@2x.png" % gid, "%s_neutral.png" % gid):
+        path = os.path.join(_ASSET_DIR, name)
+        if not os.path.exists(path):
+            continue
+        try:
+            surf = pygame.image.load(path).convert_alpha()
+        except Exception:
+            surf = None
+        if surf is not None:
+            break
+    _PORTRAIT_RAW[gid] = surf
+    return surf
+
+
+def _portrait(gid, height):
+    key = (gid, int(height))
+    hit = _PORTRAIT_SCALED.get(key)
+    if hit is not None:
+        return hit
+    img = _portrait_raw(gid)
+    if img is None:
+        return None
+    w = max(1, int(round(height * img.get_width() / max(1, img.get_height()))))
+    try:
+        surf = pygame.transform.smoothscale(img, (w, int(height)))
+    except Exception:
+        surf = pygame.transform.scale(img, (w, int(height)))
+    _PORTRAIT_SCALED[key] = surf
+    return surf
 
 
 # ---------------------------------------------------------------- 入口界面
@@ -364,21 +407,22 @@ def draw_entry(screen, t, girl_id=DEFAULT_GIRL_ID, layer=None,
     _draw_route(screen, route, layer if isinstance(layer, dict) else {},
                 t, placeholder)
 
-    # 自机立绘 + 名牌
-    cx = L.sx(1642)
-    cy = L.sy(556)
-    glow(screen, cx, cy - L.sy(30), L.sx(228), girl["color"], 0.14)
-    draw_girl(screen, cx, cy, 3.5 * L.S, girl["color"], girl["hair"], 0,
-              t, portrait=True, gid=girl["id"])
-    plate = pygame.Rect(cx - L.sx(150), L.sy(716), L.sx(300), L.sy(78))
-    pygame.draw.rect(screen, (7, 9, 14), plate, border_radius=6)
-    pygame.draw.rect(screen, dim(girl["color"], 0.5), plate, 1,
-                     border_radius=6)
-    blit_text(screen, girl["name"], (plate.centerx, plate.y + L.sy(10)),
-              L.ss(24), girl["color"], bold=True, anchor="midtop")
+    # 自机：有 W3 立绘就用立绘做主视觉，没有则退回 W1 桌宠
+    cx = L.sx(1690)
+    bottom = H - L.sy(58)
+    height = max(1, bottom - L.sy(150))
+    portrait = _portrait(girl["id"], height)
+    glow(screen, cx, bottom - height // 2, L.sx(300), girl["color"], 0.12)
+    if portrait is not None:
+        screen.blit(portrait, portrait.get_rect(midbottom=(cx, bottom)))
+    else:
+        draw_girl(screen, cx, L.sy(860), 5.0 * L.S, girl["color"],
+                  girl["hair"], 0, t, portrait=True, gid=girl["id"])
+    blit_text(screen, girl["name"], (L.sx(1740), L.sy(76)), L.ss(26),
+              girl["color"], bold=True, anchor="topright")
     role = "你的自机 / 向导" if girl["id"] == "deepseek" else "你的自机"
-    blit_text(screen, role, (plate.centerx, plate.y + L.sy(45)), L.ss(11),
-              DIM, mono=True, anchor="midtop")
+    blit_text(screen, role, (L.sx(1740), L.sy(112)), L.ss(11), DIM,
+              mono=True, anchor="topright")
 
     _boot_log(screen, x0, L.sy(930), placeholder)
     return buttons

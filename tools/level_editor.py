@@ -17,7 +17,11 @@
     Delete         删除选中节点
     Ctrl+S         保存
     F              切换下一张关卡
-    N              新建关卡
+    N              新建关卡（沿用当前类型）
+    T              切换关卡类型 battle / shop
+    P              编辑商店池 pool（Enter 确认 / Esc 取消）
+    S              编辑初始碎片 shards（Enter 确认 / Esc 取消）
+    [ / ]          碎片 -10 / +10
     Esc            退出
 """
 import argparse
@@ -73,6 +77,8 @@ class LevelEditor:
         self.files = []
         self.file_idx = 0
         self._next_id = 1
+        self.input_field = None
+        self.input_text = ""
         self.level = new_level("custom_01", "CUSTOM 01", "自定义关卡 01")
         self._refresh_files()
         if path:
@@ -110,7 +116,10 @@ class LevelEditor:
         if errors:
             self.status = "cannot save: " + "；".join(errors[:2])
             return
-        self.level["boss"] = any(bool(n.get("boss")) for n in self.level["nodes"])
+        if self.level.get("type") == "shop":
+            self.level["boss"] = False
+        else:
+            self.level["boss"] = any(bool(n.get("boss")) for n in self.level["nodes"])
         try:
             path = save_level(self.level)
         except LevelError as exc:
@@ -121,13 +130,69 @@ class LevelEditor:
         print("saved", path)
 
     def new_level(self):
+        level_type = self.level.get("type", "battle")
         self.level = new_level("custom_%02d" % (len(self.files) + 1),
                                "CUSTOM %02d" % (len(self.files) + 1),
-                               "自定义关卡 %02d" % (len(self.files) + 1))
+                               "自定义关卡 %02d" % (len(self.files) + 1),
+                               type=level_type)
         self.selected = None
         self.edge_start = None
+        self.input_field = None
+        self.input_text = ""
         self._sync_next_id()
-        self.status = "new level"
+        self.status = "new %s level" % level_type
+
+    def toggle_type(self):
+        """在 battle / shop 之间切换关卡类型。"""
+        if self.level.get("type") == "shop":
+            self.level["type"] = "battle"
+            if not any(n.get("kind") == "ROOT" for n in self.level["nodes"]):
+                self.level["nodes"].insert(0, {
+                    "id": "scope", "kind": "ROOT",
+                    "p": [0.5, 0.08], "name": "SCOPE",
+                })
+                self._sync_next_id()
+            self.status = "type battle"
+        else:
+            self.level["type"] = "shop"
+            self.level.setdefault("shards", 0)
+            self.status = "type shop：不加载地图，保存后从选关直接进商店"
+
+    def begin_input(self, field):
+        """开始编辑一个标量字段（pool / shards）。"""
+        if field == "pool":
+            self.input_text = str(self.level.get("pool") or "")
+        else:
+            self.input_text = str(int(self.level.get("shards", 0) or 0))
+        self.input_field = field
+        self.status = "edit %s：Enter 确认 / Esc 取消" % field
+
+    def commit_input(self):
+        if self.input_field == "pool":
+            text = self.input_text.strip()
+            if text:
+                self.level["pool"] = text
+                self.status = "pool " + text
+            else:
+                self.level.pop("pool", None)
+                self.status = "pool <default>"
+        elif self.input_field == "shards":
+            text = self.input_text.strip()
+            if not text.isdigit():
+                self.status = "shards 需要非负整数"
+                return
+            self.level["shards"] = int(text)
+            self.status = "shards %d" % int(text)
+        self.input_field = None
+        self.input_text = ""
+
+    def adjust_shards(self, delta):
+        try:
+            value = int(self.level.get("shards", 0) or 0)
+        except (TypeError, ValueError):
+            value = 0
+        self.level["shards"] = max(0, value + delta)
+        self.status = "shards %d" % self.level["shards"]
 
     def _sync_next_id(self):
         nums = []
@@ -224,7 +289,19 @@ class LevelEditor:
         if ev.type == pygame.QUIT:
             return False
         if ev.type == pygame.KEYDOWN:
-            mods = pygame.key.get_mods()
+            mods = getattr(ev, "mod", 0)
+            if self.input_field:
+                if ev.key == pygame.K_ESCAPE:
+                    self.input_field = None
+                    self.input_text = ""
+                    self.status = "input cancelled"
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self.commit_input()
+                elif ev.key == pygame.K_BACKSPACE:
+                    self.input_text = self.input_text[:-1]
+                elif ev.unicode and ev.unicode.isprintable():
+                    self.input_text += ev.unicode
+                return True
             if ev.key == pygame.K_ESCAPE:
                 return False
             if ev.key == pygame.K_TAB:
@@ -241,6 +318,16 @@ class LevelEditor:
                 self.delete_node(self.selected)
             elif ev.key == pygame.K_n:
                 self.new_level()
+            elif ev.key == pygame.K_t:
+                self.toggle_type()
+            elif ev.key == pygame.K_p:
+                self.begin_input("pool")
+            elif ev.key == pygame.K_s and not (mods & pygame.KMOD_CTRL):
+                self.begin_input("shards")
+            elif ev.key == pygame.K_LEFTBRACKET:
+                self.adjust_shards(-10)
+            elif ev.key == pygame.K_RIGHTBRACKET:
+                self.adjust_shards(10)
             elif ev.key == pygame.K_f:
                 self.load_next()
             elif ev.key == pygame.K_s and (mods & pygame.KMOD_CTRL):
@@ -267,6 +354,9 @@ class LevelEditor:
             if self._panel_click(ev.pos):
                 return True
             if not CANVAS.collidepoint(ev.pos):
+                return True
+            if self.level.get("type") == "shop":
+                self.status = "商店关卡没有地图：T 切回战斗"
                 return True
             n = self._node_at(ev.pos)
             if self.edge_mode:
@@ -322,7 +412,24 @@ class LevelEditor:
                 elif key == "edge":
                     self.edge_mode = not self.edge_mode
                 return True
+        # 类型 / 商店字段行
+        if self._type_rows()["type"].collidepoint(pos):
+            self.toggle_type()
+            return True
+        if self._type_rows()["pool"].collidepoint(pos):
+            self.begin_input("pool")
+            return True
+        if self._type_rows()["shards"].collidepoint(pos):
+            self.begin_input("shards")
+            return True
         return False
+
+    def _type_rows(self):
+        return {
+            "type": pygame.Rect(14, 812, 280, 26),
+            "pool": pygame.Rect(14, 842, 280, 26),
+            "shards": pygame.Rect(14, 872, 280, 26),
+        }
 
     def _buttons(self):
         return {
@@ -350,8 +457,17 @@ class LevelEditor:
         for y in range(0, PLAY.h + 1, 80):
             pygame.draw.line(s, (13, 18, 25), (0, y), (W, y), 1)
         pygame.draw.rect(s, (48, 64, 82), PLAY, 1)
+        is_shop = self.level.get("type") == "shop"
+        draw_nodes = [] if is_shop else self.level["nodes"]
+        draw_edges = [] if is_shop else self.level["edges"]
+        if is_shop:
+            blit_text(s, "SHOP LEVEL", (PLAY.centerx, PLAY.centery - 30), 44,
+                      dim(CYAN, 0.45), bold=True, anchor="center")
+            blit_text(s, "商店关卡不加载地图  //  T 切回战斗",
+                      (PLAY.centerx, PLAY.centery + 30), 16, DIM2,
+                      mono=True, anchor="center")
         by_id = {n["id"]: n for n in self.level["nodes"]}
-        for a, b, kind in self.level["edges"]:
+        for a, b, kind in draw_edges:
             if a not in by_id or b not in by_id:
                 continue
             p1 = self._screen_center(by_id[a])
@@ -361,7 +477,7 @@ class LevelEditor:
                 _dashed(s, color, p1, p2)
             else:
                 pygame.draw.line(s, dim(color, 0.75), p1, p2, 2)
-        for n in self.level["nodes"]:
+        for n in draw_nodes:
             x, y = self._screen_center(n)
             col = ENEMY_COLORS.get(n["kind"], WHITE)
             if n["kind"] == "ROOT":
@@ -387,9 +503,15 @@ class LevelEditor:
         blit_text(s, "%s  //  %s" % (self.level.get("code", "?"),
                                      self.level.get("cn", "")),
                   (PANEL_W + 18, 16), 15, WHITE, bold=True)
-        blit_text(s, "%s  |  %d nodes  |  %d edges" % (
-            self.level.get("title", ""), len(self.level["nodes"]),
-            len(self.level["edges"])), (PANEL_W + 18, 42), 11, DIM, mono=True)
+        if is_shop:
+            info = "SHOP  |  pool %s  |  shards %d" % (
+                self.level.get("pool") or "<default>",
+                int(self.level.get("shards", 0) or 0))
+        else:
+            info = "%s  |  %d nodes  |  %d edges" % (
+                self.level.get("title", ""), len(self.level["nodes"]),
+                len(self.level["edges"]))
+        blit_text(s, info, (PANEL_W + 18, 42), 11, DIM, mono=True)
 
     def _draw_panel(self, s):
         blit_text(s, "LEVEL EDITOR", (20, 70), 11, CYAN, mono=True)
@@ -428,6 +550,28 @@ class LevelEditor:
         blit_text(s, "Ctrl+S save   N new   F next", (14, 740), 9, DIM2, mono=True)
         blit_text(s, "Tab edge mode   E STRONG/WEAK", (14, 758), 9, DIM2, mono=True)
         blit_text(s, "B boss   Del remove   RMB delete", (14, 776), 9, DIM2, mono=True)
+
+        # 类型 / 商店字段
+        is_shop = self.level.get("type") == "shop"
+        rows = self._type_rows()
+        entries = (
+            ("type", "TYPE    %s" % ("SHOP" if is_shop else "BATTLE"),
+             "[T]", GOLD if is_shop else WHITE),
+            ("pool", "POOL    %s" % (self.level.get("pool") or "<default>"),
+             "[P]", WHITE),
+            ("shards", "SHARDS  %d" % int(self.level.get("shards", 0) or 0),
+             "[S]  [ ]", WHITE),
+        )
+        for key, text, hint, color in entries:
+            r = rows[key]
+            blit_text(s, text, (14, r.y + 6), 11, color, mono=True)
+            blit_text(s, hint, (r.right - 6, r.y + 7), 9, DIM2,
+                      mono=True, anchor="topright")
+        if self.input_field:
+            blit_text(s, "> %s_" % self.input_text, (14, 940), 13, WHITE,
+                      mono=True)
+            blit_text(s, "Enter confirm / Esc cancel", (14, 966), 9, DIM2,
+                      mono=True)
 
     def _draw_status(self, s):
         panel(s, pygame.Rect(PANEL_W, H - 42, W - PANEL_W, 28), (10, 14, 20),

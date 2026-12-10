@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """自定义关卡：多关卡保存、多波次配置与商店型关卡回归。"""
+import copy
 import os
 import sys
 import tempfile
@@ -74,6 +75,56 @@ def main():
     # 旧关卡没有 extra_waves 时不受影响
     old = _level("custom_old")
     assert old["extra_waves"] == []
+
+    # 2b. 多波次字段：缺省补 batch / 1.5，非法值拒绝
+    bare = _level("wave_bare")
+    bare["extra_waves"] = [{
+        "nodes": [{"id": "m9", "kind": "MINION", "p": [0.5, 0.5],
+                   "name": "M9", "hp": 24}],
+        "edges": [],
+    }]
+    assert not validate_level(bare), validate_level(bare)
+    norm = normalize_level(bare)["extra_waves"][0]
+    assert norm["name"] == "WAVE 2"
+    assert abs(float(norm["wait"]) - 1.5) < 1e-9
+    assert norm["spawn"] == "batch"
+    assert "entrances" not in norm
+
+    bad = copy.deepcopy(bare)
+    bad["extra_waves"][0]["wait"] = 0.1
+    assert validate_level(bad), "wait < 0.2 应拒绝"
+    bad["extra_waves"][0]["wait"] = 1.5
+    bad["extra_waves"][0]["spawn"] = "onebyone"
+    assert validate_level(bad), "未知 spawn 应拒绝"
+    bad["extra_waves"][0]["spawn"] = "batch"
+    bad["extra_waves"][0]["entrances"] = [[2.0, 0.5]]
+    assert validate_level(bad), "越界出生口应拒绝"
+
+    # 2c. 编辑器：波次增删、切波、wait / spawn / 出生口
+    from tools.level_editor import LevelEditor
+    ed = LevelEditor()
+    ed.add_wave()
+    assert ed.wave_index == 0
+    assert ed.wave["name"] == "WAVE 2"
+    ed.begin_wave_input("wait")
+    ed.input_text = "0.5"
+    ed.commit_input()
+    ed.begin_wave_input("spawn")
+    ed.input_text = "sequence"
+    ed.commit_input()
+    assert ed.wave["wait"] == 0.5 and ed.wave["spawn"] == "sequence"
+    ed.add_node((0.4, 0.4))
+    ed.toggle_entrance_mode()
+    assert isinstance(ed.wave.get("entrances"), list)
+    before = len(ed.wave["entrances"])
+    ed.add_entrance((0.2, 0.9))
+    assert len(ed.wave["entrances"]) == before + 1
+    ed.duplicate_wave()
+    assert ed.wave_count() == 3
+    ed.delete_wave()
+    assert ed.wave_count() == 2
+    assert not validate_level(ed.level), validate_level(ed.level)
+    pygame.quit()
 
     # 3. 商店型关卡：type / shards 可保存与加载
     shop = {

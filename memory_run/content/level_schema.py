@@ -19,6 +19,14 @@
 （``KEEP_ENEMIES``）加 ``ROOT``。节点/关卡上的额外字段（``boss``、
 ``barrier``、``partner``、``extra_waves`` 等）在归一化时原样保留。
 
+关卡级字段 ``type`` 决定这关怎么用：
+
+- ``"battle"``（默认）：普通战斗关卡，必须有节点和 ROOT；
+- ``"shop"``：商店关卡，复用现有商店，``nodes`` / ``edges`` 可以是空的，
+  也不要求 ROOT；``pool`` 选商店池（可选，缺省沿用 ``card_pool()``），
+  ``shards`` 是进入商店时的初始碎片（默认 0）；
+- ``"event"``：名字预留给后续版本，当前校验会拒绝。
+
 敌人默认 HP 以 ``memory_run/battle/constants.py`` 的 ``ENEMY_HP`` 为准
 （旧版本里叫 ``DEFAULT_HP``，这里两个名字都认）。content 层按分层规则
 不能静态 import battle，所以这里用 importlib 惰性读取，读不到时退回
@@ -47,6 +55,11 @@ KEEP_ENEMIES = (
 
 VALID_KINDS = (ROOT_KIND,) + KEEP_ENEMIES
 EDGE_TYPES = ("STRONG", "WEAK")
+
+# 关卡类型：battle 是默认的战斗关，shop 是商店关；event 只预留名字。
+DEFAULT_LEVEL_TYPE = "battle"
+SUPPORTED_LEVEL_TYPES = ("battle", "shop")
+LEVEL_TYPES = SUPPORTED_LEVEL_TYPES + ("event",)
 
 DEFAULT_CODE = "custom_01"
 
@@ -83,6 +96,23 @@ def _is_point(p):
             and _is_number(p[0]) and _is_number(p[1])
             and 0.0 <= float(p[0]) <= 1.0
             and 0.0 <= float(p[1]) <= 1.0)
+
+
+def _level_type(value):
+    """把 ``type`` 归一到小写；缺省返回 battle；非法值返回 None。
+
+    ``"event"`` 会原样返回：名字已预留，但校验层目前仍会拒绝。
+    """
+    if value is None:
+        return DEFAULT_LEVEL_TYPE
+    if not isinstance(value, str):
+        return None
+    text = value.strip().lower()
+    if not text:
+        return DEFAULT_LEVEL_TYPE
+    if text in LEVEL_TYPES:
+        return text
+    return None
 
 
 def _hp_table():
@@ -158,12 +188,37 @@ def validate_level(data):
     if "boss" in data and not isinstance(data.get("boss"), bool):
         errors.append("boss 必须是布尔值")
 
+    # ------------------------------------------------------------ 类型 / 商店字段
+    level_type = _level_type(data.get("type"))
+    if level_type is None:
+        errors.append("type 非法: %r（允许 battle / shop）"
+                      % (data.get("type"),))
+        level_type = DEFAULT_LEVEL_TYPE
+    elif level_type == "event":
+        errors.append("type 'event' 暂未支持（字段已预留，等后续版本）")
+    is_shop = level_type == "shop"
+
+    pool = data.get("pool")
+    if pool is not None and (not isinstance(pool, str) or not pool.strip()):
+        errors.append("pool 必须是非空字符串")
+
+    shards = data.get("shards", 0)
+    if shards is None:
+        shards = 0
+    if (not _is_number(shards) or float(shards) < 0
+            or not float(shards).is_integer()):
+        errors.append("shards 必须是 >=0 的整数")
+
     # ------------------------------------------------------------ 节点
     nodes = data.get("nodes")
     ids = {}
-    if not isinstance(nodes, list) or not nodes:
-        errors.append("nodes 必须是非空数组")
+    if nodes is None and is_shop:
         nodes = []
+    if not isinstance(nodes, list):
+        errors.append("nodes 必须是数组")
+        nodes = []
+    elif not nodes and not is_shop:
+        errors.append("nodes 必须是非空数组")
     else:
         for i, spec in enumerate(nodes):
             where = "nodes[%d]" % i
@@ -191,8 +246,9 @@ def validate_level(data):
             if hp is not None and (not _is_number(hp) or hp <= 0):
                 errors.append("%s.hp 必须是正数" % where)
 
-        if not any(isinstance(s, dict) and s.get("kind") == ROOT_KIND
-                   for s in nodes):
+        if not is_shop and not any(
+                isinstance(s, dict) and s.get("kind") == ROOT_KIND
+                for s in nodes):
             errors.append("至少需要一个 ROOT 节点")
 
     # ------------------------------------------------------------ 边
@@ -236,6 +292,8 @@ def validate_level(data):
     if not isinstance(waves, list):
         errors.append("extra_waves 必须是数组")
         waves = []
+    elif is_shop and waves:
+        errors.append("商店关卡不支持 extra_waves")
     for wi, wave in enumerate(waves):
         where = "extra_waves[%d]" % wi
         if not isinstance(wave, dict):
@@ -299,7 +357,7 @@ def validate_level(data):
 def normalize_level(data):
     """把关卡整理成统一形状，同时保留所有额外字段。
 
-    会补齐 code/title/cn/zone/danger/boss，把节点 ``p`` 变成
+    会补齐 code/title/cn/zone/danger/boss/type/shards，把节点 ``p`` 变成
     ``[x, y]`` 浮点、边变成 ``[a, b, "STRONG"]``，并给缺 HP 的敌人
     填上 ``node_hp(kind)``。非法输入是 ``validate_level`` 的职责，这里
     只做尽力而为的修补（如坐标越界会被夹回 0..1）。
@@ -322,6 +380,24 @@ def normalize_level(data):
     danger = out.get("danger", 1)
     out["danger"] = int(danger) if _is_number(danger) else 1
     out["boss"] = bool(out.get("boss", False))
+
+    level_type = _level_type(out.get("type"))
+    if level_type is None or level_type == "event":
+        level_type = DEFAULT_LEVEL_TYPE
+    out["type"] = level_type
+
+    pool = out.get("pool")
+    if isinstance(pool, str) and pool.strip():
+        out["pool"] = pool.strip()
+    else:
+        out.pop("pool", None)
+
+    shards = out.get("shards", 0)
+    if (_is_number(shards) and float(shards) >= 0
+            and float(shards).is_integer()):
+        out["shards"] = int(shards)
+    else:
+        out["shards"] = 0
 
     # ------------------------------------------------------------ 节点
     nodes = []
@@ -427,14 +503,21 @@ def normalize_level(data):
 
 # ---------------------------------------------------------------- 新建
 def new_level(code=DEFAULT_CODE, title=None, cn=None, zone=0, danger=1,
-              boss=False, **extra):
-    """新建一张只含 ROOT 的空白关卡。
+              boss=False, type=DEFAULT_LEVEL_TYPE, pool=None, shards=0,
+              **extra):
+    """新建一张空白关卡。
 
-    ``extra`` 里的关卡级字段（如 intro/hint/tips）会一并保留。
+    默认是只含 ROOT 的战斗关卡；``type="shop"`` 时建商店关卡，不生成
+    节点/边，并写入 ``pool`` / ``shards``。``extra`` 里的关卡级字段
+    （如 intro/hint/tips）会一并保留。
     """
     code = str(code or DEFAULT_CODE).strip() or DEFAULT_CODE
     title = str(title or "").strip() or code.upper()
     cn = str(cn or "").strip() or title
+
+    level_type = _level_type(type) or DEFAULT_LEVEL_TYPE
+    if level_type == "event":
+        level_type = DEFAULT_LEVEL_TYPE
 
     out = copy.deepcopy(extra)
     out.update({
@@ -444,15 +527,22 @@ def new_level(code=DEFAULT_CODE, title=None, cn=None, zone=0, danger=1,
         "zone": int(zone) if _is_number(zone) else 0,
         "danger": int(danger) if _is_number(danger) else 1,
         "boss": bool(boss),
-        "nodes": [{
+        "type": level_type,
+        "shards": int(shards) if (_is_number(shards) and float(shards) >= 0
+                                  and float(shards).is_integer()) else 0,
+        "nodes": [],
+        "edges": [],
+        "extra_waves": [],
+    })
+    if isinstance(pool, str) and pool.strip():
+        out["pool"] = pool.strip()
+    if level_type == "battle":
+        out["nodes"] = [{
             "id": "scope",
             "kind": ROOT_KIND,
             "p": [0.5, 0.08],
             "name": "SCOPE",
-        }],
-        "edges": [],
-        "extra_waves": [],
-    })
+        }]
     return out
 
 

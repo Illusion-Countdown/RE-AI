@@ -96,6 +96,62 @@ def main():
     assert loaded_shop["type"] == "shop"
     assert int(loaded_shop["shards"]) == 30
 
+    # 3b. 商店关卡可以没有节点/边，也不必是 ROOT
+    empty_shop = {
+        "code": "shop_empty",
+        "title": "SHOP EMPTY",
+        "cn": "空商店",
+        "type": "shop",
+        "pool": "zone_1",
+        "shards": 7,
+        "nodes": [],
+        "edges": [],
+    }
+    assert not validate_level(empty_shop), validate_level(empty_shop)
+    with tempfile.TemporaryDirectory() as folder:
+        path = save_level(empty_shop, Path(folder) / "shop_empty.json")
+        loaded_empty = load_level_file(path)
+    assert loaded_empty["type"] == "shop"
+    assert loaded_empty["pool"] == "zone_1"
+    assert loaded_empty["shards"] == 7
+    assert loaded_empty["nodes"] == [] and loaded_empty["edges"] == []
+
+    # 3c. battle 缺省 type、旧关卡兼容、非法字段拒绝
+    plain = _level("plain_battle")
+    assert plain["type"] == "battle"
+    legacy = _level("legacy")
+    legacy.pop("type")
+    assert normalize_level(legacy)["type"] == "battle"
+    assert normalize_level(legacy)["shards"] == 0
+    assert validate_level(dict(empty_shop, type="puzzle")), "unknown type should fail"
+    assert validate_level(dict(empty_shop, type="event")), "event 只预留名字"
+    assert validate_level(dict(empty_shop, shards=-1)), "negative shards should fail"
+    assert validate_level(dict(empty_shop, pool="")), "empty pool should fail"
+    assert validate_level(dict(empty_shop, extra_waves=[{"nodes": []}])), \
+        "shop should reject extra_waves"
+
+    # 3d. new_level 直接建商店关
+    built = new_level("shop_built", type="shop", pool="zone_2", shards=5)
+    assert built["type"] == "shop"
+    assert built["nodes"] == [] and built["edges"] == []
+    assert built["pool"] == "zone_2" and built["shards"] == 5
+    assert not validate_level(built), validate_level(built)
+
+    # 3e. 编辑器：切类型 / 改 pool / 改 shards
+    from tools.level_editor import LevelEditor
+    ed = LevelEditor()
+    ed.toggle_type()
+    assert ed.level["type"] == "shop"
+    ed.begin_input("pool")
+    ed.input_text = "zone_3"
+    ed.commit_input()
+    ed.begin_input("shards")
+    ed.input_text = "12"
+    ed.commit_input()
+    assert ed.level["pool"] == "zone_3" and ed.level["shards"] == 12
+    assert not validate_level(ed.level), validate_level(ed.level)
+    pygame.quit()
+
     # 4. App：选关点“开始”直接进商店，购买后 Esc 返回选关
     app = App(fullscreen=False, headless=True)
     app.levels = [shop]

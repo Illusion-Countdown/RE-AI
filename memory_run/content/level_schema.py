@@ -27,6 +27,11 @@
   ``shards`` 是进入商店时的初始碎片（默认 0）；
 - ``"event"``：名字预留给后续版本，当前校验会拒绝。
 
+后续波次 ``extra_waves`` 每波还有 ``name`` / ``wait`` / ``spawn`` /
+``entrances``：``wait`` 是清场后的等待秒数（>= 0.2，默认 1.5），
+``spawn`` 是 ``batch`` / ``sequence`` / ``group``，``entrances`` 是
+PLAY 归一化的出生口；缺省时运行时回退到节点 ``p``。
+
 敌人默认 HP 以 ``memory_run/battle/constants.py`` 的 ``ENEMY_HP`` 为准
 （旧版本里叫 ``DEFAULT_HP``，这里两个名字都认）。content 层按分层规则
 不能静态 import battle，所以这里用 importlib 惰性读取，读不到时退回
@@ -55,6 +60,12 @@ KEEP_ENEMIES = (
 
 VALID_KINDS = (ROOT_KIND,) + KEEP_ENEMIES
 EDGE_TYPES = ("STRONG", "WEAK")
+
+# 多波次字段（#137）：后续波次的刷新节拍与出生口。
+WAVE_SPAWN_MODES = ("batch", "sequence", "group")
+DEFAULT_WAVE_SPAWN = "batch"
+DEFAULT_WAVE_WAIT = 1.5
+MIN_WAVE_WAIT = 0.2
 
 # 关卡类型：battle 是默认的战斗关，shop 是商店关；event 只预留名字。
 DEFAULT_LEVEL_TYPE = "battle"
@@ -113,6 +124,11 @@ def _level_type(value):
     if text in LEVEL_TYPES:
         return text
     return None
+
+
+def _wave_default_name(index):
+    """``extra_waves[index]`` 在游戏里是第 index+2 波（第 1 波是关卡本体）。"""
+    return "WAVE %d" % (index + 2)
 
 
 def _hp_table():
@@ -299,6 +315,34 @@ def validate_level(data):
         if not isinstance(wave, dict):
             errors.append("%s 必须是对象" % where)
             continue
+
+        wname = wave.get("name")
+        if wname is not None and (not isinstance(wname, str) or not wname.strip()):
+            errors.append("%s.name 必须是非空字符串" % where)
+
+        wwait = wave.get("wait")
+        if wwait is not None and (not _is_number(wwait)
+                                  or float(wwait) < MIN_WAVE_WAIT):
+            errors.append("%s.wait 必须是 >= %.1f 的数字"
+                          % (where, MIN_WAVE_WAIT))
+
+        wspawn = wave.get("spawn")
+        if wspawn is not None and (
+                not isinstance(wspawn, str)
+                or wspawn.strip().lower() not in WAVE_SPAWN_MODES):
+            errors.append("%s.spawn 必须是 %s 之一"
+                          % (where, " / ".join(WAVE_SPAWN_MODES)))
+
+        wentr = wave.get("entrances")
+        if wentr is not None:
+            if not isinstance(wentr, list):
+                errors.append("%s.entrances 必须是数组" % where)
+            else:
+                for ei, pt in enumerate(wentr):
+                    if not _is_point(pt):
+                        errors.append("%s.entrances[%d] 必须是 0..1 坐标"
+                                      % (where, ei))
+
         wnodes = wave.get("nodes")
         wids = set()
         if not isinstance(wnodes, list) or not wnodes:
@@ -459,6 +503,34 @@ def normalize_level(data):
         if not isinstance(wave, dict):
             continue
         wout = copy.deepcopy(wave)
+        wout["name"] = (str(wout.get("name") or "").strip()
+                        or _wave_default_name(wi))
+
+        wwait = wout.get("wait", DEFAULT_WAVE_WAIT)
+        if not _is_number(wwait) or float(wwait) < MIN_WAVE_WAIT:
+            wwait = DEFAULT_WAVE_WAIT
+        wout["wait"] = (int(wwait) if float(wwait).is_integer()
+                        else float(wwait))
+
+        wspawn = wout.get("spawn", DEFAULT_WAVE_SPAWN)
+        if (not isinstance(wspawn, str)
+                or wspawn.strip().lower() not in WAVE_SPAWN_MODES):
+            wspawn = DEFAULT_WAVE_SPAWN
+        else:
+            wspawn = wspawn.strip().lower()
+        wout["spawn"] = wspawn
+
+        raw_entr = wout.get("entrances")
+        if isinstance(raw_entr, list):
+            entr = [[float(pt[0]), float(pt[1])]
+                    for pt in raw_entr if _is_point(pt)]
+            if entr:
+                wout["entrances"] = entr
+            else:
+                wout.pop("entrances", None)
+        else:
+            wout.pop("entrances", None)
+
         wnodes = []
         raw_wnodes = wave.get("nodes")
         for i, spec in enumerate(raw_wnodes if isinstance(raw_wnodes, list) else []):

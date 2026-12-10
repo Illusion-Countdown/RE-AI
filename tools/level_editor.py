@@ -22,9 +22,13 @@
     P              编辑商店池 pool（Enter 确认 / Esc 取消）
     S              编辑初始碎片 shards（Enter 确认 / Esc 取消）
     [ / ]          碎片 -10 / +10
+    , / .          上一波 / 下一波
+    O              出生口编辑模式（左键加、右键删）
+    W / M / R      编辑当前波次的 wait / spawn / name
     Esc            退出
 """
 import argparse
+import copy
 import math
 import os
 import sys
@@ -44,8 +48,9 @@ from memory_run.const import (
 )
 from memory_run.battle.constants import ENEMY_HP, ENEMY_COLORS
 from memory_run.content.level_schema import (
-    EDGE_TYPES, KEEP_ENEMIES, LEVEL_DIR, LevelError, load_level_file,
-    load_levels, new_level, node_hp, save_level, validate_level,
+    DEFAULT_WAVE_SPAWN, EDGE_TYPES, KEEP_ENEMIES, LEVEL_DIR, LevelError,
+    MIN_WAVE_WAIT, WAVE_SPAWN_MODES, load_level_file, load_levels, new_level,
+    node_hp, save_level, validate_level,
 )
 
 FPS = 60
@@ -79,12 +84,35 @@ class LevelEditor:
         self._next_id = 1
         self.input_field = None
         self.input_text = ""
+        self.wave_index = -1
+        self.entrance_mode = False
         self.level = new_level("custom_01", "CUSTOM 01", "自定义关卡 01")
         self._refresh_files()
         if path:
             self.load_path(Path(path))
         elif self.files:
             self.load_path(self.files[0])
+
+    # ------------------------------------------------------------ 波次视图
+    @property
+    def wave(self):
+        """当前编辑的后续波次 dict；第 1 波（关卡本体）返回 None。"""
+        if self.wave_index < 0:
+            return None
+        waves = self.level.get("extra_waves") or []
+        if self.wave_index >= len(waves):
+            return None
+        return waves[self.wave_index]
+
+    @property
+    def nodes(self):
+        wave = self.wave
+        return self.level["nodes"] if wave is None else wave.setdefault("nodes", [])
+
+    @property
+    def edges(self):
+        wave = self.wave
+        return self.level["edges"] if wave is None else wave.setdefault("edges", [])
 
     # ------------------------------------------------------------ 文件
     def _refresh_files(self):
@@ -100,6 +128,8 @@ class LevelEditor:
             return
         self.selected = None
         self.edge_start = None
+        self.wave_index = -1
+        self.entrance_mode = False
         self._sync_next_id()
         self.status = "loaded " + Path(path).name
 
@@ -139,6 +169,8 @@ class LevelEditor:
         self.edge_start = None
         self.input_field = None
         self.input_text = ""
+        self.wave_index = -1
+        self.entrance_mode = False
         self._sync_next_id()
         self.status = "new %s level" % level_type
 
@@ -167,6 +199,15 @@ class LevelEditor:
         self.input_field = field
         self.status = "edit %s：Enter 确认 / Esc 取消" % field
 
+    def begin_wave_input(self, field):
+        """开始编辑当前波次的 name / wait / spawn。"""
+        if self.wave is None:
+            self.status = "先切到后续波次再编辑 " + field
+            return
+        self.input_text = str(self.wave.get(field, ""))
+        self.input_field = field
+        self.status = "edit wave.%s：Enter 确认 / Esc 取消" % field
+
     def commit_input(self):
         if self.input_field == "pool":
             text = self.input_text.strip()
@@ -183,6 +224,37 @@ class LevelEditor:
                 return
             self.level["shards"] = int(text)
             self.status = "shards %d" % int(text)
+        elif self.input_field in ("name", "wait", "spawn"):
+            if self.wave is None:
+                self.input_field = None
+                self.input_text = ""
+                return
+            text = self.input_text.strip()
+            if self.input_field == "name":
+                if not text:
+                    self.status = "name 不能为空"
+                    return
+                self.wave["name"] = text
+                self.status = "name " + text
+            elif self.input_field == "wait":
+                try:
+                    value = float(text)
+                except ValueError:
+                    self.status = "wait 需要数字"
+                    return
+                if value < MIN_WAVE_WAIT:
+                    self.status = "wait 必须 >= %.1f" % MIN_WAVE_WAIT
+                    return
+                self.wave["wait"] = int(value) if value.is_integer() else value
+                self.status = "wait %s" % self.wave["wait"]
+            else:
+                mode = text.lower()
+                if mode not in WAVE_SPAWN_MODES:
+                    self.status = ("spawn 只能是 "
+                                   + " / ".join(WAVE_SPAWN_MODES))
+                    return
+                self.wave["spawn"] = mode
+                self.status = "spawn " + mode
         self.input_field = None
         self.input_text = ""
 
@@ -196,11 +268,131 @@ class LevelEditor:
 
     def _sync_next_id(self):
         nums = []
-        for n in self.level.get("nodes", []):
+        for n in self.nodes:
             nid = str(n.get("id", ""))
             if nid.startswith("n") and nid[1:].isdigit():
                 nums.append(int(nid[1:]))
         self._next_id = max(nums + [0]) + 1
+
+    # ------------------------------------------------------------ 波次操作
+    def wave_count(self):
+        return 1 + len(self.level.get("extra_waves") or [])
+
+    def wave_label(self, index):
+        if index < 0:
+            return "WAVE 1 · base"
+        waves = self.level.get("extra_waves") or []
+        if 0 <= index < len(waves):
+            return str(waves[index].get("name") or ("WAVE %d" % (index + 2)))
+        return "?"
+
+    def select_wave(self, index):
+        index = max(-1, min(index, self.wave_count() - 1))
+        if index == self.wave_index:
+            return
+        self.wave_index = index
+        self.selected = None
+        self.edge_start = None
+        self.dragging = False
+        self.entrance_mode = False
+        self._sync_next_id()
+        self.status = "edit " + self.wave_label(index)
+
+    def add_wave(self):
+        if self.level.get("type") == "shop":
+            self.status = "商店关卡没有波次"
+            return
+        waves = self.level.setdefault("extra_waves", [])
+        number = len(waves) + 2
+        node = {"id": "w%d_1" % number, "kind": "MINION", "p": [0.5, 0.5],
+                "name": "MINION.%02d" % number, "hp": node_hp("MINION")}
+        waves.append({
+            "name": "WAVE %d" % number,
+            "wait": 1.5,
+            "spawn": DEFAULT_WAVE_SPAWN,
+            "nodes": [node],
+            "edges": [],
+        })
+        self.wave_index = len(waves) - 1
+        self.selected = None
+        self.edge_start = None
+        self._sync_next_id()
+        self.status = "added " + self.wave_label(self.wave_index)
+
+    def duplicate_wave(self):
+        if self.wave_index < 0:
+            self.status = "先切到后续波次再复制"
+            return
+        waves = self.level.setdefault("extra_waves", [])
+        clone = copy.deepcopy(self.wave)
+        number = len(waves) + 2
+        clone["name"] = "WAVE %d" % number
+        waves.append(clone)
+        self.wave_index = len(waves) - 1
+        self.selected = None
+        self.edge_start = None
+        self._sync_next_id()
+        self.status = "duplicated " + self.wave_label(self.wave_index)
+
+    def delete_wave(self):
+        if self.wave_index < 0:
+            self.status = "第 1 波是关卡本体，不能删除"
+            return
+        waves = self.level.get("extra_waves") or []
+        del waves[self.wave_index]
+        self.wave_index = min(self.wave_index, len(waves) - 1)
+        self.selected = None
+        self.edge_start = None
+        self.entrance_mode = False
+        self._sync_next_id()
+        self.status = "wave deleted"
+
+    # ------------------------------------------------------------ 出生口
+    def _entrances(self):
+        """当前波次的出生口；没有显式配置时回退到节点 p。"""
+        wave = self.wave
+        if wave is None:
+            return []
+        entrances = wave.get("entrances")
+        if isinstance(entrances, list):
+            return entrances
+        return [[float(n["p"][0]), float(n["p"][1])]
+                for n in wave.get("nodes", [])]
+
+    def toggle_entrance_mode(self):
+        if self.wave is None:
+            self.status = "第 1 波没有出生口，先切到后续波次"
+            return
+        self.entrance_mode = not self.entrance_mode
+        if self.entrance_mode and not isinstance(self.wave.get("entrances"), list):
+            self.wave["entrances"] = [
+                [float(n["p"][0]), float(n["p"][1])]
+                for n in self.wave.get("nodes", [])]
+        self.status = "entrance mode %s" % ("on" if self.entrance_mode else "off")
+
+    def add_entrance(self, p):
+        if self.wave is None:
+            return
+        entrances = self.wave.setdefault("entrances", [])
+        entrances.append([float(p[0]), float(p[1])])
+        self.status = "entrance +"
+
+    def remove_entrance_at(self, pos, radius=24):
+        if self.wave is None:
+            return
+        entrances = self.wave.get("entrances")
+        if not isinstance(entrances, list):
+            return
+        best, best_d = None, radius
+        for i, pt in enumerate(entrances):
+            cx = int(PLAY.x + pt[0] * PLAY.w)
+            cy = int(PLAY.y + pt[1] * PLAY.h)
+            d = vdist(pos[0], pos[1], cx, cy)
+            if d < best_d:
+                best, best_d = i, d
+        if best is not None:
+            entrances.pop(best)
+            self.status = "entrance -"
 
     # ------------------------------------------------------------ 坐标
     def _screen_center(self, node):
@@ -215,7 +407,7 @@ class LevelEditor:
     def _node_at(self, pos):
         best = None
         best_d = 30
-        for n in self.level["nodes"]:
+        for n in self.nodes:
             d = vdist(pos[0], pos[1], *self._screen_center(n))
             if d < best_d:
                 best, best_d = n, d
@@ -224,8 +416,8 @@ class LevelEditor:
     def _edge_at(self, pos):
         best = None
         best_d = 10
-        by_id = {n["id"]: n for n in self.level["nodes"]}
-        for i, (a, b, kind) in enumerate(self.level["edges"]):
+        by_id = {n["id"]: n for n in self.nodes}
+        for i, (a, b, kind) in enumerate(self.edges):
             if a not in by_id or b not in by_id:
                 continue
             p1 = self._screen_center(by_id[a])
@@ -251,7 +443,7 @@ class LevelEditor:
                 node["hp"] = node_hp(self.kind)
             if self.kind == "WARD":
                 node["barrier"] = True
-            self.level["nodes"].append(node)
+            self.nodes.append(node)
         self.status = "placed %d x %s" % (self.count, self.kind)
 
     def delete_node(self, node):
@@ -259,15 +451,14 @@ class LevelEditor:
             self.status = "ROOT cannot be deleted"
             return
         nid = node["id"]
-        self.level["nodes"] = [n for n in self.level["nodes"] if n["id"] != nid]
-        self.level["edges"] = [e for e in self.level["edges"]
-                               if e[0] != nid and e[1] != nid]
+        self.nodes[:] = [n for n in self.nodes if n["id"] != nid]
+        self.edges[:] = [e for e in self.edges if e[0] != nid and e[1] != nid]
         if self.selected is node:
             self.selected = None
 
     def delete_edge(self, idx):
-        if idx is not None and 0 <= idx < len(self.level["edges"]):
-            self.level["edges"].pop(idx)
+        if idx is not None and 0 <= idx < len(self.edges):
+            self.edges.pop(idx)
             self.status = "edge deleted"
 
     def add_edge(self, a, b):
@@ -277,11 +468,11 @@ class LevelEditor:
         if a["kind"] == "ROOT" and b["kind"] == "ROOT":
             self.status = "ROOT-ROOT rejected"
             return
-        for x, y, _k in self.level["edges"]:
+        for x, y, _k in self.edges:
             if (x, y) == (a["id"], b["id"]):
                 self.status = "duplicate edge rejected"
                 return
-        self.level["edges"].append([a["id"], b["id"], self.edge_kind])
+        self.edges.append([a["id"], b["id"], self.edge_kind])
         self.status = "edge %s %s -> %s" % (self.edge_kind, a["id"], b["id"])
 
     # ------------------------------------------------------------ 输入
@@ -328,6 +519,18 @@ class LevelEditor:
                 self.adjust_shards(-10)
             elif ev.key == pygame.K_RIGHTBRACKET:
                 self.adjust_shards(10)
+            elif ev.key == pygame.K_COMMA:
+                self.select_wave(self.wave_index - 1)
+            elif ev.key == pygame.K_PERIOD:
+                self.select_wave(self.wave_index + 1)
+            elif ev.key == pygame.K_o:
+                self.toggle_entrance_mode()
+            elif ev.key == pygame.K_w:
+                self.begin_wave_input("wait")
+            elif ev.key == pygame.K_m:
+                self.begin_wave_input("spawn")
+            elif ev.key == pygame.K_r:
+                self.begin_wave_input("name")
             elif ev.key == pygame.K_f:
                 self.load_next()
             elif ev.key == pygame.K_s and (mods & pygame.KMOD_CTRL):
@@ -341,6 +544,12 @@ class LevelEditor:
                 self.status = "kind " + self.kind
             return True
         if ev.type == pygame.MOUSEBUTTONDOWN:
+            if self.entrance_mode:
+                if ev.button == 1 and CANVAS.collidepoint(ev.pos):
+                    self.add_entrance(self._canvas_pos(ev.pos))
+                elif ev.button == 3:
+                    self.remove_entrance_at(ev.pos)
+                return True
             if ev.button == 3:
                 n = self._node_at(ev.pos)
                 if n:
@@ -422,7 +631,24 @@ class LevelEditor:
         if self._type_rows()["shards"].collidepoint(pos):
             self.begin_input("shards")
             return True
+        # 波次列表与操作
+        for i in range(min(self.wave_count(), 8)):
+            if pygame.Rect(14, 1012 + i * 26, 280, 22).collidepoint(pos):
+                self.select_wave(i - 1)
+                return True
+        for key, r in self._wave_buttons().items():
+            if r.collidepoint(pos):
+                {"add": self.add_wave, "dup": self.duplicate_wave,
+                 "del": self.delete_wave}[key]()
+                return True
         return False
+
+    def _wave_buttons(self):
+        return {
+            "add": pygame.Rect(14, 1250, 84, 26),
+            "dup": pygame.Rect(104, 1250, 84, 26),
+            "del": pygame.Rect(194, 1250, 84, 26),
+        }
 
     def _type_rows(self):
         return {
@@ -458,15 +684,15 @@ class LevelEditor:
             pygame.draw.line(s, (13, 18, 25), (0, y), (W, y), 1)
         pygame.draw.rect(s, (48, 64, 82), PLAY, 1)
         is_shop = self.level.get("type") == "shop"
-        draw_nodes = [] if is_shop else self.level["nodes"]
-        draw_edges = [] if is_shop else self.level["edges"]
+        draw_nodes = [] if is_shop else self.nodes
+        draw_edges = [] if is_shop else self.edges
         if is_shop:
             blit_text(s, "SHOP LEVEL", (PLAY.centerx, PLAY.centery - 30), 44,
                       dim(CYAN, 0.45), bold=True, anchor="center")
             blit_text(s, "商店关卡不加载地图  //  T 切回战斗",
                       (PLAY.centerx, PLAY.centery + 30), 16, DIM2,
                       mono=True, anchor="center")
-        by_id = {n["id"]: n for n in self.level["nodes"]}
+        by_id = {n["id"]: n for n in draw_nodes}
         for a, b, kind in draw_edges:
             if a not in by_id or b not in by_id:
                 continue
@@ -495,6 +721,13 @@ class LevelEditor:
             blit_text(s, n["id"], (x, y + 20), 9, DIM2, mono=True, anchor="center")
             if n.get("boss"):
                 blit_text(s, "BOSS", (x, y - 24), 8, GOLD, mono=True, anchor="center")
+        if not is_shop and self.wave is not None:
+            for i, pt in enumerate(self._entrances()):
+                cx = int(PLAY.x + pt[0] * PLAY.w)
+                cy = int(PLAY.y + pt[1] * PLAY.h)
+                pygame.draw.circle(s, GOLD, (cx, cy), 16, 2)
+                blit_text(s, "E%d" % (i + 1), (cx, cy - 24), 9, GOLD,
+                          mono=True, anchor="center")
         if self.edge_mode and self.edge_start:
             p1 = self._screen_center(self.edge_start)
             p2 = pygame.mouse.get_pos()
@@ -507,10 +740,16 @@ class LevelEditor:
             info = "SHOP  |  pool %s  |  shards %d" % (
                 self.level.get("pool") or "<default>",
                 int(self.level.get("shards", 0) or 0))
+        elif self.wave is not None:
+            info = "%s  |  wait %s  |  spawn %s  |  entrances %d" % (
+                self.wave_label(self.wave_index),
+                self.wave.get("wait", 1.5),
+                self.wave.get("spawn", DEFAULT_WAVE_SPAWN),
+                len(self._entrances()))
         else:
             info = "%s  |  %d nodes  |  %d edges" % (
-                self.level.get("title", ""), len(self.level["nodes"]),
-                len(self.level["edges"]))
+                self.level.get("title", ""), len(self.nodes),
+                len(self.edges))
         blit_text(s, info, (PANEL_W + 18, 42), 11, DIM, mono=True)
 
     def _draw_panel(self, s):
@@ -572,6 +811,30 @@ class LevelEditor:
                       mono=True)
             blit_text(s, "Enter confirm / Esc cancel", (14, 966), 9, DIM2,
                       mono=True)
+
+        # 波次列表
+        blit_text(s, "WAVES   [,] prev   [.] next", (14, 984), 10, DIM,
+                  mono=True)
+        for i in range(min(self.wave_count(), 8)):
+            r = pygame.Rect(14, 1012 + i * 26, 280, 22)
+            on = (i - 1) == self.wave_index
+            if on:
+                pygame.draw.rect(s, (20, 34, 44), r, border_radius=3)
+            label = "WAVE 1 · base" if i == 0 else self.wave_label(i - 1)
+            blit_text(s, label, (r.x + 6, r.y + 4), 10,
+                      CYAN if on else DIM2, mono=True)
+        if self.wave is not None:
+            blit_text(s, "W wait %s   M spawn %s   O entrances" % (
+                self.wave.get("wait", 1.5),
+                self.wave.get("spawn", DEFAULT_WAVE_SPAWN)),
+                (14, 1222), 9, GOLD if self.entrance_mode else DIM, mono=True)
+            blit_text(s, "R rename current wave", (14, 1240), 9, DIM2,
+                      mono=True)
+        for key, r in self._wave_buttons().items():
+            pygame.draw.rect(s, (14, 20, 28), r, border_radius=4)
+            pygame.draw.rect(s, DIM2, r, 1, border_radius=4)
+            label = {"add": "ADD", "dup": "DUP", "del": "DEL"}[key]
+            blit_text(s, label, r.center, 9, WHITE, mono=True, anchor="center")
 
     def _draw_status(self, s):
         panel(s, pygame.Rect(PANEL_W, H - 42, W - PANEL_W, 28), (10, 14, 20),

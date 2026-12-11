@@ -16,8 +16,8 @@ from memory_run.const import (
 from memory_run.battle.constants import ENEMY_HP, ENEMY_COLORS
 from memory_run.ui import layout as L
 from memory_run.content.level_schema import (
-    EDGE_TYPES, KEEP_ENEMIES, LevelError, ROOT_KIND, new_level,
-    node_hp, save_level, validate_level,
+    EDGE_TYPES, KEEP_ENEMIES, LevelError, ROOT_KIND, load_levels,
+    new_level, node_hp, save_level, validate_level,
 )
 
 
@@ -42,6 +42,7 @@ class LevelEditorScene:
         self.status = "选择敌人 → 点击战场放置；E 打开背包"
         self.done = False
         self.reload = False
+        self._levels_cache = None
         self._next_id = 1
         self._sync_next_id()
 
@@ -71,6 +72,29 @@ class LevelEditorScene:
         self.selected = None
         self.edge_start = None
         self.status = "新增波次 %d" % self._wave_count()
+
+    def _copy_wave(self):
+        src = self._wave()
+        dst = {"nodes": [], "edges": [],
+               "wait": float(src.get("wait", 1.5))}
+        mapping = {}
+        for node in src.get("nodes", []):
+            new = copy.deepcopy(node)
+            nid = "n%d" % self._next_id
+            self._next_id += 1
+            new["id"] = nid
+            mapping[node.get("id")] = nid
+            dst["nodes"].append(new)
+        for edge in src.get("edges", []):
+            a, b, kind = edge[0], edge[1], edge[2]
+            if a in mapping and b in mapping:
+                dst["edges"].append([mapping[a], mapping[b], kind])
+        self.level.setdefault("extra_waves", []).append(dst)
+        self.wave_index = self._wave_count() - 1
+        self.selected = None
+        self.edge_start = None
+        self.status = "复制到第 %d 波（%d 个节点）" % (
+            self.wave_index + 1, len(dst["nodes"]))
 
     def _delete_wave(self):
         if self.wave_index <= 0:
@@ -194,13 +218,82 @@ class LevelEditorScene:
         errors = validate_level(self.level)
         if errors:
             self.status = "保存失败: " + "；".join(errors[:2])
-            return
+            return False
         try:
             path = save_level(self.level)
         except LevelError as exc:
             self.status = str(exc)
-            return
+            return False
         self.status = "已保存 " + path.name
+        self.reload = True
+        return True
+
+    # ------------------------------------------------------------ 多关卡
+    def _level_codes(self):
+        if self._levels_cache is None:
+            try:
+                self._levels_cache = [lv.get("code", "?")
+                                      for lv in load_levels()]
+            except Exception:
+                self._levels_cache = [self.level.get("code", "?")]
+        return self._levels_cache
+
+    def _level_pos(self):
+        codes = self._level_codes()
+        code = self.level.get("code")
+        pos = codes.index(code) + 1 if code in codes else 0
+        return pos, len(codes)
+
+    def _load_level(self, lv, status=None):
+        self.level = copy.deepcopy(lv)
+        self.level.setdefault("extra_waves", [])
+        self.wave_index = 0
+        self.selected = None
+        self.edge_start = None
+        self.dragging = False
+        self.mode = "place"
+        self._sync_next_id()
+        if status:
+            self.status = status
+
+    def _new_level(self):
+        codes = set(self._level_codes())
+        n = 1
+        while ("custom_%02d" % n) in codes:
+            n += 1
+        if not self._save():
+            self.status = "新建已取消：当前关卡保存失败"
+            return
+        code = "custom_%02d" % n
+        lv = new_level(code=code, title="CUSTOM %02d" % n,
+                       cn="自定义关卡 %02d" % n)
+        try:
+            save_level(lv)
+        except LevelError as exc:
+            self.status = "新建失败: " + str(exc)
+            return
+        self._levels_cache = None
+        self._load_level(lv, "新建 %s（已保存）" % code)
+        self.reload = True
+
+    def _switch_level(self):
+        if not self._save():
+            self.status = "切换已取消：当前关卡保存失败"
+            return
+        try:
+            levels = load_levels()
+        except Exception as exc:
+            self.status = "切换失败: %s" % exc
+            return
+        if not levels:
+            self.status = "没有其它关卡"
+            return
+        codes = [lv.get("code") for lv in levels]
+        cur = self.level.get("code")
+        i = codes.index(cur) if cur in codes else -1
+        nxt = levels[(i + 1) % len(levels)]
+        self._levels_cache = codes
+        self._load_level(nxt, "切换到 %s" % nxt.get("code"))
         self.reload = True
 
     # ------------------------------------------------------------ 输入
@@ -215,6 +308,8 @@ class LevelEditorScene:
             "wave_add": L.rect(1006, 14, 76, 36),
             "wave_del": L.rect(1086, 14, 76, 36),
             "back": L.rect(1166, 14, 100, 36),
+            "new": L.rect(1470, 14, 96, 36),
+            "switch": L.rect(1576, 14, 96, 36),
         }
 
     def handle(self, ev):
@@ -232,6 +327,9 @@ class LevelEditorScene:
                 self.mode = "link" if self.mode == "place" else "place"
                 self.edge_start = None
                 self.status = "模式: " + ("连边" if self.mode == "link" else "放置")
+                return True
+            if ev.key == pygame.K_c:
+                self._copy_wave()
                 return True
             if ev.key == pygame.K_r:
                 self.edge_kind = "WEAK" if self.edge_kind == "STRONG" else "STRONG"
@@ -302,6 +400,10 @@ class LevelEditorScene:
                         self._add_wave()
                     elif key == "wave_del":
                         self._delete_wave()
+                    elif key == "new":
+                        self._new_level()
+                    elif key == "switch":
+                        self._switch_level()
                     elif key == "back":
                         self.done = True
                         return False
@@ -430,8 +532,13 @@ class LevelEditorScene:
     def _draw_top(self, s):
         panel(s, pygame.Rect(0, 0, W, L.sy(64)), (8, 12, 18), (40, 56, 70), 0,
               alpha=235)
-        blit_text(s, "关卡编辑  //  " + self.level.get("code", "?"),
-                  (L.sx(20), L.sy(18)), L.ss(17), WHITE, bold=True)
+        pos, total = self._level_pos()
+        head = "关卡编辑  //  " + self.level.get("code", "?")
+        if total and pos:
+            head += "  (%d/%d)" % (pos, total)
+        if str(self.level.get("type") or "battle").lower() == "shop":
+            head += "  · SHOP"
+        blit_text(s, head, (L.sx(20), L.sy(18)), L.ss(17), WHITE, bold=True)
         blit_text(s, self.level.get("cn", ""), (L.sx(20), L.sy(42)), L.ss(10),
                   DIM2)
         labels = {
@@ -441,6 +548,7 @@ class LevelEditorScene:
             "wave_prev": "<", "wave_next": ">",
             "wave_add": "+波", "wave_del": "-波",
             "back": "返回 Esc",
+            "new": "新建", "switch": "切换",
         }
         for key, r in self._button_rects().items():
             pygame.draw.rect(s, (12, 18, 26), r, border_radius=L.ss(4))
@@ -449,14 +557,18 @@ class LevelEditorScene:
             blit_text(s, labels[key], r.center,
                       L.ss(9) if key.startswith("wave") else L.ss(10),
                       WHITE, mono=True, anchor="center")
-        blit_text(s, "WAVE %d/%d  [ ]" % (self.wave_index + 1,
-                                          self._wave_count()),
-                  (L.sx(1280), L.sy(16)), L.ss(11), AMBER, mono=True)
+        wavetxt = "WAVE %d/%d" % (self.wave_index + 1,
+                                    self._wave_count())
+        if self.wave_index > 0:
+            wavetxt += "  WAIT %.1fs" % float(
+                self._wave().get("wait", 1.5))
+        blit_text(s, wavetxt, (L.sx(1280), L.sy(16)), L.ss(11),
+                  AMBER, mono=True)
 
     def _draw_hotbar(self, s):
         panel(s, pygame.Rect(0, H - L.sy(112), W, L.sy(112)), (7, 10, 15),
               (36, 48, 62), 0, alpha=240)
-        blit_text(s, "快捷栏  1-9 选择  ·  E 背包  ·  左键放置  ·  右键删除  ·  Tab 连边",
+        blit_text(s, "快捷栏  1-9 选择  ·  E 背包  ·  左键放置  ·  右键删除  ·  Tab 连边  ·  C 复制上一波",
                   (L.sx(24), H - L.sy(132)), L.ss(10), DIM2, mono=True)
         for i, kind in enumerate(self.hotbar):
             r = self._hotbar_rect(i)

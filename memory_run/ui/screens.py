@@ -204,9 +204,16 @@ def draw_level_select(screen, levels, selected, t=0.0):
                   WHITE if on else DIM, bold=True)
         blit_text(screen, level.get("title", ""),
                   (r.x + L.sx(180), r.y + L.sy(53)), L.ss(13), DIM2, mono=True)
-        blit_text(screen, f"{len(level.get('nodes', []))} NODES",
-                  (r.right - L.sx(24), r.y + L.sy(19)), L.ss(12), DIM,
-                  mono=True, anchor="topright")
+        lv_type = str(level.get("type") or "battle").lower()
+        waves = 1 + len(level.get("extra_waves") or [])
+        if lv_type == "shop":
+            tail, tail_col = "SHOP", GOLD
+        elif waves > 1:
+            tail, tail_col = "%d WAVES" % waves, DIM
+        else:
+            tail, tail_col = "%d NODES" % len(level.get("nodes", [])), DIM
+        blit_text(screen, tail, (r.right - L.sx(24), r.y + L.sy(19)),
+                  L.ss(12), tail_col, mono=True, anchor="topright")
         buttons[i] = r
         y += L.sy(110)
     if not levels:
@@ -471,23 +478,25 @@ def draw_reward(screen, run, result, options, mode="card"):
     return out
 
 
-def draw_shop(screen, run, items):
+def draw_shop(screen, run, items, title="黑市",
+              back_label="返回  ESC",
+              subtitle="当前商店只卖手牌；修复请回整备。"):
     screen.fill((9, 8, 6))
     draw_title_bg(screen, 0.7)
     frame = pygame.Rect(L.sx(58), L.sy(58), W - L.sx(115), H - L.sy(115))
     T.panel_block(screen, frame, (8, 7, 6, 232), T.UI_AMBER_L)
     T.txt_px(screen, "> BLACK MARKET // TERMINAL", (L.sx(94), L.sy(70)),
              L.ss(11), T.UI_AMBER_M)
-    blit_text(screen, "黑市", (L.sx(89), L.sy(98)), L.ss(48), GOLD, bold=True)
-    blit_text(screen, "当前商店只卖手牌；修复请回整备。", (L.sx(94), L.sy(168)),
-              L.ss(14), DIM)
+    blit_text(screen, title, (L.sx(89), L.sy(98)), L.ss(48), GOLD,
+              bold=True)
+    blit_text(screen, subtitle, (L.sx(94), L.sy(168)), L.ss(14), DIM)
     # 右上：碎片余额 + 返回
     T.txt_px(screen, "SHARDS", (L.sx(1500), L.sy(94)), L.ss(10),
              T.UI_AMBER_L, anchor="topright")
     blit_text(screen, str(run.shards), (L.sx(1500), L.sy(115)), L.ss(38), GOLD,
               bold=True, mono=True, anchor="topright")
     back = _tbutton(screen, (L.sx(1560), L.sy(101), L.sx(204), L.sy(48)),
-                    "返回  ESC", DIM, L.ss(16))
+                    back_label, DIM, L.ss(16))
     out = []
     for i, item in enumerate(items):
         r = pygame.Rect(L.sx(94) + (i % 3) * L.sx(576),

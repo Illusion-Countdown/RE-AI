@@ -2,6 +2,9 @@
 from .render_deps import *
 from memory_run.ui import theme as T
 
+# 视觉缩放：命中框仍按 GIRL_BATTLE_HEIGHT=205（A 的契约），这里只缩小显示
+CHAR_VISUAL_SCALE = 0.68
+
 class WorldMixin:
     def draw_world(self, surf, b, cam, mouse):
         ox, oy = cam
@@ -221,13 +224,14 @@ class WorldMixin:
         alpha = 255
         if b.iframe > 0:
             alpha = 110 + int(105 * (0.5 + 0.5 * math.sin(self.t * 34)))
-        draw_girl(surf, x, y + 2, GIRL_BATTLE_SCALE, col, girl["hair"], 0, self.t,
+        draw_girl(surf, x, y + 2, GIRL_BATTLE_SCALE * CHAR_VISUAL_SCALE, col,
+                  girl["hair"], 0, self.t,
                   gid=girl["id"], facing=facing, moving=moving, alpha=alpha,
                   pose=pose, pose_t=pose_t, once=once)
         # 头顶手牌球：左=上一张，中=当前选中，右=下一张
         order = b.hand_order()
         orbs = [order[2][1], order[0][1], order[1][1]]
-        spots = [(-68, -120), (0, -158), (68, -120)]
+        spots = [(-46, -82), (0, -107), (46, -82)]
         for i, (card, (dx, dy)) in enumerate(zip(orbs, spots)):
             oxp, oyp = x + dx, y + dy
             if card is None:

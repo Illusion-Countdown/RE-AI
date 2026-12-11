@@ -28,6 +28,17 @@ class WorldMixin:
             if not n.alive or n is b.player_node:
                 continue
             self.draw_node(surf, b, n, ox, oy, n is b.hover_node)
+        # SPLITTER 分裂残骸：灰色展示树，不进入 graph
+        debris = list(getattr(b, "split_debris", []))[-4:]
+        for i, d in enumerate(debris):
+            gx = float(d.get("x", 0.0)) + ox
+            gy = float(d.get("y", 0.0)) + oy
+            gen = int(d.get("gen", 0) or 0)
+            gr = 9 + (2 - gen) * 5
+            pts = [(gx, gy - gr), (gx + gr * 0.85, gy), (gx, gy + gr),
+                   (gx - gr * 0.85, gy)]
+            pygame.draw.polygon(surf, with_alpha((124, 124, 132),
+                                                 60 + i * 32), pts, 1)
         # 子弹
         for p in b.projectiles:
             x, y = p.x + ox, p.y + oy
@@ -284,9 +295,28 @@ class WorldMixin:
             self.shape_boss(surf, n, x, y, col, hover)
         elif n.kind == "QUANTIZER":
             self.shape_quant(surf, n, x, y, col, hover)
+        elif n.kind == "RUNNER":
+            self.shape_runner(surf, n, x, y, col, hover, b)
+        elif n.kind == "BRUTE":
+            self.shape_brute(surf, n, x, y, col, hover, b)
+        elif n.kind == "MARKSMAN":
+            self.shape_marksman(surf, n, x, y, col, hover, b, ox, oy)
+        elif n.kind == "SHORT":
+            self.shape_short(surf, n, x, y, col, hover, b)
+        elif n.kind == "SPLITTER":
+            self.shape_splitter(surf, n, x, y, col, hover, b)
+        elif n.kind == "GATE":
+            self.shape_gate(surf, n, x, y, col, hover, b)
+        elif n.kind == "LOH":
+            self.shape_loh(surf, n, x, y, col, hover, b)
         else:
             pygame.draw.circle(surf, dim(col, 0.3), (int(x), int(y)), n.r)
             pygame.draw.circle(surf, col, (int(x), int(y)), n.r, 2)
+        if n.kind in ("SPLITTER", "GATE", "LOH"):
+            mk = n.r * 0.95
+            mx, my = x + mk, y - mk
+            pygame.draw.polygon(surf, GOLD, [(mx, my - 6), (mx + 6, my),
+                                             (mx, my + 6), (mx - 6, my)], 1)
         # 状态环
         if n.born_anim > 0 and n.kind != "ROOT":
             k = 1.0 - n.born_anim / 0.45
@@ -524,3 +554,179 @@ class WorldMixin:
             pygame.draw.lines(surf, CYAN, False, pts, 2)
         if rc > 8:
             blit_text(surf, f"{rc}", (n.x + r + 8, n.y - 6), 10, CYAN, mono=True)
+
+    # ------------------------------------------------------------ v0.6 运行时敌人
+    def _aim_vec(self, n, b):
+        p = getattr(b, "player_node", None)
+        if p is None:
+            return 0.0, 1.0, 0.0
+        dx, dy = p.x - n.x, p.y - n.y
+        d = math.hypot(dx, dy) or 1.0
+        return dx / d, dy / d, d
+
+    def shape_runner(self, surf, n, x, y, col, hov, b=None):
+        """疾行体：箭头机体 + 突进前摇虚线 + 冲刺残影。"""
+        r = n.r * 0.95
+        ux, uy, _ = self._aim_vec(n, b)
+        ang = math.atan2(uy, ux)
+        pts = [(x + math.cos(ang) * r * 1.2, y + math.sin(ang) * r * 1.2),
+               (x + math.cos(ang + 2.5) * r, y + math.sin(ang + 2.5) * r),
+               (x + math.cos(ang - 2.5) * r, y + math.sin(ang - 2.5) * r)]
+        pygame.draw.polygon(surf, dim(col, 0.22), pts)
+        pygame.draw.polygon(surf, col, pts, 2)
+        pygame.draw.circle(surf, mix(col, WHITE, 0.55), (int(x), int(y)), 3)
+        wind = float(n.data.get("dash_windup", 0.0) or 0.0)
+        if wind > 0:
+            x0, y0 = x + ux * r * 1.25, y + uy * r * 1.25
+            for k in range(4):
+                a0 = 0.16 + k * 0.2
+                pygame.draw.line(surf, with_alpha(col, 130),
+                                 (x0 + ux * r * 5 * a0, y0 + uy * r * 5 * a0),
+                                 (x0 + ux * r * 5 * (a0 + 0.1),
+                                  y0 + uy * r * 5 * (a0 + 0.1)), 2)
+        if float(n.data.get("dash_t", 0.0) or 0.0) > 0:
+            for k in range(3):
+                back = r * (0.9 + k * 0.55)
+                pygame.draw.line(surf, with_alpha(col, 100 - k * 28),
+                                 (x - ux * back, y - uy * back),
+                                 (x - ux * (back + r * 0.9),
+                                  y - uy * (back + r * 0.9)), 2)
+
+    def shape_brute(self, surf, n, x, y, col, hov, b=None):
+        """重甲：六边形装甲 + 冲撞直线预警 + 撞墙硬直。"""
+        r = n.r * 1.05
+        hexa = [(x + math.cos(math.pi / 6 + k * math.tau / 6) * r,
+                 y + math.sin(math.pi / 6 + k * math.tau / 6) * r)
+                for k in range(6)]
+        pygame.draw.polygon(surf, dim(col, 0.22), hexa)
+        pygame.draw.polygon(surf, col, hexa, 3)
+        for dy in (-0.38, 0.38):
+            pygame.draw.line(surf, dim(col, 0.8),
+                             (x - r * 0.5, y + r * dy),
+                             (x + r * 0.5, y + r * dy), 3)
+        ux, uy, _ = self._aim_vec(n, b)
+        if float(n.data.get("charge_windup", 0.0) or 0.0) > 0:
+            length = r * 7
+            pygame.draw.line(surf, with_alpha(RED, 150),
+                             (x + ux * r, y + uy * r),
+                             (x + ux * length, y + uy * length), 3)
+            pygame.draw.circle(surf, with_alpha(RED, 190),
+                               (int(x + ux * length), int(y + uy * length)),
+                               9, 2)
+        if float(n.data.get("charge_t", 0.0) or 0.0) > 0:
+            for k in range(3):
+                back = r * (1.0 + k * 0.55)
+                pygame.draw.line(surf, with_alpha(col, 110 - k * 30),
+                                 (x - ux * back, y - uy * back),
+                                 (x - ux * (back + r), y - uy * (back + r)), 3)
+        stun = float(n.data.get("charge_stun", 0.0) or 0.0)
+        if stun > 0:
+            pygame.draw.arc(surf, AMBER,
+                            (x - r - 8, y - r - 8, (r + 8) * 2, (r + 8) * 2),
+                            0, math.tau * min(1.0, stun / 1.2), 3)
+            blit_text(surf, "STUN", (x, y - r - 22), 10, AMBER,
+                      anchor="midtop", mono=True)
+
+    def shape_marksman(self, surf, n, x, y, col, hov, b=None, ox=0, oy=0):
+        """狙击结构：菱形准星 + 瞄准线 + 终点十字。"""
+        r = n.r
+        pts = [(x, y - r * 1.15), (x + r * 1.1, y),
+               (x, y + r * 1.15), (x - r * 1.1, y)]
+        pygame.draw.polygon(surf, dim(col, 0.2), pts)
+        pygame.draw.polygon(surf, col, pts, 2)
+        pygame.draw.circle(surf, dim(col, 0.9), (int(x), int(y)),
+                           int(r * 0.42), 1)
+        pygame.draw.line(surf, dim(col, 0.9), (x - r * 0.6, y), (x + r * 0.6, y), 1)
+        pygame.draw.line(surf, dim(col, 0.9), (x, y - r * 0.6), (x, y + r * 0.6), 1)
+        if float(n.data.get("aim_t", 0.0) or 0.0) > 0:
+            ax = float(n.data.get("aim_x", n.x)) + ox
+            ay = float(n.data.get("aim_y", n.y)) + oy
+            pygame.draw.line(surf, with_alpha(RED, 120), (x, y), (ax, ay), 1)
+            pygame.draw.circle(surf, with_alpha(RED, 190), (int(ax), int(ay)),
+                               13, 2)
+            pygame.draw.line(surf, with_alpha(RED, 170), (ax - 19, ay),
+                             (ax + 19, ay), 1)
+            pygame.draw.line(surf, with_alpha(RED, 170), (ax, ay - 19),
+                             (ax, ay + 19), 1)
+
+    def shape_short(self, surf, n, x, y, col, hov, b=None):
+        """短路体：小圆 + 引信环，引信期间闪烁。"""
+        r = n.r
+        pygame.draw.circle(surf, dim(col, 0.22), (int(x), int(y)), int(r))
+        pygame.draw.circle(surf, col, (int(x), int(y)), int(r), 2)
+        for k in range(4):
+            a = k * math.tau / 4 + math.pi / 4
+            pygame.draw.line(surf, dim(col, 0.85),
+                             (x + math.cos(a) * r * 0.35,
+                              y + math.sin(a) * r * 0.35),
+                             (x + math.cos(a) * r * 0.9,
+                              y + math.sin(a) * r * 0.9), 1)
+        fuse = n.data.get("fuse")
+        if fuse is not None:
+            k = 1.0 - max(0.0, float(fuse)) / 0.25
+            pygame.draw.circle(surf, with_alpha(RED, 200), (int(x), int(y)),
+                               int(r + 7), 2)
+            pygame.draw.arc(surf, RED,
+                            (x - r - 10, y - r - 10, (r + 10) * 2, (r + 10) * 2),
+                            -math.pi / 2, -math.pi / 2 + math.tau * k, 3)
+            blit_text(surf, "!", (x, y - r - 26), 14, RED, anchor="midtop",
+                      mono=True)
+
+    def shape_splitter(self, surf, n, x, y, col, hov, b=None):
+        """精英分裂体：按 gen 层数递减的套叠菱形。"""
+        gen = int(n.data.get("split_gen", 0) or 0)
+        layers = max(1, 3 - gen)
+        for i in range(layers):
+            r = n.r * (1.0 - i * 0.26)
+            pts = [(x, y - r), (x + r * 0.9, y), (x, y + r), (x - r * 0.9, y)]
+            pygame.draw.polygon(surf, dim(col, 0.14 + i * 0.07), pts)
+            pygame.draw.polygon(surf, dim(col, 0.95 - i * 0.22), pts, 2)
+        pygame.draw.circle(surf, mix(col, WHITE, 0.6), (int(x), int(y)), 3)
+        blit_text(surf, "GEN%d" % gen, (x, y + n.r + 21), 10, dim(col, 0.9),
+                  anchor="midtop", mono=True)
+
+    def shape_gate(self, surf, n, x, y, col, hov, b=None):
+        """双锁：锁数 2/1/0 与减伤阶段视觉。"""
+        r = n.r
+        box = pygame.Rect(int(x - r), int(y - r), int(r * 2), int(r * 2))
+        pygame.draw.rect(surf, dim(col, 0.15), box, border_radius=4)
+        pygame.draw.rect(surf, col, box, 2, border_radius=4)
+        locks = 2
+        if b is not None and hasattr(b, "gate_lock_count"):
+            try:
+                locks = int(b.gate_lock_count(n))
+            except Exception:
+                locks = 2
+        for i, lx in enumerate((x - r * 0.42, x + r * 0.42)):
+            closed = i < locks
+            c = col if closed else DIM2
+            pygame.draw.rect(surf, c, (int(lx) - 6, int(y) - 9, 12, 18), 2)
+            if closed:
+                pygame.draw.arc(surf, c, (int(lx) - 9, int(y) - 15, 18, 16),
+                                0, math.pi, 2)
+        blit_text(surf, "LOCK %d/2" % locks, (x, y + r + 21), 10,
+                  col if locks else GREEN, anchor="midtop", mono=True)
+
+    def shape_loh(self, surf, n, x, y, col, hov, b=None):
+        """巨大堆块：pinned 标识 + 重弹/弹幕预警。"""
+        r = n.r
+        box = pygame.Rect(int(x - r), int(y - r * 0.85),
+                          int(r * 2), int(r * 1.7))
+        pygame.draw.rect(surf, dim(col, 0.13), box, border_radius=10)
+        pygame.draw.rect(surf, col, box, 3, border_radius=10)
+        for k in range(3):
+            pygame.draw.circle(surf, dim(col, 0.75),
+                               (int(x - 10 + k * 10), int(y)), 5, 1)
+        blit_text(surf, "PINNED", (x, y - r * 0.85 - 17), 11, col,
+                  anchor="midtop", mono=True)
+        wind = float(n.data.get("heavy_windup", 0.0) or 0.0)
+        if wind > 0:
+            k = 1.0 - min(1.0, wind / 0.9)
+            if n.data.get("loh_mode") == "burst":
+                rad = r * 1.5 + k * r * 3.0
+                pygame.draw.circle(surf, with_alpha(TEAL, 110),
+                                   (int(x), int(y)), int(rad), 2)
+            else:
+                ux, uy, _ = self._aim_vec(n, b)
+                pygame.draw.line(surf, with_alpha(TEAL, 150), (x, y),
+                                 (x + ux * r * 9, y + uy * r * 9), 3)

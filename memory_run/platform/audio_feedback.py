@@ -123,7 +123,17 @@ class BattleAudio:
         audio.play("link", 0.5)
 
     def _enemy_shot(self, p):
-        audio.play("write", 0.35)
+        kind = getattr(p.get("node"), "kind", "")
+        if kind == "MARKSMAN":
+            audio.play("corehit", 0.55)
+        elif kind == "GATE":
+            audio.play("warn", 0.5)
+        elif kind == "LOH":
+            audio.play("boom", 0.45)
+        elif kind == "SPLITTER":
+            audio.play("weak", 0.6)
+        else:
+            audio.play("write", 0.35)
 
     # ---------------------------------------------------------- 第一波机制音效
     def _shield_up(self, p):

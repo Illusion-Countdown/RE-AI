@@ -235,9 +235,15 @@ def code_loading(dst, t, dur, lines, hold=1.25, fade_txt=0.17, fade_bg=0.28,
 
 
 # ---------------------------------------------------------------- 卡面
-def card_face(dst, rect, card, selected=False, hover=False, dimmed=False):
+def card_face(dst, rect, card, selected=False, hover=False, dimmed=False,
+              text_scale=1.0):
     """终端风卡面：直角框 + 四角刻度 + 色条 + 可读的卡名（按卡高自适应）。"""
     from memory_run.core.cards import CARD_DEFS, SHAPE_NAMES
+
+    ts = max(0.6, min(2.0, float(text_scale)))
+
+    def fsize(base):
+        return max(5, int(round(base * ts)))
 
     d = CARD_DEFS[card.key]
     col = d["color"]
@@ -268,18 +274,18 @@ def card_face(dst, rect, card, selected=False, hover=False, dimmed=False):
             pygame.draw.rect(dst, c, r, 1)
 
     # 右上：牌型 key + 工作内存
-    txt_px(dst, card.key, (rect.right - 9, rect.y + 7), 7, dim(c, 0.95),
+    txt_px(dst, card.key, (rect.right - 9, rect.y + 7), fsize(7), dim(c, 0.95),
            anchor="topright")
-    txt(dst, "W%d" % d["work"], (rect.right - 9, rect.y + 20), 7,
+    txt(dst, "W%d" % d["work"], (rect.right - 9, rect.y + 20), fsize(7),
         UI_AMBER_L if not d["work"] else UI_AMBER, mono=True,
         anchor="topright")
 
     # 中文名（卡面中心偏上，保证一眼能看清）
     name = d["cn"] + ("++" if up else "")
-    nsize = max(9, min(11, int(rect.h / 11)))
+    nsize = max(9, min(fsize(11), int(rect.h / 9)))
     txt(dst, name, (rect.centerx, rect.y + int(rect.h * 0.38)), nsize,
         GOLD if up else UI_WHITE, anchor="midtop", bloom=0.25)
-    txt(dst, d["en"], (rect.centerx, rect.y + int(rect.h * 0.60)), 6,
+    txt(dst, d["en"], (rect.centerx, rect.y + int(rect.h * 0.60)), fsize(6),
         dim(c, 0.85), anchor="midtop", mono=True)
 
     # 底部：点线 + 目标/形状
@@ -288,7 +294,7 @@ def card_face(dst, rect, card, selected=False, hover=False, dimmed=False):
     tag_cn = {"edge": "划边", "two": "双目标", "node": "点对象",
               "area": "区域", "self": "自身", "dead": "修复"}[d["target"]]
     txt(dst, f"{tag_cn} · {SHAPE_NAMES.get(d['shape'], '?')}格",
-        (rect.centerx, dy + 5), 6, UI_AMBER_M, anchor="midtop")
+        (rect.centerx, dy + 5), fsize(6), UI_AMBER_M, anchor="midtop")
     if selected:
         corners(dst, (rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8),
                 UI_AMBER, 16, 2)

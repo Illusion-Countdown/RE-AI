@@ -65,6 +65,17 @@ class HudMixin:
         T.txt(screen, f"{cur:02d}/{total}", (px + 211, 48), 13, T.UI_AMBER_M,
               mono=True)
 
+        # 波次：常驻 WAVE n/N；清场等待下一波时显示倒计时
+        wave_total = b.wave_index + len(b.extra_waves)
+        if b.wave_wait > 0:
+            wtxt = "WAVE %d/%d INCOMING · %.1fs" % (
+                b.wave_index + 1, max(wave_total, 1), b.wave_wait)
+            wcol = T.UI_AMBER
+        else:
+            wtxt = "WAVE %d/%d" % (b.wave_index, max(wave_total, 1))
+            wcol = T.UI_AMBER_L
+        T.txt_px(screen, wtxt, (px, 78), 11, wcol, mono=True)
+
         # 右上：HP / WORK / QUAL / REF
         free = max(1, b.deck.grid.free_count())
         q = b.quality()

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "map": "layer_runtime",
+  "types": {"battle": 5, "event": 6, "shop": 6, "reward": 4},
+  "segments": [
+    {"segment": 1, "ranks": [1, 3], "types": {"battle": 2, "event": 3, "shop": 2, "reward": 2}},
+    {"segment": 2, "ranks": [5, 6], "types": {"battle": 2, "event": 1, "shop": 2, "reward": 1}},
+    {"segment": 3, "ranks": [8, 9], "types": {"battle": 1, "event": 2, "shop": 2, "reward": 1}}
+  ],
+  "constraints": {
+    "no_shop_at_rank": [1],
+    "no_adjacent_shop": true,
+    "no_same_type_on_path": false
+  },
+  "payload": {
+    "battle": {"level": "custom_01"},
+    "event": {"event": "runtime_event_pool"},
+    "shop": {"pool": "runtime_shop"},
+    "reward": {"reward": "runtime_reward"}
+  }
+}

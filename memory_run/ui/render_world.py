@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from .render_deps import *
+from . import enemy_art
 from memory_run.ui import theme as T
 
 # 视觉缩放：命中框仍按 GIRL_BATTLE_HEIGHT=205（A 的契约），这里只缩小显示
@@ -283,7 +284,9 @@ class WorldMixin:
             pygame.draw.circle(surf, with_alpha(col, 110), (int(x), int(y)),
                                n.r + 9, 1)
         glow(surf, x, y, n.r * 2.6, col, 0.22)
-        if n.kind == "ROOT":
+        if enemy_art.draw_small_enemy(surf, n, x, y, self.t):
+            pass
+        elif n.kind == "ROOT":
             self.shape_root(surf, n, x, y, col, hover)
         elif n.kind == "MINION":
             self.shape_alloc(surf, n, x, y, col, hover)

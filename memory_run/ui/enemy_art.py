@@ -5,6 +5,7 @@
 配色、描边、阴影都取自形象稿。
 """
 import math
+import pathlib
 
 import pygame
 
@@ -31,6 +32,10 @@ KIND_ART = {
     "BRUTE": "virus",
     "RUNNER": "wild",
 }
+
+_ASSET_DIR = (pathlib.Path(__file__).resolve().parent.parent
+              / "assets" / "enemies" / "small")
+_CACHE = {}
 
 _BLINK_PERIOD = (2.4, 4.2)   # 每个怪在区间内随机周期
 _BLINK_TIME = 0.12           # 闭眼时长
@@ -222,16 +227,53 @@ _DRAW = {
 }
 
 
+def _sprite(art, closed):
+    key = (art, bool(closed))
+    if key in _CACHE:
+        return _CACHE[key]
+    name = "%s_%s.png" % (art, "closed" if closed else "open")
+    path = _ASSET_DIR / name
+    img = None
+    if path.is_file():
+        try:
+            img = pygame.image.load(str(path))
+            if pygame.display.get_surface() is not None:
+                img = img.convert_alpha()
+        except Exception:
+            img = None
+    _CACHE[key] = img
+    return img
+
+
 def draw_small_enemy(surf, n, x, y, t):
-    """按 KIND_ART 画小怪：先在低分辨率画布上绘制，再最近邻放大，得到硬边像素。"""
+    """用形象稿裁出的精灵绘制小怪；缺资源时回落到低分辨率像素画。"""
     art = KIND_ART.get(n.kind)
     if art is None:
         return False
     r = n.r
     flash = min(1.0, max(0.0, getattr(n, "hit_flash", 0.0)))
     seed = int(getattr(n, "uid", abs(hash(n.kind)) % 1000)) % 1000
+    closed = is_blinking(seed, t)
+
+    img = _sprite(art, closed)
+    if img is None and closed:
+        img = _sprite(art, False)
+    if img is not None:
+        h = max(20, int(round(r * 3.0)))
+        w = max(14, int(round(img.get_width() * h / float(img.get_height()))))
+        scaled = pygame.transform.smoothscale(img, (w, h))
+        dest = (int(x - w / 2), int(y + r * 0.80) - h)
+        if flash > 0:
+            tint = scaled.copy()
+            v = int(150 * flash)
+            tint.fill((v, v, v), special_flags=pygame.BLEND_RGB_ADD)
+            surf.blit(tint, dest)
+        else:
+            surf.blit(scaled, dest)
+        return True
+
+    # 兜底：低分辨率像素画
     _shadow(surf, x, y, r)
-    # 低分辨率像素画布
     L = 40
     layer = pygame.Surface((L, L), pygame.SRCALPHA)
     rs = L * 0.34

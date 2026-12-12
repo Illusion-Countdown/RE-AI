@@ -1,0 +1,284 @@
+# -*- coding: utf-8 -*-
+"""小怪形象：严格按 D 的金色像素稿（fragment/null/deadlock/virus/wild）。
+
+五种形状 + 独眼；睁眼是红虹膜，眨眼/眯眼时只留白色眼缝。
+配色、描边、阴影都取自形象稿。
+"""
+import math
+import pathlib
+
+import pygame
+
+# 形象稿调色板
+LIGHT = (227, 190, 120)
+MID = (199, 152, 88)
+DARK = (154, 104, 52)
+DEEPER = (105, 67, 30)
+OUT = (43, 28, 14)
+EYE_WHITE = (250, 244, 230)
+IRIS = (226, 88, 94)
+PUPIL = (52, 18, 18)
+
+# 小怪 kind → 形状（5 种像素体，不新增造型）
+KIND_ART = {
+    "MINION": "fragment",
+    "SHORT": "fragment",
+    "QUANTIZER": "fragment",
+    "PYLON": "null",
+    "MARKSMAN": "null",
+    "WARD": "deadlock",
+    "CYCLER": "deadlock",
+    "ALLOCATOR": "virus",
+    "BRUTE": "virus",
+    "RUNNER": "wild",
+}
+
+_ASSET_DIR = (pathlib.Path(__file__).resolve().parent.parent
+              / "assets" / "enemies" / "small")
+_CACHE = {}
+
+_BLINK_PERIOD = (2.4, 4.2)   # 每个怪在区间内随机周期
+_BLINK_TIME = 0.12           # 闭眼时长
+
+
+def _blink_phase(seed, t):
+    span = _BLINK_PERIOD[1] - _BLINK_PERIOD[0]
+    period = _BLINK_PERIOD[0] + (seed % 17) * (span / 17.0)
+    off = (seed % 13) * 0.37
+    return (t + off) % period
+
+
+def is_blinking(seed, t):
+    return _blink_phase(seed, t) < _BLINK_TIME
+
+
+def _shade(color, flash):
+    if flash <= 0:
+        return color
+    k = min(1.0, flash) * 0.65
+    return (int(color[0] + (255 - color[0]) * k),
+            int(color[1] + (255 - color[1]) * k),
+            int(color[2] + (255 - color[2]) * k))
+
+
+def _outline_width(r):
+    return max(3, int(round(r / 6.0)))
+
+
+def _shadow(surf, x, y, r):
+    w = max(10, int(round(r * 2.2)))
+    h = max(6, int(round(r * 0.46)))
+    small = pygame.Surface((20, 8), pygame.SRCALPHA)
+    pygame.draw.ellipse(small, (0, 0, 0, 120), (1, 2, 18, 4))
+    scaled = pygame.transform.scale(small, (w, h))
+    surf.blit(scaled, (int(x - w / 2.0), int(y + r * 0.66)))
+
+
+def _eye(surf, x, y, r, seed, t, flash, narrow=False):
+    """独眼：白眼球 + 红虹膜 + 深瞳孔；眨眼时变白色眼缝。"""
+    ew = max(5, int(round(r * 0.50)))
+    closed = narrow or is_blinking(seed, t)
+    if closed:
+        # 眯眼/眨眼：白色眼缝（对应形象稿第二排）
+        pygame.draw.ellipse(surf, OUT,
+                            (int(x - ew * 1.05), int(y - ew * 0.42),
+                             int(ew * 2.1), int(ew * 0.84)))
+        pygame.draw.ellipse(surf, _shade(EYE_WHITE, flash),
+                            (int(x - ew * 0.92), int(y - ew * 0.30),
+                             int(ew * 1.84), int(ew * 0.58)))
+        return
+    pygame.draw.circle(surf, OUT, (int(x), int(y)), ew + 3)
+    pygame.draw.circle(surf, _shade(EYE_WHITE, flash), (int(x), int(y)), ew)
+    ix, iy = int(x), int(y)
+    pygame.draw.circle(surf, IRIS, (ix, iy), max(2, int(ew * 0.66)))
+    pygame.draw.circle(surf, PUPIL, (ix, iy), max(1, int(ew * 0.30)))
+    pygame.draw.circle(surf, (255, 255, 255),
+                       (int(ix - ew * 0.20), int(iy - ew * 0.22)),
+                       max(1, int(ew * 0.16)))
+
+
+def _rounded(surf, color, rect, radius):
+    pygame.draw.rect(surf, color, rect, border_radius=radius)
+
+
+def _fragment(surf, x, y, r, flash, seed, t):
+    """内存碎片：歪斜的碎块，右侧有缺口。"""
+    w = _outline_width(r)
+    pts = [(x - r * 1.00, y - r * 0.86),
+           (x + r * 0.34, y - r * 0.96),
+           (x + r * 0.34, y - r * 0.52),
+           (x + r * 0.66, y - r * 0.46),
+           (x + r * 0.66, y + r * 0.02),
+           (x + r * 0.92, y + r * 0.10),
+           (x + r * 0.80, y + r * 0.70),
+           (x - r * 0.98, y + r * 0.80)]
+    pygame.draw.polygon(surf, _shade(MID, flash), pts)
+    # 下半部暗面
+    pygame.draw.polygon(surf, _shade(DARK, flash), [
+        (x - r * 1.00, y + r * 0.10), (x + r * 0.66, y + r * 0.02),
+        (x + r * 0.92, y + r * 0.10), (x + r * 0.80, y + r * 0.70),
+        (x - r * 0.98, y + r * 0.80)])
+    # 左上亮面
+    pygame.draw.polygon(surf, _shade(LIGHT, flash), [
+        (x - r * 0.95, y - r * 0.80), (x + r * 0.20, y - r * 0.90),
+        (x + r * 0.10, y - r * 0.32), (x - r * 0.80, y - r * 0.22)])
+    pygame.draw.polygon(surf, OUT, pts, w)
+    # 裂纹
+    pygame.draw.line(surf, OUT, (x - r * 0.60, y - r * 0.55),
+                     (x - r * 0.20, y - r * 0.10), max(2, w - 1))
+    pygame.draw.line(surf, OUT, (x - r * 0.20, y - r * 0.10),
+                     (x - r * 0.34, y + r * 0.18), max(2, w - 1))
+    _eye(surf, x - r * 0.18, y + r * 0.10, r, seed, t, flash)
+
+
+def _null(surf, x, y, r, flash, seed, t):
+    """空指针：圆润的团块，顶部亮、底部暗，左上有小凸起。"""
+    w = _outline_width(r)
+    body = pygame.Rect(int(x - r * 1.12), int(y - r * 0.90),
+                       int(r * 2.24), int(r * 1.80))
+    rad = int(r * 0.46)
+    _rounded(surf, OUT, body.inflate(w * 2, w * 2), rad + w)
+    _rounded(surf, _shade(MID, flash), body, rad)
+    # 顶部亮盖
+    cap = pygame.Rect(body.x, body.y, body.w, int(body.h * 0.52))
+    _rounded(surf, _shade(LIGHT, flash), cap, rad)
+    pygame.draw.rect(surf, _shade(LIGHT, flash),
+                     (cap.x, cap.centery, cap.w, rad))
+    # 底部暗面
+    bot = pygame.Rect(body.x, int(body.y + body.h * 0.62), body.w,
+                      int(body.h * 0.38))
+    _rounded(surf, _shade(DARK, flash), bot, rad)
+    # 小凸起
+    pygame.draw.circle(surf, OUT, (int(x - r * 0.72), int(y - r * 0.98)),
+                       max(3, int(r * 0.20)))
+    pygame.draw.circle(surf, _shade(MID, flash),
+                       (int(x - r * 0.72), int(y - r * 0.98)),
+                       max(2, int(r * 0.14)))
+    _eye(surf, x, y + r * 0.02, r, seed, t, flash)
+
+
+def _deadlock(surf, x, y, r, flash, seed, t):
+    """死锁：两个互锁的圆环。"""
+    w = _outline_width(r)
+    outer = max(5, int(r * 0.86))
+    inner = max(3, int(r * 0.40))
+    for side, color in ((-1, _shade(DEEPER, flash)),
+                        (1, _shade(MID, flash))):
+        cx = x + side * r * 0.42
+        cy = y + (-side) * r * 0.05
+        pygame.draw.circle(surf, OUT, (int(cx), int(cy)), outer + w)
+        pygame.draw.circle(surf, color, (int(cx), int(cy)), outer)
+        pygame.draw.circle(surf, OUT, (int(cx), int(cy)), inner + w)
+        pygame.draw.circle(surf, (20, 14, 8), (int(cx), int(cy)), inner)
+    # 前环顶部高光
+    pygame.draw.arc(surf, _shade(LIGHT, flash),
+                    (int(x + r * 0.42 - outer), int(y - r * 0.05 - outer),
+                     outer * 2, outer * 2), math.pi * 0.95, math.pi * 1.55,
+                    max(3, w))
+    _eye(surf, x + r * 0.42, y - r * 0.02, r * 0.98, seed, t, flash,
+         narrow=False)
+
+
+def _virus(surf, x, y, r, flash, seed, t):
+    """病毒：十字方块。"""
+    w = _outline_width(r)
+    bw, bh = int(r * 0.66), int(r * 0.78)
+    rad = max(2, int(r * 0.10))
+    blocks = [
+        (x - bw // 2, y - r * 1.16, bw, bh, LIGHT),
+        (x - bw // 2, y + r * 0.38, bw, bh, DARK),
+        (x - r * 1.14, y - bh // 2, bh, bw, MID),
+        (x + r * 0.48, y - bh // 2, bh, bw, MID),
+    ]
+    for bx, by, bwidth, bheight, color in blocks:
+        rect = pygame.Rect(int(bx), int(by), bwidth, bheight)
+        _rounded(surf, OUT, rect.inflate(w * 2, w * 2), rad + w)
+        _rounded(surf, _shade(color, flash), rect, rad)
+    # 中心
+    core = pygame.Rect(int(x - r * 0.34), int(y - r * 0.34),
+                       int(r * 0.68), int(r * 0.68))
+    _rounded(surf, OUT, core.inflate(w * 2, w * 2), rad + w)
+    _rounded(surf, _shade(MID, flash), core, rad)
+    _eye(surf, x, y, r * 0.86, seed, t, flash)
+
+
+def _wild(surf, x, y, r, flash, seed, t):
+    """野指针：三角形。"""
+    w = _outline_width(r)
+    pts = [(x, y - r * 1.06), (x + r * 1.02, y + r * 0.80),
+           (x - r * 1.02, y + r * 0.80)]
+    pygame.draw.polygon(surf, _shade(MID, flash), pts)
+    pygame.draw.polygon(surf, _shade(DARK, flash), [
+        (x - r * 1.02, y + r * 0.80), (x + r * 1.02, y + r * 0.80),
+        (x, y + r * 0.12)])
+    pygame.draw.polygon(surf, _shade(LIGHT, flash), [
+        (x, y - r * 1.06), (x + r * 0.48, y - r * 0.24),
+        (x - r * 0.48, y - r * 0.24)])
+    pygame.draw.polygon(surf, OUT, pts, w)
+    _eye(surf, x, y + r * 0.24, r * 0.90, seed, t, flash)
+
+
+_DRAW = {
+    "fragment": _fragment,
+    "null": _null,
+    "deadlock": _deadlock,
+    "virus": _virus,
+    "wild": _wild,
+}
+
+
+def _sprite(art, closed):
+    key = (art, bool(closed))
+    if key in _CACHE:
+        return _CACHE[key]
+    name = "%s_%s.png" % (art, "closed" if closed else "open")
+    path = _ASSET_DIR / name
+    img = None
+    if path.is_file():
+        try:
+            img = pygame.image.load(str(path))
+            if pygame.display.get_surface() is not None:
+                img = img.convert_alpha()
+        except Exception:
+            img = None
+    _CACHE[key] = img
+    return img
+
+
+def draw_small_enemy(surf, n, x, y, t):
+    """用形象稿裁出的精灵绘制小怪；缺资源时回落到低分辨率像素画。"""
+    art = KIND_ART.get(n.kind)
+    if art is None:
+        return False
+    r = n.r
+    flash = min(1.0, max(0.0, getattr(n, "hit_flash", 0.0)))
+    seed = int(getattr(n, "uid", abs(hash(n.kind)) % 1000)) % 1000
+    closed = is_blinking(seed, t)
+
+    img = _sprite(art, closed)
+    if img is None and closed:
+        img = _sprite(art, False)
+    if img is not None:
+        h = max(20, int(round(r * 3.0)))
+        w = max(14, int(round(img.get_width() * h / float(img.get_height()))))
+        scaled = pygame.transform.smoothscale(img, (w, h))
+        dest = (int(x - w / 2), int(y + r * 0.80) - h)
+        if flash > 0:
+            tint = scaled.copy()
+            v = int(150 * flash)
+            tint.fill((v, v, v), special_flags=pygame.BLEND_RGB_ADD)
+            surf.blit(tint, dest)
+        else:
+            surf.blit(scaled, dest)
+        return True
+
+    # 兜底：低分辨率像素画
+    _shadow(surf, x, y, r)
+    L = 40
+    layer = pygame.Surface((L, L), pygame.SRCALPHA)
+    rs = L * 0.34
+    _DRAW[art](layer, L / 2.0, L / 2.0, rs, flash, seed, t)
+    size = max(20, int(round(r * 2.9)))
+    scaled = pygame.transform.scale(layer, (size, size))
+    surf.blit(scaled, (int(x - size / 2.0), int(y - size / 2.0)))
+    return True

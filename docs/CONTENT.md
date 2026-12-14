@@ -148,7 +148,8 @@ memory_run/content/levels/*.json
 - 第一波清空后按 `wait` 秒刷下一波；最后一波清空才结算；
 - `boss` 字段只是关卡标记；Boss 实体不再有独立奖励。
 - `GATE` 节点可用 `gate_id` 标识，并用 `gate_locks` 指定两条锁边来源；
-  两条都必须是 STRONG 入边，规则和例子见 [`ENEMIES.md`](ENEMIES.md)。
+  归一化后必须指向 STRONG 入边（失效来源会自动修复），规则和例子见
+  [`ENEMIES.md`](ENEMIES.md)。
 - 当前有两张示例关卡：`custom_01.json`（旧内容）与 `enemy_showcase.json`
   （包含全部 7 种新增普通/精英敌人，供选关游玩与表现层回归）。
 

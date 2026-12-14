@@ -113,10 +113,17 @@ def check_v06_enemies():
         ["a", "g", "STRONG"],
     ]
     assert not validate_level(level), validate_level(level)
-    for bad_locks in (["b"], ["b", "b"], ["c", "missing"], ["b", "c", "a"]):
+    for bad_locks in (["b"], ["b", "b"], ["b", "c", "a"]):
         bad = copy.deepcopy(level)
         bad["nodes"][-1]["gate_locks"] = bad_locks
         assert validate_level(bad), "非法 gate_locks 应被拒绝: %r" % bad_locks
+    stale = copy.deepcopy(level)
+    stale["nodes"][-1]["gate_locks"] = ["c", "missing"]
+    assert not validate_level(stale), "旧来源应在归一化时修复"
+    repaired = normalize_level(stale)
+    repaired_gate = next(n for n in repaired["nodes"]
+                         if n["kind"] == "GATE")
+    assert repaired_gate["gate_locks"] == ["c", "scope"]
 
     with tempfile.TemporaryDirectory() as folder:
         loaded = load_level_file(
@@ -275,8 +282,26 @@ def check_showcase_and_defaults():
     assert wnodes["w_gate"]["gate_id"] == "w_gate"
     assert wnodes["w_gate"]["gate_locks"] == ["w_brute", "w_mark"]
 
-    # 游戏内编辑器（#165 要求的背包/快捷栏）能选到全部 7 种新敌人并放置。
+    # 游戏内编辑器复制波次后会重映射节点 id，GATE 的旧锁边来源应自动修复。
     from memory_run.ui.level_editor_scene import LevelEditorScene
+    copy_scene = LevelEditorScene(loaded_wave)
+    copy_scene.wave_index = 1
+    copy_scene._copy_wave()
+    assert not validate_level(copy_scene.level), validate_level(
+        copy_scene.level)
+    with tempfile.TemporaryDirectory() as folder:
+        copied_loaded = load_level_file(save_level(
+            copy_scene.level, Path(folder) / "copy_165.json"))
+    copied_wave = copied_loaded["extra_waves"][-1]
+    copied_gate = next(n for n in copied_wave["nodes"]
+                       if n["kind"] == "GATE")
+    copied_ids = {n["id"] for n in copied_wave["nodes"]}
+    assert len(copied_gate["gate_locks"]) == 2
+    assert set(copied_gate["gate_locks"]) <= copied_ids
+    for src in copied_gate["gate_locks"]:
+        assert [src, copied_gate["id"], "STRONG"] in copied_wave["edges"]
+
+    # 游戏内编辑器（#165 要求的背包/快捷栏）能选到全部 7 种新敌人并放置。
     scene = LevelEditorScene(new_level(
         "unit_scene_165", "SCENE 165", "游戏内编辑器"))
     rects = dict(scene._inventory_rects())

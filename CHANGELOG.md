@@ -9,6 +9,7 @@ Alpha 阶段不保证存档/接口兼容。
 
 - 新增 [`memory_run/content/levels/enemy_showcase.json`](memory_run/content/levels/enemy_showcase.json)：包含全部 7 种新增敌人，GATE 配两条锁边，可直接选关游玩与做表现回归
 - `level_schema` 归一化补齐 `SPLITTER.split_gen=0` / `LOH.pinned=true` 默认字段并校验类型，主关卡与 `extra_waves` 都会保存/读取这些字段
+- `gate_locks` 的失效来源会在归一化时按当前 STRONG 入边修复，游戏内编辑器复制波次后 GATE 锁边可继续保存
 - 补充游戏内编辑器背包/快捷栏与多波次回归，确认 14 种敌人均可选取并随关卡保存
 - 内容全量回归覆盖示例关卡开箱、旧 `custom_01` 兼容与新敌人清场
 

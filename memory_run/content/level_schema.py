@@ -323,10 +323,6 @@ def _validate_gate_config(nodes, edges, where, errors):
         elif len(set(locks)) != len(locks):
             errors.append("%s.gate_locks 不能重复" % here)
         else:
-            missing = [s for s in locks if s not in sources]
-            if missing:
-                errors.append("%s.gate_locks 找不到对应的 STRONG 入边: %s"
-                              % (here, ", ".join(missing)))
             if len(locks) != expected:
                 errors.append(
                     "%s.gate_locks 需要 %d 条来源（当前 GATE 有 %d 条 STRONG 入边）"

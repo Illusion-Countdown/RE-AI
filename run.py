@@ -10,6 +10,12 @@
 import os
 import sys
 
+# Windows 高 DPI：必须在 pygame/SDL 初始化前声明按显示器 DPI 感知。
+# 否则在 150% 缩放（如 2560×1600 屏幕）下，SDL 只报告 1707×1067 逻辑像素，
+# 2560×1440 画布会被缩小渲染再被 Windows 拉伸，无法得到原生 2K。
+if sys.platform == "win32":
+    os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 

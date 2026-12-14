@@ -555,7 +555,7 @@ class LevelEditorScene:
             pygame.draw.rect(s, CYAN if key != "back" else DIM2, r, 1,
                              border_radius=L.ss(4))
             blit_text(s, labels[key], r.center,
-                      L.ss(9) if key.startswith("wave") else L.ss(10),
+                      L.ss(14) if key.startswith("wave") else L.ss(15),
                       WHITE, mono=True, anchor="center")
         wavetxt = "WAVE %d/%d" % (self.wave_index + 1,
                                     self._wave_count())

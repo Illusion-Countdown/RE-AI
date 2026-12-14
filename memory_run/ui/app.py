@@ -3,6 +3,7 @@
 import argparse
 import math
 import os
+import random
 import sys
 import traceback
 
@@ -15,13 +16,14 @@ from memory_run.content import DEFAULT_GIRL_ID, TUTORIAL_COUNT, RUN_ROOMS
 from memory_run.content.level_schema import load_levels
 from memory_run.ui import layout as L
 from memory_run.ui.battle_factory import create_battle
-from memory_run.run.runstate import RunState
+from memory_run.run.runstate import DEFAULT_DECK, RunState
 from memory_run.run.mapstate import GOP_START, MapState
 from memory_run.run.mapsave import (
-    SaveError, capture_run, load_map_state, load_session, restore_run,
-    save_session as save_map_file,
+    SAVE_PATH, SaveError, capture_run, load_map_state, load_session,
+    restore_run, save_session as save_map_file,
 )
 from memory_run.ui.deckui import DeckEditor
+from memory_run.ui.entry import draw_entry, format_seed, layer_for_seed
 from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
@@ -96,6 +98,12 @@ class App:
         self.help_from = "title"
         self.notice = ""
         self.notice_t = 0.0
+        # 正式入口：开局前一次性决定种子与地图预览
+        self.entry_seed = random.randrange(1, 10 ** 6)
+        self.entry_layer = None
+        self.entry_placeholder = False
+        self.entry_has_save = False
+        self.entry_progress = None
         if not self.audio_ok:
             self.notice = "音频设备不可用；画面与操作不受影响"
             self.notice_t = 4.0
@@ -207,7 +215,7 @@ class App:
         if commit.get("status") == "placeholder" or ctype not in (
                 "battle", "boss", "guardian"):
             if ctype in ("event", "shop", "reward", "punishment"):
-                self.notice = "该房间内容由 #130 接入"
+                self.notice = "该房间内容由 #142 接入"
                 self.notice_t = 2.0
             self.state = "map"
             return True
@@ -370,6 +378,73 @@ class App:
         self.editor = DeckEditor(self.run)
         self.editor.say("教程奖励：纠错码 ×1，碎片 +1。调整卡组后出发。")
 
+    # ================================================================ 正式入口
+    def open_entry(self):
+        """进入正式远征入口：先按种子生成第一层预览。"""
+        if self.entry_layer is None:
+            self.reroll_entry(seed=self.entry_seed)
+        self._read_entry_save()
+        self.state = "entry"
+        return True
+
+    def reroll_entry(self, seed=None):
+        """重掷种子：同种子同地图，开局后局内固定。"""
+        if seed is None:
+            seed = random.randrange(1, 10 ** 6)
+        self.entry_seed = int(seed)
+        layer, fallback = layer_for_seed(self.entry_seed)
+        self.entry_layer = layer
+        self.entry_placeholder = bool(fallback) or layer is None
+        return layer is not None
+
+    def _read_entry_save(self):
+        """入口只读一次存档信息，避免每帧读盘。"""
+        self.entry_has_save = False
+        self.entry_progress = None
+        try:
+            if not SAVE_PATH.exists():
+                return
+        except OSError:
+            return
+        try:
+            session = load_session()
+        except (SaveError, ValueError):
+            return
+        self.entry_has_save = True
+        data = session.get("map") or {}
+        self.entry_progress = {"head": data.get("head", "?"),
+                               "gop": data.get("gop", 0)}
+
+    def start_formal_run(self):
+        """从入口开始正式远征：默认牌组 + 本局种子地图。"""
+        if self.entry_layer is None and not self.reroll_entry(self.entry_seed):
+            self.notice = "第一层地图不可用：先跑 tools/mapgen_test.py 检查骨架"
+            self.notice_t = 3.0
+            return False
+        self.run = RunState(level=self.levels[0] if self.levels else None,
+                            deck_keys=list(DEFAULT_DECK), girl_id=self.girl_id,
+                            seed=self.entry_seed)
+        if not self.start_map(self.entry_layer):
+            self.notice = "无法进入地图"
+            self.notice_t = 2.0
+            return False
+        self.notice = "正式远征：种子 %s，从 c00 出发" % format_seed(self.entry_seed)
+        self.notice_t = 2.6
+        audio.play("gcstart")
+        return True
+
+    def continue_formal_run(self):
+        """继续存档；没有存档或读档失败时留在入口。"""
+        if not self.entry_has_save:
+            self.notice = "没有可继续的远征存档"
+            self.notice_t = 2.0
+            audio.play("deny")
+            return False
+        if not self.load_map_session():
+            return False
+        audio.play("gcstart")
+        return True
+
     # ================================================================ 输入
     def _fit_scale(self, scale):
         """窗口模式下把输出缩放限制在屏幕内；全屏不受影响。"""
@@ -455,6 +530,8 @@ class App:
                 return
         if self.state == "title":
             self.ev_title(ev)
+        elif self.state == "entry":
+            self.ev_entry(ev)
         elif self.state == "help":
             self.ev_help(ev)
         elif self.state == "level":
@@ -489,13 +566,16 @@ class App:
             k = self._hit(ev.pos)
             if k is None:
                 return
-            if k == "start" and not self.levels:
+            if k == "custom" and not self.levels:
                 audio.play("deny")
                 self.notice = "没有可加载的自定义关卡"
                 self.notice_t = 2.0
                 return
             audio.play("ui")
-            if k == "start":
+            if k == "formal":
+                self.open_entry()
+                audio.play("gcstart")
+            elif k == "custom":
                 self.state = "level"
             elif k == "help":
                 self.help_from = "title"
@@ -504,6 +584,39 @@ class App:
                 self.quit()
             elif k and k.startswith("girl_"):
                 self.girl_id = k[5:]
+
+    def ev_entry(self, ev):
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                audio.play("ui")
+                self.state = "title"
+                return
+            if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                self.start_formal_run()
+                return
+            if ev.key == pygame.K_r:
+                audio.play("select")
+                self.reroll_entry()
+                return
+            if ev.key == pygame.K_c:
+                self.continue_formal_run()
+                return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            k = self._hit(ev.pos)
+            if k is None:
+                return
+            if k == "enter":
+                audio.play("ui")
+                self.start_formal_run()
+            elif k == "reroll":
+                audio.play("select")
+                self.reroll_entry()
+            elif k == "continue":
+                audio.play("ui")
+                self.continue_formal_run()
+            elif k == "back":
+                audio.play("ui")
+                self.state = "title"
 
     def ev_help(self, ev):
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
@@ -916,6 +1029,12 @@ class App:
         self.screen.fill((6, 8, 12))
         if self.state == "title":
             self.ui = draw_title(self.screen, self.t, self.girl_id)
+        elif self.state == "entry":
+            self.ui = draw_entry(
+                self.screen, self.t, self.girl_id, seed=self.entry_seed,
+                layer=self.entry_layer, has_save=self.entry_has_save,
+                progress=self.entry_progress,
+                placeholder=self.entry_placeholder)
         elif self.state == "help":
             self.ui = draw_help(self.screen)
         elif self.state == "level":

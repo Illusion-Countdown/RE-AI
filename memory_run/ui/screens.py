@@ -139,12 +139,15 @@ def draw_title(screen, t, girl_id=DEFAULT_GIRL_ID):
               mono=True, anchor="center")
 
     buttons = {}
-    buttons["start"] = button(
-        screen, (L.sx(108), L.sy(396), L.sx(372), L.sy(74)),
-        "进入自定义关卡", CYAN, "放置工具关卡 · 自由选卡", size=L.ss(26))
-    buttons["help"] = button(screen, (L.sx(108), L.sy(487), L.sx(372), L.sy(50)),
+    buttons["formal"] = button(
+        screen, (L.sx(108), L.sy(392), L.sx(420), L.sy(86)),
+        "开始正式远征", CYAN, "第一层 · 运行时层 · 从入口开局", size=L.ss(29))
+    buttons["custom"] = button(
+        screen, (L.sx(108), L.sy(492), L.sx(420), L.sy(56)),
+        "自定义关卡", DIM, "选关 · 自由选卡 · 编辑", size=L.ss(20))
+    buttons["help"] = button(screen, (L.sx(108), L.sy(562), L.sx(420), L.sy(50)),
                              "操作与规则", DIM, size=L.ss(19))
-    buttons["quit"] = button(screen, (L.sx(108), L.sy(552), L.sx(372), L.sy(50)),
+    buttons["quit"] = button(screen, (L.sx(108), L.sy(626), L.sx(420), L.sy(46)),
                              "退出", DIM, size=L.ss(19))
     # AI 娘选择：自机不是数据结构
     blit_text(screen, "选择 AI 娘", (L.sx(108), L.sy(720)), L.ss(14), DIM,

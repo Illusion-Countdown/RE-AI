@@ -255,12 +255,18 @@ def draw_small_enemy(surf, n, x, y, t):
     seed = int(getattr(n, "uid", abs(hash(n.kind)) % 1000)) % 1000
     closed = is_blinking(seed, t)
 
-    img = _sprite(art, closed)
-    if img is None and closed:
-        img = _sprite(art, False)
-    if img is not None:
-        h = max(16, int(round(r * 2.3)))
-        w = max(14, int(round(img.get_width() * h / float(img.get_height()))))
+    # 闭眼帧和睁眼帧的原图尺寸并不一致（例如 fragment 162→140、virus 161→133）。
+    # 之前按每帧自身高度缩放到同一目标高度，差的那张就会被等比例放大，
+    # 眨眼瞬间整只怪突然变大。这里统一以睁眼帧为显示框，两张都缩放到
+    # 同一个 w×h，保证眨眼只换表情、不改大小。
+    open_img = _sprite(art, False)
+    closed_img = _sprite(art, True) if closed else None
+    box_img = open_img or closed_img
+    img = closed_img or open_img
+    if img is not None and box_img is not None:
+        h = max(16, int(round(r * 3.0)))
+        w = max(14, int(round(box_img.get_width() * h
+                               / float(box_img.get_height()))))
         scaled = pygame.transform.smoothscale(img, (w, h))
         dest = (int(x - w / 2), int(y + r * 0.80) - h)
         if flash > 0:

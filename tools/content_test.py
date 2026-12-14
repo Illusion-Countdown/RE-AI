@@ -15,7 +15,8 @@ import pygame
 from memory_run.content import ROOMS, RUN_ROOMS
 from memory_run.content.level_schema import (
     ENEMY_NAMES, GATE_LOCK_LIMIT, KEEP_ENEMIES, enemy_radius, load_level_file,
-    load_levels, new_level, node_hp, save_level, validate_level,
+    load_levels, new_level, node_hp, normalize_level, save_level,
+    validate_level,
 )
 from memory_run.run.runstate import RunState
 from memory_run.ui.battle_factory import create_battle
@@ -173,6 +174,131 @@ def check_v06_enemies():
     assert battle.state == "clear", battle.state
 
 
+def check_showcase_and_defaults():
+    """#165：示例关卡、节点默认字段与游戏内编辑器背包。"""
+    levels = load_levels()
+    codes = {lv.get("code") for lv in levels}
+    assert "custom_01" in codes, "旧关卡必须继续可加载"
+    showcase = next(lv for lv in levels if lv.get("code") == "enemy_showcase")
+    kinds = {n["kind"] for n in showcase["nodes"] if n["kind"] != "ROOT"}
+    assert set(NEW_KINDS) <= kinds, kinds
+    assert not validate_level(showcase), validate_level(showcase)
+    gate = next(n for n in showcase["nodes"] if n["kind"] == "GATE")
+    assert gate["gate_id"] == "gate_showcase"
+    assert gate["gate_locks"] == ["scope", "runner_1"]
+    splitter = next(n for n in showcase["nodes"] if n["kind"] == "SPLITTER")
+    assert splitter.get("split_gen") == 0
+    loh = next(n for n in showcase["nodes"] if n["kind"] == "LOH")
+    assert loh.get("pinned") is True
+
+    # 示例关卡可以直接开战，并能走到清场状态。
+    battle = create_battle(RunState(level=showcase, deck_keys=[]))
+    battle.state = "playing"
+    battle.intro_t = 0.0
+    assert set(NEW_KINDS) <= {n.kind for n in battle.graph.nodes
+                              if n.alive}
+    guard = 0
+    while (any(n.alive and n.hostile for n in battle.graph.nodes)
+           and guard < 100):
+        for node in list(battle.graph.nodes):
+            if node.alive and node.hostile:
+                battle.apply_damage(node, 999999, source="showcase_test")
+        guard += 1
+    assert not any(n.alive and n.hostile for n in battle.graph.nodes)
+    battle.check_clear()
+    assert battle.state == "clear", battle.state
+
+    # 旧/手写关卡缺少状态字段时，归一化补默认值；非法类型应被校验拒绝。
+    raw = new_level("unit_defaults_165", "DEFAULTS 165", "默认字段")
+    raw["nodes"].extend([
+        {"id": "split", "kind": "SPLITTER", "p": [0.3, 0.4],
+         "name": "SPLITTER.01", "hp": node_hp("SPLITTER")},
+        {"id": "loh_165", "kind": "LOH", "p": [0.6, 0.4],
+         "name": "LOH.01", "hp": node_hp("LOH")},
+    ])
+    raw["edges"] = [["scope", "split", "STRONG"],
+                    ["scope", "loh_165", "STRONG"]]
+    assert not validate_level(raw), validate_level(raw)
+    norm = normalize_level(raw)
+    by_id = {n["id"]: n for n in norm["nodes"]}
+    assert by_id["split"]["split_gen"] == 0
+    assert by_id["loh_165"]["pinned"] is True
+    assert not validate_level(norm), validate_level(norm)
+    bad = copy.deepcopy(raw)
+    bad["nodes"][1]["split_gen"] = -1
+    assert validate_level(bad), "split_gen < 0 应拒绝"
+    bad = copy.deepcopy(raw)
+    bad["nodes"][2]["pinned"] = "yes"
+    assert validate_level(bad), "非布尔 pinned 应拒绝"
+    with tempfile.TemporaryDirectory() as folder:
+        loaded = load_level_file(
+            save_level(raw, Path(folder) / "defaults_165.json"))
+    by_id = {n["id"]: n for n in loaded["nodes"]}
+    assert by_id["split"]["split_gen"] == 0
+    assert by_id["loh_165"]["pinned"] is True
+
+    # 多波次中的新 kind 和 GATE 字段保存/读取后仍然保留。
+    wave = new_level("unit_wave_165", "WAVE 165", "波次新敌人")
+    wave["nodes"].append({
+        "id": "base_runner", "kind": "RUNNER", "p": [0.3, 0.4],
+        "name": "RUNNER.01", "hp": node_hp("RUNNER")})
+    wave["edges"].append(["scope", "base_runner", "STRONG"])
+    wave["extra_waves"] = [{
+        "name": "WAVE 2",
+        "wait": 0.2,
+        "nodes": [
+            {"id": "w_brute", "kind": "BRUTE", "p": [0.4, 0.3],
+             "name": "BRUTE.01", "hp": node_hp("BRUTE")},
+            {"id": "w_mark", "kind": "MARKSMAN", "p": [0.6, 0.3],
+             "name": "MARKSMAN.01", "hp": node_hp("MARKSMAN")},
+            {"id": "w_short", "kind": "SHORT", "p": [0.5, 0.4],
+             "name": "SHORT.01", "hp": node_hp("SHORT")},
+            {"id": "w_split", "kind": "SPLITTER", "p": [0.35, 0.5],
+             "name": "SPLITTER.01", "hp": node_hp("SPLITTER")},
+            {"id": "w_loh", "kind": "LOH", "p": [0.65, 0.5],
+             "name": "LOH.01", "hp": node_hp("LOH")},
+            {"id": "w_gate", "kind": "GATE", "p": [0.5, 0.6],
+             "name": "GATE.01", "hp": node_hp("GATE")},
+        ],
+        "edges": [
+            ["w_brute", "w_gate", "STRONG"],
+            ["w_mark", "w_gate", "STRONG"],
+        ],
+    }]
+    assert not validate_level(wave), validate_level(wave)
+    with tempfile.TemporaryDirectory() as folder:
+        loaded_wave = load_level_file(
+            save_level(wave, Path(folder) / "wave_165.json"))
+    wnodes = {n["id"]: n for n in loaded_wave["extra_waves"][0]["nodes"]}
+    assert wnodes["w_split"]["split_gen"] == 0
+    assert wnodes["w_loh"]["pinned"] is True
+    assert wnodes["w_gate"]["gate_id"] == "w_gate"
+    assert wnodes["w_gate"]["gate_locks"] == ["w_brute", "w_mark"]
+
+    # 游戏内编辑器（#165 要求的背包/快捷栏）能选到全部 7 种新敌人并放置。
+    from memory_run.ui.level_editor_scene import LevelEditorScene
+    scene = LevelEditorScene(new_level(
+        "unit_scene_165", "SCENE 165", "游戏内编辑器"))
+    rects = dict(scene._inventory_rects())
+    assert set(NEW_KINDS) <= set(rects)
+    assert len(rects) == len(KEEP_ENEMIES) == 14
+    for i, kind in enumerate(NEW_KINDS):
+        scene.hot_index = i % 9
+        scene._inventory_click(rects[kind].center)
+        assert scene.hotbar[scene.hot_index] == kind
+        scene._place((0.25 + i * 0.08, 0.4))
+        assert scene.level["nodes"][-1]["kind"] == kind
+    assert not validate_level(scene.level), validate_level(scene.level)
+    with tempfile.TemporaryDirectory() as folder:
+        scene_path = save_level(
+            scene.level, Path(folder) / "scene_165.json")
+        scene_loaded = load_level_file(scene_path)
+    scene_battle = create_battle(
+        RunState(level=scene_loaded, deck_keys=[]))
+    assert set(NEW_KINDS) <= {n.kind for n in scene_battle.graph.nodes
+                              if n.alive}
+
+
 def main():
     assert len(ROOMS) == len(RUN_ROOMS) and ROOMS, ROOMS
     assert {n["kind"] for n in ROOMS[0]["nodes"]} <= set(KEEP_ENEMIES) | {"ROOT"}
@@ -247,6 +373,7 @@ def main():
     assert any(e[0] == root["id"] and e[1] == new["id"] and e[2] == "WEAK"
                for e in ed.level["edges"])
     check_v06_enemies()
+    check_showcase_and_defaults()
     pygame.quit()
     print("CONTENT OK")
 

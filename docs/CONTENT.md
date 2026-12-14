@@ -16,7 +16,7 @@
 | 普通敌人 | 10 |
 | 精英敌人 | 3 |
 | 小BOSS 实体 | 1（`GC_CORE`，自定义关卡中可击杀） |
-| 自定义关卡 | 1 张示例，可继续添加 |
+| 自定义关卡 | 2 张示例，可继续添加 |
 | 程序化音效 | 27+ |
 | 测试工具 | 见 `tools/run_all.py`（当前 17 个） |
 
@@ -149,6 +149,8 @@ memory_run/content/levels/*.json
 - `boss` 字段只是关卡标记；Boss 实体不再有独立奖励。
 - `GATE` 节点可用 `gate_id` 标识，并用 `gate_locks` 指定两条锁边来源；
   两条都必须是 STRONG 入边，规则和例子见 [`ENEMIES.md`](ENEMIES.md)。
+- 当前有两张示例关卡：`custom_01.json`（旧内容）与 `enemy_showcase.json`
+  （包含全部 7 种新增普通/精英敌人，供选关游玩与表现层回归）。
 
 编辑器：
 

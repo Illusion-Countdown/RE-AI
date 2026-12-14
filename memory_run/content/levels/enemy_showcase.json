@@ -1,0 +1,78 @@
+{
+  "code": "enemy_showcase",
+  "title": "ENEMY SHOWCASE",
+  "cn": "v0.6 敌人展示",
+  "zone": 0,
+  "danger": 1,
+  "boss": false,
+  "nodes": [
+    {
+      "id": "scope",
+      "kind": "ROOT",
+      "p": [0.5, 0.07],
+      "name": "SCOPE"
+    },
+    {
+      "id": "runner_1",
+      "kind": "RUNNER",
+      "p": [0.26, 0.3],
+      "name": "RUNNER.01",
+      "hp": 20
+    },
+    {
+      "id": "brute_1",
+      "kind": "BRUTE",
+      "p": [0.74, 0.3],
+      "name": "BRUTE.01",
+      "hp": 96
+    },
+    {
+      "id": "marksman_1",
+      "kind": "MARKSMAN",
+      "p": [0.18, 0.55],
+      "name": "MARKSMAN.01",
+      "hp": 48
+    },
+    {
+      "id": "short_1",
+      "kind": "SHORT",
+      "p": [0.5, 0.58],
+      "name": "SHORT.01",
+      "hp": 12
+    },
+    {
+      "id": "splitter_1",
+      "kind": "SPLITTER",
+      "p": [0.82, 0.55],
+      "name": "SPLITTER.01",
+      "hp": 96,
+      "split_gen": 0
+    },
+    {
+      "id": "gate_1",
+      "kind": "GATE",
+      "p": [0.34, 0.76],
+      "name": "GATE.01",
+      "hp": 96,
+      "gate_id": "gate_showcase",
+      "gate_locks": ["scope", "runner_1"]
+    },
+    {
+      "id": "loh_1",
+      "kind": "LOH",
+      "p": [0.66, 0.76],
+      "name": "LOH.01",
+      "hp": 320,
+      "pinned": true
+    }
+  ],
+  "edges": [
+    ["scope", "runner_1", "STRONG"],
+    ["scope", "brute_1", "STRONG"],
+    ["scope", "marksman_1", "STRONG"],
+    ["scope", "splitter_1", "STRONG"],
+    ["scope", "gate_1", "STRONG"],
+    ["scope", "loh_1", "STRONG"],
+    ["runner_1", "gate_1", "STRONG"]
+  ]
+}

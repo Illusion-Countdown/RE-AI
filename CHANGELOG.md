@@ -5,6 +5,13 @@ Alpha 阶段不保证存档/接口兼容。
 
 ## [Unreleased]
 
+### Added（2026-12-15 新敌人示例关卡与默认字段，#165）
+
+- 新增 [`memory_run/content/levels/enemy_showcase.json`](memory_run/content/levels/enemy_showcase.json)：包含全部 7 种新增敌人，GATE 配两条锁边，可直接选关游玩与做表现回归
+- `level_schema` 归一化补齐 `SPLITTER.split_gen=0` / `LOH.pinned=true` 默认字段并校验类型，主关卡与 `extra_waves` 都会保存/读取这些字段
+- 补充游戏内编辑器背包/快捷栏与多波次回归，确认 14 种敌人均可选取并随关卡保存
+- 内容全量回归覆盖示例关卡开箱、旧 `custom_01` 兼容与新敌人清场
+
 ### Added（2026-12-14 v0.6 运行时层普通/精英敌人，#125）
 
 - 内容层接入 7 种新敌人：`RUNNER` / `BRUTE` / `MARKSMAN` / `SHORT` / `SPLITTER` / `GATE` / `LOH`；`KEEP_ENEMIES` 扩为 14 种，并补充分组、中文名与编辑器默认半径

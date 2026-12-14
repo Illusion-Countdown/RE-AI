@@ -44,6 +44,9 @@ PLAY 归一化的出生口；缺省时运行时回退到节点 ``p``。
   STRONG 入边，数量等于 ``min(2, 该 GATE 的 STRONG 入边数)``。归一化会
   把锁边排到边列表前面，使 Battle 自动选择的前两条强入边与配置一致；
   字段缺省时按边顺序自动取前两条。
+
+``SPLITTER`` / ``LOH`` 归一化时分别缺省补 ``split_gen=0`` / ``pinned=true``，
+让这两个运行时默认状态能随关卡 JSON 保存和读取（#165）。
 """
 import copy
 import importlib
@@ -236,6 +239,27 @@ def _default_name(kind, index):
     if kind == ROOT_KIND:
         return "SCOPE" if index == 0 else "SCOPE.%02d" % (index + 1)
     return "%s.%02d" % (kind, index + 1)
+
+
+def _fill_enemy_defaults(node):
+    """补齐新敌人需要随关卡保存/读取的默认字段（#165）。"""
+    if node.get("kind") == "SPLITTER":
+        node.setdefault("split_gen", 0)
+    elif node.get("kind") == "LOH":
+        node.setdefault("pinned", True)
+
+
+def _validate_enemy_state_fields(spec, where, errors):
+    """校验 SPLITTER / LOH 随关卡持久化的字段类型。"""
+    if spec.get("kind") == "SPLITTER":
+        gen = spec.get("split_gen")
+        if gen is not None and (
+                not isinstance(gen, int) or isinstance(gen, bool) or gen < 0):
+            errors.append("%s.split_gen 必须是非负整数" % where)
+    elif spec.get("kind") == "LOH":
+        pinned = spec.get("pinned")
+        if pinned is not None and not isinstance(pinned, bool):
+            errors.append("%s.pinned 必须是布尔值" % where)
 
 
 def _edge_parts(edge):
@@ -448,6 +472,7 @@ def validate_level(data):
             hp = spec.get("hp")
             if hp is not None and (not _is_number(hp) or hp <= 0):
                 errors.append("%s.hp 必须是正数" % where)
+            _validate_enemy_state_fields(spec, where, errors)
 
         if not is_shop and not any(
                 isinstance(s, dict) and s.get("kind") == ROOT_KIND
@@ -554,6 +579,7 @@ def validate_level(data):
                     errors.append("%s.kind 非法: %r" % (nw, kind))
                 if not _is_point(spec.get("p")):
                     errors.append("%s.p 必须是两个 0..1 之间的数字" % nw)
+                _validate_enemy_state_fields(spec, nw, errors)
         wedges = wave.get("edges", [])
         if not isinstance(wedges, list):
             errors.append("%s.edges 必须是数组" % where)
@@ -667,6 +693,7 @@ def normalize_level(data):
             node["hp"] = node_hp(kind)
         else:
             node.pop("hp", None)
+        _fill_enemy_defaults(node)
 
         nodes.append(node)
     out["nodes"] = nodes
@@ -743,6 +770,7 @@ def normalize_level(data):
                 node["hp"] = int(hp) if float(hp).is_integer() else float(hp)
             elif kind in KEEP_ENEMIES:
                 node["hp"] = node_hp(kind)
+            _fill_enemy_defaults(node)
             wnodes.append(node)
         wout["nodes"] = wnodes
         wedges = []

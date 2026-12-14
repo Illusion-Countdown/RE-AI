@@ -3,6 +3,7 @@
 import random
 
 from memory_run.core.cards import Deck, CARD_DEFS
+from memory_run.core.final_contract import FinalDebt
 from memory_run.content import (
     ROOMS, CARD_POOL_ZONE, ZONE_NAMES,
     GIRLS, GIRL_BY_ID, GIRL_BASE_STATS, DEFAULT_GIRL_ID,
@@ -50,6 +51,7 @@ class RunState:
             "necro": 0, "score": 0,
         }
         self.last_room = None
+        self.final_debt = FinalDebt()
         self.log = []
         self.ended = False
         self.victory = False

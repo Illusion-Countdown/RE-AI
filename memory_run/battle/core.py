@@ -8,6 +8,7 @@ from .gc import GcMixin
 from .player import PlayerMixin
 from .enemies import EnemiesMixin
 from memory_run.content.encounters import encounter_edges, encounter_nodes
+from memory_run.core.final_contract import FinalBossState
 
 
 class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
@@ -40,6 +41,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.two_drag = None
         self.slash = []
         self.projectiles = []
+        self.final_state = FinalBossState()
         self.split_debris = []       # SPLITTER 灰色展示树（不进入 graph）
         self.pending_cuts = []
         self.pending_explosions = []

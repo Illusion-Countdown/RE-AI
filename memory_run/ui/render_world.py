@@ -63,23 +63,43 @@ class WorldMixin:
         # 玩家
         self.draw_player(surf, b, ox, oy)
 
+    def _pixel_dash(self, surf, color, pts, dash, gap, width):
+        """沿折线画像素风虚线（平头，无发光）。"""
+        on = True
+        remain = float(dash)
+        for i in range(len(pts) - 1):
+            ax, ay = pts[i]
+            bx, by = pts[i + 1]
+            seg = math.hypot(bx - ax, by - ay)
+            if seg <= 0:
+                continue
+            ux, uy = (bx - ax) / seg, (by - ay) / seg
+            pos = 0.0
+            while pos < seg:
+                step = min(remain, seg - pos)
+                if on:
+                    pygame.draw.line(surf, color,
+                                     (ax + ux * pos, ay + uy * pos),
+                                     (ax + ux * (pos + step),
+                                      ay + uy * (pos + step)), width)
+                pos += step
+                remain -= step
+                if remain <= 0:
+                    on = not on
+                    remain = float(dash) if on else float(gap)
+
     def draw_edge(self, surf, b, e, ox, oy):
         pts = [(x + ox, y + oy) for x, y in e.points(20)]
         col = e.color
         weak = e.kind == WEAK
         if weak:
-            # 弱引用：沿曲线挖空，保留“观测”而非“持有”的感觉
-            pygame.draw.lines(surf, dim(col, 0.16), False, pts, 8)
-            for i in range(0, len(pts) - 1, 2):
-                pygame.draw.line(surf, with_alpha(col, 175),
-                                 pts[i], pts[i + 1], 3)
+            # 弱引用：稀疏短虚线 + 更暗的色
+            self._pixel_dash(surf, dim(col, 0.50), pts, 5, 7, 2)
         else:
-            # 外发光 + 主芯（DANGLING 的三层线，本作加粗）
-            pygame.draw.lines(surf, dim(col, 0.18), False, pts, 10)
-            pygame.draw.lines(surf, dim(col, 0.30), False, pts, 5)
-            pygame.draw.lines(surf, mix(col, WHITE, 0.25), False, pts, 3)
-            # 流动光点：两枚，white 1px 核心 + 光晕；方向由 src -> dst
+            # 强引用：像素虚线 + 方块流动点，与像素小怪统一
             held = e.src is b.player_node and e.kind == STRONG
+            self._pixel_dash(surf, dim(col, 0.80), pts, 11, 7,
+                             4 if held else 3)
             speed = 0.34 if held else 0.22
             for k in range(2):
                 phase = (b.time * speed + k / 2.0 + e.flow) % 1.0
@@ -88,9 +108,9 @@ class WorldMixin:
                 t = f - i
                 px = pts[i][0] * (1 - t) + pts[i + 1][0] * t
                 py = pts[i][1] * (1 - t) + pts[i + 1][1] * t
-                glow(surf, px, py, 14, col, 0.45)
-                pygame.draw.circle(surf, WHITE, (int(px), int(py)), 1)
-        # 箭头压在目标边缘，而不是悬空在节点中心
+                pygame.draw.rect(surf, mix(col, WHITE, 0.55),
+                                 (int(px) - 2, int(py) - 2, 5, 5))
+        # 箭头：实心小三角，不发光
         ax, ay = pts[-1]
         bx, by = pts[-2]
         ang = math.atan2(ay - by, ax - bx)
@@ -100,8 +120,7 @@ class WorldMixin:
                 tipy - math.sin(ang - 0.55) * 9)
         right = (tipx - math.cos(ang + 0.55) * 9,
                  tipy - math.sin(ang + 0.55) * 9)
-        pygame.draw.polygon(surf, col, [(tipx, tipy), left, right])
-        glow(surf, tipx, tipy, 13, col, 0.45)
+        pygame.draw.polygon(surf, dim(col, 0.9), [(tipx, tipy), left, right])
 
     def draw_alias_bonds(self, surf, b, ox, oy):
         """直接复用 DANGLING 的 ALIAS 虚线 + ∞ 标记。"""
@@ -283,7 +302,8 @@ class WorldMixin:
         if hover:
             pygame.draw.circle(surf, with_alpha(col, 110), (int(x), int(y)),
                                n.r + 9, 1)
-        glow(surf, x, y, n.r * 2.6, col, 0.22)
+        if n.kind not in enemy_art.KIND_ART:
+            glow(surf, x, y, n.r * 2.6, col, 0.22)
         if enemy_art.draw_small_enemy(surf, n, x, y, self.t):
             pass
         elif n.kind == "ROOT":

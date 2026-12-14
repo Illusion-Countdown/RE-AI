@@ -259,7 +259,7 @@ def draw_small_enemy(surf, n, x, y, t):
     if img is None and closed:
         img = _sprite(art, False)
     if img is not None:
-        h = max(20, int(round(r * 3.0)))
+        h = max(16, int(round(r * 2.3)))
         w = max(14, int(round(img.get_width() * h / float(img.get_height()))))
         scaled = pygame.transform.smoothscale(img, (w, h))
         dest = (int(x - w / 2), int(y + r * 0.80) - h)

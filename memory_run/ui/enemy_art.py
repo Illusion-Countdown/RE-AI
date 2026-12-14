@@ -36,6 +36,7 @@ KIND_ART = {
 _ASSET_DIR = (pathlib.Path(__file__).resolve().parent.parent
               / "assets" / "enemies" / "small")
 _CACHE = {}
+_BODY_CACHE = {}
 
 _BLINK_PERIOD = (2.4, 4.2)   # 每个怪在区间内随机周期
 _BLINK_TIME = 0.12           # 闭眼时长
@@ -245,6 +246,23 @@ def _sprite(art, closed):
     return img
 
 
+def _body_rect(art, closed, img):
+    """主体（最大连通块）在源图里的矩形；周围的小碎点不算主体。"""
+    key = (art, bool(closed))
+    rect = _BODY_CACHE.get(key)
+    if rect is None:
+        try:
+            rects = pygame.mask.from_surface(img).get_bounding_rects()
+        except Exception:
+            rects = []
+        if rects:
+            rect = max(rects, key=lambda q: q.w * q.h).copy()
+        else:
+            rect = img.get_rect()
+        _BODY_CACHE[key] = rect
+    return rect
+
+
 def draw_small_enemy(surf, n, x, y, t):
     """用形象稿裁出的精灵绘制小怪；缺资源时回落到低分辨率像素画。"""
     art = KIND_ART.get(n.kind)
@@ -255,14 +273,32 @@ def draw_small_enemy(surf, n, x, y, t):
     seed = int(getattr(n, "uid", abs(hash(n.kind)) % 1000)) % 1000
     closed = is_blinking(seed, t)
 
-    img = _sprite(art, closed)
-    if img is None and closed:
-        img = _sprite(art, False)
-    if img is not None:
-        h = max(20, int(round(r * 3.0)))
-        w = max(14, int(round(img.get_width() * h / float(img.get_height()))))
-        scaled = pygame.transform.smoothscale(img, (w, h))
-        dest = (int(x - w / 2), int(y + r * 0.80) - h)
+    # 闭眼帧和睁眼帧的主体像素大小相同，只是画布裁切与周围碎点不同
+    # （例如 fragment 162→140、virus 161→133）。之前按每帧自己的画布高度
+    # 缩放到同一目标高度，较矮的闭眼帧主体就被放大，眨眼瞬间整只怪变大。
+    # 现在统一用睁眼帧的像素倍率，两帧同倍率；再按主体矩形对齐底边与中心，
+    # 避免画布留白不同带来的上下跳动。
+    open_img = _sprite(art, False)
+    closed_img = _sprite(art, True) if closed else None
+    ref_img = open_img or closed_img
+    img = closed_img or open_img
+    if img is not None and ref_img is not None:
+        ref_body = _body_rect(art, open_img is None, ref_img)
+        h = max(16, int(round(r * 3.0)))
+        scale = h / float(ref_img.get_height())
+        w = max(14, int(round(ref_img.get_width() * scale)))
+        if img is ref_img:
+            scaled = pygame.transform.smoothscale(img, (w, h))
+            dest = (int(x - w / 2), int(y + r * 0.80) - h)
+        else:
+            img_body = _body_rect(art, True, img)
+            sw = max(1, int(round(img.get_width() * scale)))
+            sh = max(1, int(round(img.get_height() * scale)))
+            scaled = pygame.transform.smoothscale(img, (sw, sh))
+            anchor_x = x - w / 2 + ref_body.centerx * scale
+            anchor_y = y + r * 0.80 - h + ref_body.bottom * scale
+            dest = (int(round(anchor_x - img_body.centerx * scale)),
+                    int(round(anchor_y - img_body.bottom * scale)))
         if flash > 0:
             tint = scaled.copy()
             v = int(150 * flash)

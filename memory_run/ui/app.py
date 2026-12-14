@@ -25,6 +25,7 @@ from memory_run.run.mapsave import (
 from memory_run.ui.deckui import DeckEditor
 from memory_run.ui.entry import draw_entry, format_seed, layer_for_seed
 from memory_run.ui.level_editor_scene import LevelEditorScene
+from memory_run.ui.map_scene import MapScene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
     draw_title, draw_help, draw_pause, draw_end, button, draw_title_bg,
@@ -79,6 +80,7 @@ class App:
         self.editor_scene = None
         self.run = None
         self.map_state = None
+        self.map_scene = None
         self.map_layer_index = 0
         self.battle = None
         self.editor = None
@@ -1089,29 +1091,31 @@ class App:
         self.ui = dict(self.editor.buttons)
 
     def draw_map(self):
-        """地图占位画面；完整界面由 B 的地图场景接入。"""
+        """第一层 Git 地图（#131），由 MapScene 绘制。"""
         screen = self.screen
-        screen.fill((7, 9, 13))
-        draw_title_bg(screen, self.t)
-        blit_text(screen, "GIT MAP", (W // 2, L.sy(170)), L.ss(44), CYAN,
-                  bold=True, anchor="center")
-        if self.map_state is not None:
-            blit_text(screen, str(self.map_state.data.get("title", "")),
-                      (W // 2, L.sy(240)), L.ss(20), WHITE, anchor="center")
-            blit_text(screen, "HEAD  %s" % self.map_state.head,
-                      (W // 2, L.sy(285)), L.ss(16), DIM, anchor="center")
-            blit_text(screen, "GOP  %d" % self.map_state.gop,
-                      (W // 2, L.sy(315)), L.ss(16), AMBER, anchor="center")
-            reachable = ", ".join(self.map_state.reachable()) or "—"
-            blit_text(screen, "可达  %s" % reachable,
-                      (W // 2, L.sy(350)), L.ss(14), CYAN, anchor="center")
-        blit_text(screen, "地图界面由 B 接入；Esc 返回标题",
-                  (W // 2, H - L.sy(48)), L.ss(14), DIM, anchor="center")
+        if self.map_state is None:
+            screen.fill((7, 9, 13))
+            blit_text(screen, "没有地图数据", (W // 2, H // 2), 24, DIM,
+                      anchor="center")
+            self.ui = {}
+            return
+        if self.map_scene is None or self.map_scene.map is not self.map_state:
+            self.map_scene = MapScene(
+                self.map_state, enter_fn=self.map_enter_node,
+                leave_fn=lambda: setattr(self, "state", "title"))
+        self.map_scene.draw(screen, self.t, 1 / 60)
         self.ui = {}
 
     def ev_map(self, ev):
-        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
-            self.state = "title"
+        if self.map_state is None:
+            if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+                self.state = "title"
+            return
+        if self.map_scene is None or self.map_scene.map is not self.map_state:
+            self.map_scene = MapScene(
+                self.map_state, enter_fn=self.map_enter_node,
+                leave_fn=lambda: setattr(self, "state", "title"))
+        self.map_scene.handle(ev)
 
     def draw_battle(self):
         mouse = self._mouse_pos()

@@ -15,8 +15,8 @@
       "edges": [["scope", "minion_1", "STRONG"]]
     }
 
-``p`` 是相对 ``PLAY`` 的 0..1 归一化坐标。只保留 7 种敌人
-（``KEEP_ENEMIES``）加 ``ROOT``。节点/关卡上的额外字段（``boss``、
+``p`` 是相对 ``PLAY`` 的 0..1 归一化坐标。敌人 kind 见 ``KEEP_ENEMIES``
+（当前 14 种），外加 ``ROOT``。节点/关卡上的额外字段（``boss``、
 ``barrier``、``partner``、``extra_waves`` 等）在归一化时原样保留。
 
 关卡级字段 ``type`` 决定这关怎么用：
@@ -36,6 +36,14 @@ PLAY 归一化的出生口；缺省时运行时回退到节点 ``p``。
 （旧版本里叫 ``DEFAULT_HP``，这里两个名字都认）。content 层按分层规则
 不能静态 import battle，所以这里用 importlib 惰性读取，读不到时退回
 本模块内置的同值表。
+
+``GATE`` 节点额外支持两个字段（#125）：
+
+- ``gate_id``：同一波次内唯一的 GATE 标识；归一化时缺省取节点 id。
+- ``gate_locks``：最多两条锁边来源节点 id；每条都必须是对应 GATE 的
+  STRONG 入边，数量等于 ``min(2, 该 GATE 的 STRONG 入边数)``。归一化会
+  把锁边排到边列表前面，使 Battle 自动选择的前两条强入边与配置一致；
+  字段缺省时按边顺序自动取前两条。
 """
 import copy
 import importlib
@@ -47,7 +55,7 @@ LEVEL_DIR = Path(__file__).resolve().parent / "levels"
 
 ROOT_KIND = "ROOT"
 
-# 只保留的 7 种敌人；顺序即编辑器里的 1-7 号键顺序。
+# 当前 14 种敌人：前 7 种保持旧编辑器 1-7 号位，后 7 种是 v0.6 新增。
 KEEP_ENEMIES = (
     "MINION",
     "PYLON",
@@ -56,10 +64,47 @@ KEEP_ENEMIES = (
     "ALLOCATOR",
     "QUANTIZER",
     "GC_CORE",
+    "RUNNER",
+    "BRUTE",
+    "MARKSMAN",
+    "SHORT",
+    "SPLITTER",
+    "GATE",
+    "LOH",
 )
 
 VALID_KINDS = (ROOT_KIND,) + KEEP_ENEMIES
 EDGE_TYPES = ("STRONG", "WEAK")
+
+# 敌人分组、中文名与编辑器默认半径。数值均为暂定值，后续按体验调整。
+# 半径沿用 battle/core.py 的 1920 设计基准（ws(...) 的入参），编辑器按
+# 当前逻辑宽度等比换算；HP 则优先读取 battle.constants。
+ENEMY_GROUPS = {
+    "MINION": "normal", "PYLON": "normal", "WARD": "normal",
+    "CYCLER": "normal", "ALLOCATOR": "normal", "QUANTIZER": "normal",
+    "RUNNER": "normal", "BRUTE": "normal", "MARKSMAN": "normal",
+    "SHORT": "normal",
+    "SPLITTER": "elite", "GATE": "elite", "LOH": "elite",
+    "GC_CORE": "boss",
+}
+
+ENEMY_NAMES = {
+    "MINION": "小兵", "PYLON": "塔架", "WARD": "护盾守卫",
+    "CYCLER": "循环引用", "ALLOCATOR": "分配者", "QUANTIZER": "量化者",
+    "GC_CORE": "回收核心", "RUNNER": "疾行体", "BRUTE": "重装体",
+    "MARKSMAN": "狙击体", "SHORT": "短路者", "SPLITTER": "分裂体",
+    "GATE": "双锁门", "LOH": "大对象",
+}
+
+ENEMY_RADIUS = {
+    "ROOT": 15,
+    "MINION": 24, "PYLON": 24, "WARD": 28, "CYCLER": 24,
+    "ALLOCATOR": 24, "QUANTIZER": 28, "GC_CORE": 40,
+    "RUNNER": 20, "BRUTE": 34, "MARKSMAN": 24, "SHORT": 18,
+    "SPLITTER": 32, "GATE": 32, "LOH": 56,
+}
+
+GATE_LOCK_LIMIT = 2
 
 # 多波次字段（#137）：后续波次的刷新节拍与出生口。
 WAVE_SPAWN_MODES = ("batch", "sequence", "group")
@@ -83,6 +128,13 @@ _FALLBACK_HP = {
     "ALLOCATOR": 70,
     "QUANTIZER": 100,
     "GC_CORE": 600,
+    "RUNNER": 20,
+    "BRUTE": 96,
+    "MARKSMAN": 48,
+    "SHORT": 12,
+    "SPLITTER": 96,
+    "GATE": 96,
+    "LOH": 320,
 }
 
 _HP_TABLE_NAMES = ("ENEMY_HP", "DEFAULT_HP", "NODE_HP")
@@ -163,10 +215,145 @@ def node_hp(kind):
     raise ValueError("未知节点类型: %r" % (kind,))
 
 
+def enemy_group(kind):
+    """返回 ``normal`` / ``elite`` / ``boss``；未知 kind 按普通处理。"""
+    return ENEMY_GROUPS.get(str(kind).upper(), "normal")
+
+
+def enemy_name(kind):
+    """返回敌人中文名；未知 kind 原样返回。"""
+    kind = str(kind).upper()
+    return ENEMY_NAMES.get(kind, kind)
+
+
+def enemy_radius(kind):
+    """返回编辑器默认半径（1920 设计像素，调用方按当前宽度换算）。"""
+    kind = str(kind).upper()
+    return ENEMY_RADIUS.get(kind, ENEMY_RADIUS["MINION"])
+
+
 def _default_name(kind, index):
     if kind == ROOT_KIND:
         return "SCOPE" if index == 0 else "SCOPE.%02d" % (index + 1)
     return "%s.%02d" % (kind, index + 1)
+
+
+def _edge_parts(edge):
+    """从关卡边（列表或对象）取 ``(a, b, kind)``；非法返回 None。"""
+    if isinstance(edge, dict):
+        a, b, kind = edge.get("a"), edge.get("b"), edge.get("kind")
+    elif isinstance(edge, (list, tuple)) and len(edge) >= 3:
+        a, b, kind = edge[0], edge[1], edge[2]
+    else:
+        return None
+    if not isinstance(a, str) or not isinstance(b, str):
+        return None
+    return a, b, (kind.upper() if isinstance(kind, str) else kind)
+
+
+def _strong_sources(edges, target_id):
+    """按边顺序返回指向 ``target_id`` 的 STRONG 边来源节点 id。"""
+    sources = []
+    for edge in edges:
+        parts = _edge_parts(edge)
+        if parts is not None and parts[2] == "STRONG" and parts[1] == target_id:
+            sources.append(parts[0])
+    return sources
+
+
+def _validate_gate_config(nodes, edges, where, errors):
+    """校验某一波内 GATE 的 ``gate_id`` / ``gate_locks`` 字段。"""
+    if not isinstance(nodes, list) or not isinstance(edges, list):
+        return
+    seen_ids = {}
+    for i, node in enumerate(nodes):
+        if not isinstance(node, dict) or node.get("kind") != "GATE":
+            continue
+        here = "%s[%d]" % (where, i)
+        nid = node.get("id") if isinstance(node.get("id"), str) else ""
+
+        gate_id = node.get("gate_id")
+        if gate_id is not None:
+            if not isinstance(gate_id, str) or not gate_id.strip():
+                errors.append("%s.gate_id 必须是非空字符串" % here)
+            else:
+                text = gate_id.strip()
+                if text in seen_ids:
+                    errors.append("%s.gate_id 重复: %s" % (here, text))
+                else:
+                    seen_ids[text] = i
+
+        locks = node.get("gate_locks")
+        if locks is None:
+            continue
+        if not isinstance(locks, list):
+            errors.append("%s.gate_locks 必须是来源节点 id 数组" % here)
+            continue
+        sources = _strong_sources(edges, nid)
+        expected = min(GATE_LOCK_LIMIT, len(sources))
+        if len(locks) > GATE_LOCK_LIMIT:
+            errors.append("%s.gate_locks 最多 %d 条"
+                          % (here, GATE_LOCK_LIMIT))
+        if any(not isinstance(s, str) or not s for s in locks):
+            errors.append("%s.gate_locks 的元素必须是非空节点 id" % here)
+        elif len(set(locks)) != len(locks):
+            errors.append("%s.gate_locks 不能重复" % here)
+        else:
+            missing = [s for s in locks if s not in sources]
+            if missing:
+                errors.append("%s.gate_locks 找不到对应的 STRONG 入边: %s"
+                              % (here, ", ".join(missing)))
+            if len(locks) != expected:
+                errors.append(
+                    "%s.gate_locks 需要 %d 条来源（当前 GATE 有 %d 条 STRONG 入边）"
+                    % (here, expected, len(sources)))
+
+
+def _normalize_gate_config(nodes, edges):
+    """补齐 GATE 字段，并把锁边排到边列表前面。
+
+    返回重排后的边列表。每个 GATE 的 ``gate_locks`` 最终都会是明确的
+    来源 id 列表；即使原数据没有该字段，也按当前边顺序取前两条强入边，
+    与 Battle 的自动选锁保持一致。
+    """
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("kind") != "GATE":
+            continue
+        gate_id = node.get("gate_id")
+        if not isinstance(gate_id, str) or not gate_id.strip():
+            node["gate_id"] = str(node.get("id") or "")
+        else:
+            node["gate_id"] = gate_id.strip()
+        sources = _strong_sources(edges, node.get("id"))
+        chosen = []
+        raw = node.get("gate_locks")
+        if isinstance(raw, list):
+            for src in raw:
+                if (isinstance(src, str) and src in sources
+                        and src not in chosen
+                        and len(chosen) < GATE_LOCK_LIMIT):
+                    chosen.append(src)
+        for src in sources:
+            if len(chosen) >= GATE_LOCK_LIMIT:
+                break
+            if src not in chosen:
+                chosen.append(src)
+        node["gate_locks"] = chosen
+
+    lock_pairs = set()
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("kind") != "GATE":
+            continue
+        for src in node.get("gate_locks", []):
+            lock_pairs.add((src, node.get("id")))
+    locked, rest = [], []
+    for edge in edges:
+        a, b, ekind = edge
+        if ekind == "STRONG" and (a, b) in lock_pairs:
+            locked.append(edge)
+        else:
+            rest.append(edge)
+    return locked + rest
 
 
 def _safe_filename(code):
@@ -303,6 +490,8 @@ def validate_level(data):
             errors.append("%s.kind 必须是 STRONG 或 WEAK（当前 %r）"
                           % (where, kind))
 
+    _validate_gate_config(nodes, edges, "nodes", errors)
+
     # ------------------------------------------------------------ 后续波次
     waves = data.get("extra_waves", [])
     if not isinstance(waves, list):
@@ -393,6 +582,10 @@ def validate_level(data):
             ekind = kind.upper() if isinstance(kind, str) else kind
             if ekind not in EDGE_TYPES:
                 errors.append("%s.kind 必须是 STRONG 或 WEAK" % ew)
+
+        _validate_gate_config(
+            wnodes if isinstance(wnodes, list) else [], wedges,
+            "%s.nodes" % where, errors)
 
     return errors
 
@@ -494,7 +687,7 @@ def normalize_level(data):
         if ekind not in EDGE_TYPES:
             ekind = "STRONG"
         edges.append([a, b, ekind])
-    out["edges"] = edges
+    out["edges"] = _normalize_gate_config(nodes, edges)
 
     # ------------------------------------------------------------ 后续波次
     waves = []
@@ -566,7 +759,7 @@ def normalize_level(data):
             if ekind not in EDGE_TYPES:
                 ekind = "STRONG"
             wedges.append([a, b, ekind])
-        wout["edges"] = wedges
+        wout["edges"] = _normalize_gate_config(wnodes, wedges)
         waves.append(wout)
     out["extra_waves"] = waves
 

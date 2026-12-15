@@ -5,6 +5,15 @@ Alpha 阶段不保证存档/接口兼容。
 
 ## [Unreleased]
 
+### Added（2026-12-14 v0.6 运行时层普通/精英敌人，#125）
+
+- 内容层接入 7 种新敌人：`RUNNER` / `BRUTE` / `MARKSMAN` / `SHORT` / `SPLITTER` / `GATE` / `LOH`；`KEEP_ENEMIES` 扩为 14 种，并补充分组、中文名与编辑器默认半径
+- `tools/level_editor.py` 敌人列表改为双列：旧 7 种保持 `1-7`，新增 7 种用 `Shift+1-7`；节点按默认半径绘制，选中时显示中文名与分类
+- `GATE` 节点支持 `gate_id` / `gate_locks` 双锁边字段；编辑器新增 `L` 锁边模式，校验、保存加载与战斗层的自动选锁保持一致
+- 新增 [`docs/ENEMIES.md`](docs/ENEMIES.md)，并补入《v0.6 运行时层敌人清单》《v0.6 运行时层敌人分工》两份参考文档；同步更新 `docs/CONTENT.md`、README、ROADMAP 与文档索引
+- 内容层回归覆盖新敌人默认值、编辑器槽位与快捷键、GATE 锁边配置，以及自定义关卡生成与清场
+- 新增敌人的 HP、半径等数值均标注为暂定值，后续按实际体验调整
+
 ### Changed（2026-12-01 内容精简）
 
 - 删除旧 22 个固定房间、旧教程和 5 区流程，改为 `memory_run/content/levels/*.json` 自定义关卡

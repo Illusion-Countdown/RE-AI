@@ -7,7 +7,9 @@
     python tools/level_editor.py --check
 
 操作：
-    1-7            选择敌人类型
+    1-7            选择旧 7 种敌人类型
+    Shift+1-7      选择 v0.6 新增 7 种敌人类型（点击右列也可）
+    L              切换 GATE 锁边模式；点击 GATE 的 STRONG 入边切换锁
     + / -          放置数量
     左键           放置 / 选中 / 拖动
     右键           删除节点
@@ -48,9 +50,10 @@ from memory_run.const import (
 )
 from memory_run.battle.constants import ENEMY_HP, ENEMY_COLORS
 from memory_run.content.level_schema import (
-    DEFAULT_WAVE_SPAWN, EDGE_TYPES, KEEP_ENEMIES, LEVEL_DIR, LevelError,
-    MIN_WAVE_WAIT, WAVE_SPAWN_MODES, load_level_file, load_levels, new_level,
-    node_hp, save_level, validate_level,
+    DEFAULT_WAVE_SPAWN, EDGE_TYPES, GATE_LOCK_LIMIT, KEEP_ENEMIES, LEVEL_DIR,
+    LevelError, MIN_WAVE_WAIT, WAVE_SPAWN_MODES, enemy_group, enemy_name,
+    enemy_radius, load_level_file, load_levels, new_level, node_hp,
+    save_level, validate_level,
 )
 
 FPS = 60
@@ -86,6 +89,7 @@ class LevelEditor:
         self.input_text = ""
         self.wave_index = -1
         self.entrance_mode = False
+        self.lock_mode = False
         self.level = new_level("custom_01", "CUSTOM 01", "自定义关卡 01")
         self._refresh_files()
         if path:
@@ -130,6 +134,7 @@ class LevelEditor:
         self.edge_start = None
         self.wave_index = -1
         self.entrance_mode = False
+        self.lock_mode = False
         self._sync_next_id()
         self.status = "loaded " + Path(path).name
 
@@ -171,6 +176,7 @@ class LevelEditor:
         self.input_text = ""
         self.wave_index = -1
         self.entrance_mode = False
+        self.lock_mode = False
         self._sync_next_id()
         self.status = "new %s level" % level_type
 
@@ -274,6 +280,88 @@ class LevelEditor:
                 nums.append(int(nid[1:]))
         self._next_id = max(nums + [0]) + 1
 
+    # ------------------------------------------------------------ 敌人槽位
+    def _enemy_rects(self):
+        """返回 ``(kind, rect)``；旧 7 种在左列，v0.6 新增 7 种在右列。"""
+        rects = []
+        width = (280 - 6) // 2
+        for i, kind in enumerate(KEEP_ENEMIES):
+            col, row = divmod(i, 7)
+            x = 14 + col * (width + 6)
+            rects.append((kind, pygame.Rect(x, 154 + row * 38, width, 32)))
+        return rects
+
+    def _set_kind(self, kind):
+        self.kind = kind
+        group = {"normal": "普通", "elite": "精英", "boss": "小BOSS"}.get(
+            enemy_group(kind), "普通")
+        self.status = "kind %s / %s / %s" % (kind, enemy_name(kind), group)
+
+    def _node_radius(self, kind):
+        """编辑器绘制/命中半径：从 1920 设计值换算到当前 2K 逻辑像素。"""
+        return max(10, int(round(enemy_radius(kind) * W / 1920.0)))
+
+    # ------------------------------------------------------------ GATE 锁边
+    def _repair_gate_locks(self):
+        """补齐当前波次内每个 GATE 的 gate_id / gate_locks。"""
+        for gate in self.nodes:
+            if gate.get("kind") != "GATE":
+                continue
+            if not gate.get("gate_id"):
+                gate["gate_id"] = str(gate.get("id") or "")
+            sources = [e[0] for e in self.edges
+                       if e[1] == gate.get("id") and e[2] == "STRONG"]
+            locks = gate.get("gate_locks")
+            chosen = []
+            if isinstance(locks, list):
+                for src in locks:
+                    if src in sources and src not in chosen:
+                        chosen.append(src)
+            for src in sources:
+                if len(chosen) >= GATE_LOCK_LIMIT:
+                    break
+                if src not in chosen:
+                    chosen.append(src)
+            gate["gate_locks"] = chosen[:GATE_LOCK_LIMIT]
+
+    def _gate_locked(self, edge):
+        a, b, kind = edge
+        if kind != "STRONG":
+            return False
+        dst = next((n for n in self.nodes if n.get("id") == b), None)
+        return bool(dst and dst.get("kind") == "GATE"
+                    and a in (dst.get("gate_locks") or []))
+
+    def _toggle_gate_lock(self, edge_idx):
+        """在 GATE 锁边模式里切换一条 STRONG 入边是否为锁。"""
+        if edge_idx is None or not (0 <= edge_idx < len(self.edges)):
+            self.status = "lock: 点击一条 GATE 的 STRONG 入边"
+            return
+        a, b, kind = self.edges[edge_idx]
+        dst = next((n for n in self.nodes if n.get("id") == b), None)
+        if dst is None or dst.get("kind") != "GATE":
+            self.status = "锁边只能配置在 GATE 的入边上"
+            return
+        if kind != "STRONG":
+            self.status = "锁边必须是 STRONG 边"
+            return
+        locks = dst.setdefault("gate_locks", [])
+        if a in locks:
+            locks.remove(a)
+        else:
+            if len(locks) >= GATE_LOCK_LIMIT:
+                self.status = ("GATE 已有 %d 条锁边，先取消一条"
+                               % GATE_LOCK_LIMIT)
+                return
+            locks.append(a)
+        sources = [e[0] for e in self.edges
+                   if e[1] == b and e[2] == "STRONG"]
+        need = min(GATE_LOCK_LIMIT, len(sources))
+        self.status = "gate %s locks %s" % (
+            dst.get("gate_id") or b, "/".join(locks) or "-")
+        if len(locks) != need:
+            self.status += "（当前 %d/%d 条锁边）" % (len(locks), need)
+
     # ------------------------------------------------------------ 波次操作
     def wave_count(self):
         return 1 + len(self.level.get("extra_waves") or [])
@@ -295,6 +383,7 @@ class LevelEditor:
         self.edge_start = None
         self.dragging = False
         self.entrance_mode = False
+        self.lock_mode = False
         self._sync_next_id()
         self.status = "edit " + self.wave_label(index)
 
@@ -406,10 +495,11 @@ class LevelEditor:
 
     def _node_at(self, pos):
         best = None
-        best_d = 30
+        best_d = None
         for n in self.nodes:
             d = vdist(pos[0], pos[1], *self._screen_center(n))
-            if d < best_d:
+            reach = max(30, self._node_radius(n.get("kind", "")))
+            if d <= reach and (best_d is None or d < best_d):
                 best, best_d = n, d
         return best
 
@@ -443,6 +533,9 @@ class LevelEditor:
                 node["hp"] = node_hp(self.kind)
             if self.kind == "WARD":
                 node["barrier"] = True
+            if self.kind == "GATE":
+                node["gate_id"] = nid
+                node["gate_locks"] = []
             self.nodes.append(node)
         self.status = "placed %d x %s" % (self.count, self.kind)
 
@@ -453,12 +546,14 @@ class LevelEditor:
         nid = node["id"]
         self.nodes[:] = [n for n in self.nodes if n["id"] != nid]
         self.edges[:] = [e for e in self.edges if e[0] != nid and e[1] != nid]
+        self._repair_gate_locks()
         if self.selected is node:
             self.selected = None
 
     def delete_edge(self, idx):
         if idx is not None and 0 <= idx < len(self.edges):
             self.edges.pop(idx)
+            self._repair_gate_locks()
             self.status = "edge deleted"
 
     def add_edge(self, a, b):
@@ -473,6 +568,7 @@ class LevelEditor:
                 self.status = "duplicate edge rejected"
                 return
         self.edges.append([a["id"], b["id"], self.edge_kind])
+        self._repair_gate_locks()
         self.status = "edge %s %s -> %s" % (self.edge_kind, a["id"], b["id"])
 
     # ------------------------------------------------------------ 输入
@@ -497,8 +593,15 @@ class LevelEditor:
                 return False
             if ev.key == pygame.K_TAB:
                 self.edge_mode = not self.edge_mode
+                self.lock_mode = False
                 self.edge_start = None
                 self.status = "edge mode %s" % ("on" if self.edge_mode else "off")
+            elif ev.key == pygame.K_l:
+                self.lock_mode = not self.lock_mode
+                self.edge_mode = False
+                self.edge_start = None
+                self.status = ("gate lock mode on：点击 GATE 的 STRONG 入边"
+                               if self.lock_mode else "gate lock mode off")
             elif ev.key == pygame.K_e:
                 self.edge_kind = "WEAK" if self.edge_kind == "STRONG" else "STRONG"
                 self.status = "edge type " + self.edge_kind
@@ -540,8 +643,11 @@ class LevelEditor:
             elif ev.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                 self.count = max(1, self.count - 1)
             elif pygame.K_1 <= ev.key <= pygame.K_7:
-                self.kind = KEEP_ENEMIES[ev.key - pygame.K_1]
-                self.status = "kind " + self.kind
+                index = ev.key - pygame.K_1
+                if mods & pygame.KMOD_SHIFT:
+                    index += 7
+                if index < len(KEEP_ENEMIES):
+                    self._set_kind(KEEP_ENEMIES[index])
             return True
         if ev.type == pygame.MOUSEBUTTONDOWN:
             if self.entrance_mode:
@@ -567,6 +673,9 @@ class LevelEditor:
             if self.level.get("type") == "shop":
                 self.status = "商店关卡没有地图：T 切回战斗"
                 return True
+            if self.lock_mode:
+                self._toggle_gate_lock(self._edge_at(ev.pos))
+                return True
             n = self._node_at(ev.pos)
             if self.edge_mode:
                 if n is not None:
@@ -582,6 +691,11 @@ class LevelEditor:
                 self.dragging = True
                 cx, cy = self._screen_center(n)
                 self.drag_off = (ev.pos[0] - cx, ev.pos[1] - cy)
+                if n.get("kind") == "GATE":
+                    self.status = "GATE %s locks %s (max %d)  [L]" % (
+                        n.get("gate_id") or n["id"],
+                        "/".join(n.get("gate_locks") or []) or "-",
+                        GATE_LOCK_LIMIT)
             else:
                 self.add_node(self._canvas_pos(ev.pos))
             return True
@@ -598,11 +712,9 @@ class LevelEditor:
 
     def _panel_click(self, pos):
         # 敌人类型行
-        for i, kind in enumerate(KEEP_ENEMIES):
-            r = pygame.Rect(14, 154 + i * 38, 280, 32)
+        for kind, r in self._enemy_rects():
             if r.collidepoint(pos):
-                self.kind = kind
-                self.status = "kind " + kind
+                self._set_kind(kind)
                 return True
         # 文件行
         for i, path in enumerate(self.files[:6]):
@@ -620,6 +732,7 @@ class LevelEditor:
                     self.new_level()
                 elif key == "edge":
                     self.edge_mode = not self.edge_mode
+                    self.lock_mode = False
                 return True
         # 类型 / 商店字段行
         if self._type_rows()["type"].collidepoint(pos):
@@ -699,7 +812,11 @@ class LevelEditor:
             p1 = self._screen_center(by_id[a])
             p2 = self._screen_center(by_id[b])
             color = PURPLE if kind == "WEAK" else CYAN
-            if kind == "WEAK":
+            if self._gate_locked((a, b, kind)):
+                pygame.draw.line(s, GOLD, p1, p2, 3)
+                mid = ((p1[0] + p2[0]) // 2, (p1[1] + p2[1]) // 2 - 9)
+                blit_text(s, "LOCK", mid, 8, GOLD, mono=True, anchor="center")
+            elif kind == "WEAK":
                 _dashed(s, color, p1, p2)
             else:
                 pygame.draw.line(s, dim(color, 0.75), p1, p2, 2)
@@ -709,18 +826,26 @@ class LevelEditor:
             if n["kind"] == "ROOT":
                 col = (180, 196, 214)
             selected = self.selected is n
+            radius = self._node_radius(n["kind"])
             if selected:
-                pygame.draw.circle(s, CYAN, (x, y), 24, 2)
-            glow(s, x, y, 24, col, 0.12)
+                pygame.draw.circle(s, CYAN, (x, y), radius + 9, 2)
+            glow(s, x, y, radius, col, 0.12)
             if n["kind"] == "ROOT":
-                pts = [(x, y - 16), (x + 16, y), (x, y + 16), (x - 16, y)]
+                pts = [(x, y - radius), (x + radius, y),
+                       (x, y + radius), (x - radius, y)]
                 pygame.draw.polygon(s, dim(col, 0.7), pts, 2)
             else:
-                pygame.draw.circle(s, dim(col, 0.8), (x, y), 15, 2)
+                pygame.draw.circle(s, dim(col, 0.8), (x, y), radius, 2)
                 pygame.draw.circle(s, col, (x, y), 3)
-            blit_text(s, n["id"], (x, y + 20), 9, DIM2, mono=True, anchor="center")
+            blit_text(s, n["id"], (x, y + radius + 5), 9, DIM2,
+                      mono=True, anchor="center")
             if n.get("boss"):
-                blit_text(s, "BOSS", (x, y - 24), 8, GOLD, mono=True, anchor="center")
+                blit_text(s, "BOSS", (x, y - radius - 9), 8, GOLD,
+                          mono=True, anchor="center")
+            if n["kind"] == "GATE":
+                blit_text(s, "LOCK %d" % len(n.get("gate_locks") or []),
+                          (x, y - radius - 9), 8, GOLD,
+                          mono=True, anchor="center")
         if not is_shop and self.wave is not None:
             for i, pt in enumerate(self._entrances()):
                 cx = int(PLAY.x + pt[0] * PLAY.w)
@@ -754,23 +879,24 @@ class LevelEditor:
 
     def _draw_panel(self, s):
         blit_text(s, "LEVEL EDITOR", (20, 70), 11, CYAN, mono=True)
-        blit_text(s, "ENEMIES  1-7", (14, 120), 10, DIM, mono=True)
-        for i, kind in enumerate(KEEP_ENEMIES):
-            r = pygame.Rect(14, 154 + i * 38, 280, 32)
+        blit_text(s, "ENEMIES  1-7 / Shift+1-7", (14, 120), 10, DIM, mono=True)
+        for i, (kind, r) in enumerate(self._enemy_rects()):
             on = kind == self.kind
             pygame.draw.rect(s, (18, 28, 38) if on else (10, 14, 20), r, border_radius=4)
             if on:
                 pygame.draw.rect(s, ENEMY_COLORS.get(kind, WHITE), r, 1, border_radius=4)
-            blit_text(s, "%d" % (i + 1), (r.x + 10, r.y + 8), 11,
+            key_label = "%d" % (i + 1) if i < 7 else "S%d" % (i - 6)
+            blit_text(s, key_label, (r.x + 6, r.y + 9), 9,
                       ENEMY_COLORS.get(kind, WHITE), mono=True)
-            blit_text(s, kind, (r.x + 34, r.y + 7), 12, WHITE, mono=True)
-            blit_text(s, str(ENEMY_HP.get(kind, "?")), (r.right - 10, r.y + 8),
-                      10, DIM2, mono=True, anchor="topright")
+            blit_text(s, kind, (r.x + 25, r.y + 7), 10, WHITE, mono=True)
+            blit_text(s, str(ENEMY_HP.get(kind, "?")), (r.right - 5, r.y + 9),
+                      9, DIM2, mono=True, anchor="topright")
         blit_text(s, "COUNT  %d   [+ / -]" % self.count, (14, 440), 11, DIM, mono=True)
         blit_text(s, "EDGE  %s   [E]" % self.edge_kind, (14, 464), 11,
                   PURPLE if self.edge_kind == "WEAK" else CYAN, mono=True)
-        blit_text(s, "MODE  %s   [Tab]" % ("EDGE" if self.edge_mode else "PLACE"),
-                  (14, 488), 11, GOLD if self.edge_mode else DIM, mono=True)
+        mode = "LOCK" if self.lock_mode else ("EDGE" if self.edge_mode else "PLACE")
+        blit_text(s, "MODE  %s   [Tab / L]" % mode,
+                  (14, 488), 11, GOLD if mode != "PLACE" else DIM, mono=True)
         blit_text(s, "FILES  [F next / click]", (14, 530), 10, DIM, mono=True)
         for i, path in enumerate(self.files[:6]):
             r = pygame.Rect(14, 560 + i * 26, 280, 22)
@@ -789,6 +915,8 @@ class LevelEditor:
         blit_text(s, "Ctrl+S save   N new   F next", (14, 740), 9, DIM2, mono=True)
         blit_text(s, "Tab edge mode   E STRONG/WEAK", (14, 758), 9, DIM2, mono=True)
         blit_text(s, "B boss   Del remove   RMB delete", (14, 776), 9, DIM2, mono=True)
+        blit_text(s, "L gate lock mode   Shift+1-7 new", (14, 794), 9,
+                  DIM2, mono=True)
 
         # 类型 / 商店字段
         is_shop = self.level.get("type") == "shop"

@@ -231,6 +231,42 @@ def _assert_state(run, where):
     assert run.speed > 0, "%s 移速变成 0" % where
 
 
+def check_map_content():
+    """从生成的地图里按节点抽内容：6 事件 / 4 奖励 / 6 商店都能解析到池里。"""
+    from memory_run.content import content_pools, mapgen
+
+    data = mapgen.generate(42)
+    seed = data["seed"]
+    events = rewards = shops = 0
+    for commit in data["commits"]:
+        ctype = commit["type"]
+        if ctype == "event":
+            resolved = content_pools.resolve_node(commit, seed)
+            assert resolved and (resolved.get("options") or resolved.get("gain")), \
+                "事件 %s 解析不到内容: %r" % (commit["id"], commit.get("event"))
+            assert not commit.get("status"), "%s 仍是占位" % commit["id"]
+            events += 1
+        elif ctype == "reward":
+            resolved = content_pools.resolve_node(commit, seed)
+            assert resolved and resolved.get("options"), \
+                "奖励 %s 解析不到内容: %r" % (commit["id"], commit.get("reward"))
+            assert not commit.get("status"), "%s 仍是占位" % commit["id"]
+            rank = int(commit.get("rank", 0))
+            seg = 1 if 1 <= rank <= 3 else (2 if 5 <= rank <= 6 else 3)
+            assert int(resolved.get("segment") or 0) == seg, \
+                "奖励 %s 的段不匹配（rank %d → 段 %d，实际 %s）" % (
+                    commit["id"], rank, seg, resolved.get("segment"))
+            rewards += 1
+        elif ctype == "shop":
+            resolved = content_pools.resolve_node(commit, seed)
+            assert resolved and resolved.get("pool"), \
+                "商店 %s 解析不到 pool: %r" % (commit["id"], commit.get("pool"))
+            shops += 1
+    assert (events, rewards, shops) == (6, 4, 6), \
+        "地图内容数量不对：事件 %d / 奖励 %d / 商店 %d" % (events, rewards, shops)
+    return events + rewards + shops
+
+
 def main():
     events = load(EVENTS_FILE)
     rewards = load(REWARDS_FILE)
@@ -244,6 +280,9 @@ def main():
 
     check_shop_pool(shops)
     print("商店池 OK：runtime_shop")
+
+    total = check_map_content()
+    print("地图抽取 OK：6 事件 / 4 奖励 / 6 商店（共 %d 个内容节点可解析）" % total)
 
     count, used = check_settlement(events["events"], rewards["rewards"])
     print("结算 OK：%d 次全部通过（RunState 来源: %s）"

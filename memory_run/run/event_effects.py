@@ -104,14 +104,21 @@ def _repair_dead(run, count):
     return "修复坏死格 %d/%d" % (fixed, count)
 
 
-def _lose_card(run):
-    """随机收回一张拥有的牌；没有则不收。"""
+def _lose_card(run, count=1):
+    """随机收回 ``count`` 张拥有的牌；没有则不收，不足则收回现有的。"""
+    count = max(1, int(count or 1))
     cards = list(run.deck.cards)
     if not cards:
         return "没有可收回的卡"
-    card = run.rng.choice(cards)
-    run.deck.remove_card(card)
-    return "收回卡 %s" % card.key
+    picked = []
+    pool = cards[:]
+    while pool and len(picked) < count:
+        card = run.rng.choice(pool)
+        pool.remove(card)
+        picked.append(card)
+    for card in picked:
+        run.deck.remove_card(card)
+    return "收回卡 %s" % "、".join(c.key for c in picked)
 
 
 def _necro(run, count):
@@ -128,7 +135,7 @@ _APPLY = {
     "card_random": lambda run, eff: _card_random(run, eff.get("count", 1)),
     "upgrade_card": lambda run, eff: _upgrade_card(run),
     "repair_dead": lambda run, eff: _repair_dead(run, eff.get("count", 1)),
-    "lose_card": lambda run, eff: _lose_card(run),
+    "lose_card": lambda run, eff: _lose_card(run, eff.get("count", 1)),
     "necro": lambda run, eff: _necro(run, eff.get("count", 1)),
 }
 

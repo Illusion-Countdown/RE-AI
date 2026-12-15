@@ -20,6 +20,7 @@ for _name, _path in (("memory_run", ROOT / "memory_run"),
         sys.modules[_name] = _mod
 
 from memory_run.content import mapgen  # noqa: E402
+from memory_run.content import content_pools  # noqa: E402
 from memory_run.content.map_schema import (  # noqa: E402
     MapError, load_map_file, validate_map,
 )
@@ -99,11 +100,36 @@ def check_generated(seed, data, skeleton, rules):
             if by_id[other]["type"] == "shop":
                 raise AssertionError("seed %d: %s 与 %s 两家商店相邻" % (seed, cid, other))
 
-    # 内容节点必须带 status: placeholder（battle 除外）
+    # 内容已就绪：内容节点不再带 placeholder，且必须能解析到池里的真实内容
+    cp = content_pools
     for commit in commits:
-        if commit["type"] in ("event", "shop", "reward"):
-            assert commit.get("status") == "placeholder", \
-                "seed %d: %s 缺少 placeholder" % (seed, commit["id"])
+        kind = commit["type"]
+        if kind == "event":
+            assert not commit.get("status"), \
+                "seed %d: 事件 %s 仍是占位" % (seed, commit["id"])
+            event = cp.get_event(commit.get("event"))
+            assert event is not None, \
+                "seed %d: 事件 %s 的 id 不在事件池里: %r" % (
+                    seed, commit["id"], commit.get("event"))
+            assert event.get("options") or event.get("gain")
+        elif kind == "reward":
+            assert not commit.get("status"), \
+                "seed %d: 奖励 %s 仍是占位" % (seed, commit["id"])
+            reward = cp.get_reward(commit.get("reward"))
+            assert reward is not None, \
+                "seed %d: 奖励 %s 的 id 不在奖励池里: %r" % (
+                    seed, commit["id"], commit.get("reward"))
+        elif kind == "shop":
+            assert not commit.get("status"), \
+                "seed %d: 商店 %s 仍是占位" % (seed, commit["id"])
+            assert cp.get_shop_pool(commit.get("pool")) is not None, \
+                "seed %d: 商店 %s 的 pool 不在商店池里: %r" % (
+                    seed, commit["id"], commit.get("pool"))
+
+    # 同一种事件不会在同一张图上出现两次（池子够大，抽完不放回）
+    ev_ids = [c["event"] for c in commits if c["type"] == "event"]
+    assert len(ev_ids) == len(set(ev_ids)), \
+        "seed %d: 同一张图里抽到了重复事件" % seed
 
 
 def check_p0(path):
@@ -113,6 +139,9 @@ def check_p0(path):
     for commit in data["commits"]:
         if commit["type"] == "reward":
             assert commit.get("reward"), "P0 的奖励节点缺少 reward 字段"
+        if commit["type"] in ("event", "shop", "reward"):
+            assert not commit.get("status"), \
+                "P0 的 %s 仍带 placeholder（内容已完成，应替换）" % commit["id"]
 
 
 def main():
@@ -133,6 +162,13 @@ def main():
                "seed %d 两次生成结果不同" % seed
         check_generated(seed, first, skeleton, rules)
     print("%d 个 seed 全部通过（含同 seed 复现）" % SEEDS)
+
+    # 容错：内容不可用时保留占位，不阻塞开图
+    no_content = mapgen.generate(0, skeleton, rules, content=False)
+    placeholders = [c for c in no_content["commits"]
+                    if c.get("status") == "placeholder"]
+    assert placeholders, "内容不可用时应该保留 placeholder"
+    print("占位回退 OK：%d 个内容节点保留 placeholder" % len(placeholders))
 
     # 反例：配额与槽位不匹配必须报错
     bad = json.loads(json.dumps(rules))

@@ -145,9 +145,29 @@ def check_constraints(skeleton, rules, types):
     return True
 
 
-def build(skeleton, rules, types, seed):
-    """把类型写进骨架，产出可过 validate_map 的地图。"""
+def draw_content(skeleton, types, seed):
+    """按 seed 为内容槽抽具体内容；内容不可用时返回空（保留占位）。"""
+    try:
+        from memory_run.content import content_pools
+    except Exception:
+        return {}
+    slots_ = [{"id": c["id"], "type": types[c["id"]],
+               "segment": c.get("segment")} for c in slots(skeleton)]
+    rng = random.Random("%s:content:%d" % (RNG_PREFIX, int(seed)))
+    try:
+        return content_pools.draw_layer_slots(slots_, rng)
+    except content_pools.ContentError:
+        return {}
+
+
+def build(skeleton, rules, types, seed, content=None):
+    """把类型写进骨架，产出可过 validate_map 的地图。
+
+    ``content`` 为 ``{slot_id: {field: value}}``：给了就用具体内容并去掉
+    placeholder；没给（内容未完成 / 读不出来）就沿用 pool id + placeholder。
+    """
     payload = rules.get("payload") or {}
+    content = content or {}
     commits = []
     for commit in skeleton["commits"]:
         item = {
@@ -160,7 +180,10 @@ def build(skeleton, rules, types, seed):
             name = types[commit["id"]]
             item["type"] = name
             item.update(copy.deepcopy(payload.get(name) or {}))
-            if name != "battle":
+            extra = content.get(commit["id"])
+            if name in ("event", "reward", "shop") and extra:
+                item.update(extra)
+            elif name != "battle":
                 item["status"] = PLACEHOLDER
         elif role == "start":
             item["type"] = "start"
@@ -190,7 +213,7 @@ def build(skeleton, rules, types, seed):
     }
 
 
-def generate(seed, skeleton=None, rules=None, attempts=ATTEMPTS):
+def generate(seed, skeleton=None, rules=None, attempts=ATTEMPTS, content=True):
     """按 seed 生成一张地图；失败回退 P0 占位图。"""
     skeleton = skeleton if skeleton is not None else load_skeleton()
     rules = rules if rules is not None else load_rules()
@@ -199,7 +222,8 @@ def generate(seed, skeleton=None, rules=None, attempts=ATTEMPTS):
         types = sample_types(skeleton, rules, rng)
         if not check_constraints(skeleton, rules, types):
             continue
-        data = build(skeleton, rules, types, seed)
+        extra = draw_content(skeleton, types, seed) if content else {}
+        data = build(skeleton, rules, types, seed, content=extra)
         errors = validate_map(data)
         if errors:
             raise MapError("生成结果不合法: %s" % "；".join(errors))

@@ -80,13 +80,8 @@ def _card_random(run, count):
 
 
 def _upgrade_card(run):
-    """把一张未升级的卡升到 ++；没有可升的则不做事。"""
-    candidates = [c for c in run.deck.cards if not c.up]
-    if not candidates:
-        return "没有可升级的卡"
-    card = run.rng.choice(candidates)
-    card.up = True
-    return "升级 %s → %s" % (card.key, card.name)
+    """当前版本不做 ++；保留效果类型供内容侧后续替换为升格奖励。"""
+    return "当前版本没有卡牌升格"
 
 
 def _repair_dead(run, count):

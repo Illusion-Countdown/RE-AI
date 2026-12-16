@@ -108,7 +108,18 @@ class ActionsMixin:
         if key == "CLIP":
             return self.do_clip(target, up)
         if key == "SWEEP":
-            return self.do_sweep(target, 5 if up else 3)
+            return self.do_sweep(target, 3)
+        if key == "SLICE":
+            edges = target if isinstance(target, list) else [target]
+            edges = [e for e in edges if e is not None]
+            cut = 0
+            for e in edges[:2]:
+                if self.cut_edge(e):
+                    cut += 1
+            if cut:
+                self.bus.emit(events.BATTLE_CUT_RESULT,
+                              player=self.player_node, count=cut)
+            return cut > 0
         if key == "WEAKEN":
             edges = target if isinstance(target, list) else [target]
             edges = [e for e in edges if e is not None]
@@ -149,17 +160,90 @@ class ActionsMixin:
             e = target[0] if isinstance(target, (list, tuple)) and target else target
             return self.do_steal(e, up)
         if key == "COMPRESS":
-            return self.do_compress(up)
+            return self.do_compress()
         if key == "ECC":
-            return self.do_ecc(2 if up else 1)
+            return self.do_ecc(1)
         if key == "LOSSY":
             self.explode(target[0], target[1], ws(180),
-                         120 if up else 80, GOLD)
-            added = self.run.add_dead_cells(3 if up else 2)
+                         80, GOLD)
+            added = self.run.add_dead_cells(2)
             if added:
                 self.toast(f"有损爆发：永久毁掉 {added} 个空闲格")
             self.bus.emit(events.BATTLE_LOSSY,
                           player=self.player_node, added=added)
+            return True
+        if key == "HEAL":
+            if self.hp >= self.max_hp - 0.001:
+                self.nope("生命已满")
+                return False
+            self.hp = min(self.max_hp, self.hp + 20.0)
+            self.run.hp = max(0.0, self.hp)
+            self.toast("回血：恢复 20 HP")
+            return True
+        if key == "SHIELD":
+            self.player_shield = 40.0
+            self.player_shield_t = 5.0
+            self.toast("护盾：40 护盾，持续 5 秒")
+            return True
+        if key == "REGEN":
+            self.regen_t = 5.0
+            self.regen_rate = 8.0
+            self.regen_tick = 0.0
+            self.toast("持续回血：5 秒内共恢复 40 HP")
+            return True
+        if key == "STRIKE":
+            if isinstance(target, (list, tuple)):
+                target = target[0] if target else None
+            n = target
+            if n is None or n is self.player_node or n.kind == "ROOT" \
+                    or not n.alive or not n.hostile:
+                return False
+            self.apply_damage(n, 45.0, AMBER, source="strike")
+            return True
+        if key == "CORRODE":
+            if not isinstance(target, (tuple, list)) or len(target) < 2:
+                return False
+            x, y = float(target[0]), float(target[1])
+            self.area_zones.append({
+                "kind": "corrode", "x": x, "y": y, "radius": ws(140),
+                "t": 4.0, "tick": 0.0, "dmg": 10.0, "color": PURPLE,
+            })
+            self.toast("腐蚀：4 秒区域持续伤害")
+            return True
+        if key == "RECHARGE":
+            self.recharge_t = 6.0
+            self.toast("回充：6 秒内工作内存恢复 ×4")
+            return True
+        if key == "BIND":
+            return self.do_bind(target)
+        if key == "OVERDUE":
+            if not isinstance(target, (tuple, list)) or len(target) < 2:
+                return False
+            x, y = float(target[0]), float(target[1])
+            radius = ws(220)
+            self.delayed_blasts.append({
+                "kind": "overdue", "x": x, "y": y, "radius": radius,
+                "t": 5.0, "damage": 120.0,
+            })
+            for n in self.graph.hostiles():
+                if n.alive and vdist(n.x, n.y, x, y) <= radius + n.r * 0.5:
+                    n.data["enrage_t"] = max(n.data.get("enrage_t", 0.0), 5.0)
+            self.toast("定时爆破：5 秒后爆炸；区域内敌人狂暴")
+            return True
+        if key == "FULL_GC":
+            killed = 0
+            for n in list(self.graph.hostiles()):
+                if not n.alive or n.data.get("boss") or n.immortal:
+                    continue
+                if self.graph.refcount(n) <= 1:
+                    self.kill_node(n, source="full_gc")
+                    killed += 1
+            if killed:
+                self.toast("全量回收：%d 个低引用敌人被 GC" % killed)
+            return killed > 0
+        if key == "TIMESTOP":
+            self.timestop_t = 3.0
+            self.toast("全场时停：3 秒；Boss 只停 1.5 秒")
             return True
         if key == "DOWN":
             self.slow_t = max(self.slow_t, 7.0 if up else 5.0)
@@ -384,15 +468,46 @@ class ActionsMixin:
         return True
 
     def do_compress(self, up=False):
-        free = self.deck.grid.free_count()
-        if free <= 0:
-            self.nope("没有空闲格可以压缩")
-            return False
-        self.work_used = max(self.work_used, free * (0.9 if not up else 0.95))
-        self.compress_t = 12.0 if (up or self.run.has("compressor")) else 8.0
-        self.compress_up = bool(up)
-        self.toast("压缩：工作内存拉到 90%，伤害提升，画质正在掉")
+        self.compress_t = 8.0
+        self.compress_up = False
+        self.toast("压缩：8 秒内伤害 +30%；结束后恢复 3 点工作内存")
         self.bus.emit(events.BATTLE_COMPRESS, player=self.player_node)
+        return True
+
+    def do_bind(self, target):
+        """BIND / 化敌为友：普通敌人断链并役使；Boss 走单独分支。"""
+        n = target
+        if isinstance(target, (list, tuple)):
+            n = target[0] if target else None
+        if n is None or n is self.player_node or n.kind == "ROOT" or not n.alive:
+            return False
+        if n.data.get("boss"):
+            edges = [e for e in self.graph.outgoing(n) if e.alive][:2]
+            for e in edges:
+                self.cut_edge(e)
+            n.stun = max(n.stun, 3.0)
+            self.toast("化敌为友：Boss 不转化；断链 + 暴露 3 秒")
+            return True
+        if not n.hostile or n.immortal or n.data.get("bind_active"):
+            return False
+        for e in list(self.graph.edges):
+            if e.alive and (e.src is n or e.dst is n):
+                self.graph.remove_edge(e)
+        n.hostile = False
+        n.targetable = False
+        n.collectible = False
+        n.immortal = True
+        if n.kind == "SHORT":
+            duration = 4.0
+        elif n.kind in ("ALLOCATOR", "QUANTIZER"):
+            duration = 6.0
+        else:
+            duration = 8.0
+        n.data["bind_active"] = True
+        n.data["bind_t"] = duration
+        n.timers["bind_atk"] = 0.3
+        self.graph.add_edge(self.player_node, n, STRONG, unique=False)
+        self.toast("化敌为友：役使 %s，持续 %.0f 秒" % (n.name or n.kind, duration))
         return True
 
     def do_ecc(self, n):
@@ -420,4 +535,3 @@ class ActionsMixin:
         return True
 
     # ================================================================ 伤害
-

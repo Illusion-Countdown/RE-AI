@@ -62,6 +62,15 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.redundancy_t = 0.0
         self.compress_t = 0.0
         self.compress_up = False
+        self.recharge_t = 0.0
+        self.player_shield = 0.0
+        self.player_shield_t = 0.0
+        self.regen_t = 0.0
+        self.regen_rate = 0.0
+        self.regen_tick = 0.0
+        self.timestop_t = 0.0
+        self.area_zones = []
+        self.delayed_blasts = []
         self.slow_t = 0.0
         self.erase_streak = 0
         self.streak_t = 0.0
@@ -383,11 +392,15 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.update_work(wdt)
         self.update_status(wdt)
         self.update_enemies(wdt)
-        self.update_waves(wdt)
-        self.update_extra_wave(wdt)
-        self.update_projectiles(wdt)
+        if self.timestop_t <= 0:
+            self.update_waves(wdt)
+            self.update_extra_wave(wdt)
+            self.update_projectiles(wdt)
         self.update_aliases(dt)
         self.update_pending(wdt)
+        self.update_zones(wdt)
+        self.update_delayed(wdt)
+        self.update_allies(wdt)
         self.update_cascade(dt)
         self.update_quality(wdt)
         self.resolve_gc()
@@ -404,4 +417,3 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
             self.state = "clear"
         else:
             self.state = "dead"
-

@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "final_boss_p1_mark",
+  "code": "RUNTIME_FINAL_P1",
+  "title": "FINAL BOSS · PHASE 1 / MARK",
+  "cn": "最终BOSS一阶段：Mark 标记与债务回声",
+  "phase": "mark",
+  "value_status": "placeholder",
+  "issues": {
+    "parent": 145,
+    "owner": 149,
+    "interface": 172
+  },
+  "boss": {
+    "id": "runtime_final",
+    "kind": "RUNTIME_FINAL",
+    "name": "梁文峰 · 投影",
+    "appearance": "projection",
+    "p": [0.50, 0.53],
+    "hostile": false,
+    "selectable": false,
+    "targetable": false,
+    "damageable": false
+  },
+  "marks": [
+    {
+      "id": "final_mark_top",
+      "kind": "FINAL_MARK",
+      "slot": "top",
+      "role": "REFILL",
+      "name": "MARK.TOP.REFILL",
+      "p": [0.50, 0.34],
+      "dormant": true,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_bottom",
+      "kind": "FINAL_MARK",
+      "slot": "bottom",
+      "role": "WRITE_PROTECT",
+      "name": "MARK.BOTTOM.WRITE_PROTECT",
+      "p": [0.50, 0.72],
+      "dormant": true,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_left",
+      "kind": "FINAL_MARK",
+      "slot": "left",
+      "role": "SHORT_SPAWN",
+      "name": "MARK.LEFT.SHORT_SPAWN",
+      "p": [0.18, 0.53],
+      "dormant": true,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_right",
+      "kind": "FINAL_MARK",
+      "slot": "right",
+      "role": "OVERCLOCK",
+      "name": "MARK.RIGHT.OVERCLOCK",
+      "p": [0.82, 0.53],
+      "dormant": true,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    }
+  ],
+  "cursor": {
+    "id": "final_cursor",
+    "kind": "FINAL_CURSOR",
+    "name": "游标",
+    "p": [0.50, 0.82],
+    "hp": 24,
+    "radius_design": 18,
+    "move_speed_design": 100,
+    "attack_range_design": 150,
+    "attack_damage": 4,
+    "attack_interval_s": 2.2,
+    "hostile": true,
+    "targetable": true,
+    "selectable": true
+  },
+  "edges": [],
+  "echo_caps": {
+    "normal": 2,
+    "elite": 1
+  },
+  "echo": {
+    "priority": ["elite", "normal"],
+    "sources": ["unvisited", "damage_killed"],
+    "exclude_cleared": true,
+    "reuse_enemy_kind": true,
+    "hp_ratio": 0.35,
+    "attack_scale": 0.50,
+    "overflow_policy": "deferred_pressure"
+  },
+  "transitions": {
+    "on_cleared": {
+      "to_phase": "sweep"
+    }
+  }
+}

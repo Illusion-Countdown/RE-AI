@@ -12,7 +12,6 @@
 | [CONTENT.md](CONTENT.md) | 当前 5 张手牌、14 种敌人、自定义关卡、经济与测试清单 |
 | [ENEMIES.md](ENEMIES.md) | v0.6 新增敌人的内容层接入、编辑器字段与 GATE 双锁配置 |
 | [design/FINAL_BOSS_P1_MARK.md](design/FINAL_BOSS_P1_MARK.md) | 最终 Boss P1 Mark 内容配置、四标记/游标占位与债务回声规则（数值暂定） |
-| [design/FINAL_BOSS_P2_SWEEP.md](design/FINAL_BOSS_P2_SWEEP.md) | 最终 Boss P2 Sweep 遭遇、六技能占位表、标记挂载、Buff 与阶段过渡 |
 | [v0.6运行时层敌人清单.docx](v0.6运行时层敌人清单.docx) | v0.6 普通/精英敌人的机制、暂定数值与注意事项 |
 | [v0.6运行时层敌人分工.docx](v0.6运行时层敌人分工.docx) | v0.6 普通/精英敌人的 A/B/C/D 分工 |
 | [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | 新功能一页式需求模板、A/B/C/D 拆单、验收写法 |

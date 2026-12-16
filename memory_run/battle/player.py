@@ -11,6 +11,10 @@ class PlayerMixin:
             self.spawn_flash -= dt
         if self.compress_t > 0:
             self.compress_t -= dt
+            if self.compress_t <= 0:
+                self.compress_t = 0.0
+                self.compress_up = False
+                self.work_used = max(0.0, self.work_used - 3.0)
         if self.slow_t > 0:
             self.slow_t -= dt
         if self.write_cd > 0:
@@ -61,13 +65,30 @@ class PlayerMixin:
 
     def update_work(self, dt):
         if self.work_used > 0:
-            self.work_used = max(0.0, self.work_used - dt / self.work_regen)
+            scale = 4.0 if self.recharge_t > 0 else 1.0
+            self.work_used = max(0.0, self.work_used
+                                 - dt * scale / max(0.01, self.work_regen))
 
     def update_status(self, dt):
         if self.banner_t > 0:
             self.banner_t -= dt
         if self.toast_t > 0:
             self.toast_t -= dt
+        if self.recharge_t > 0:
+            self.recharge_t = max(0.0, self.recharge_t - dt)
+        if self.timestop_t > 0:
+            self.timestop_t = max(0.0, self.timestop_t - dt)
+        if self.player_shield_t > 0:
+            self.player_shield_t = max(0.0, self.player_shield_t - dt)
+            if self.player_shield_t <= 0:
+                self.player_shield = 0.0
+        if self.regen_t > 0:
+            self.regen_tick += dt
+            while self.regen_tick >= 1.0 and self.regen_t > 0:
+                self.regen_tick -= 1.0
+                self.hp = min(self.max_hp, self.hp + self.regen_rate)
+                self.run.hp = max(0.0, self.hp)
+            self.regen_t = max(0.0, self.regen_t - dt)
         self.quality_drain = 0.0
         for n in self.graph.nodes:
             if n.alive and n.kind == "QUANTIZER":
@@ -94,6 +115,37 @@ class PlayerMixin:
                 n.born_anim = max(0.0, n.born_anim - dt)
             if n.data.get("cast_disable", 0) > 0:
                 n.data["cast_disable"] -= dt
+            if n.data.get("enrage_t", 0) > 0:
+                n.data["enrage_t"] = max(0.0, n.data["enrage_t"] - dt)
+
+    def update_zones(self, dt):
+        for z in list(self.area_zones):
+            z["t"] -= dt
+            z["tick"] -= dt
+            while z["tick"] < -1e-9 and z["t"] > -0.02:
+                z["tick"] += 0.5
+                for n in list(self.graph.hostiles()):
+                    if n.alive and vdist(n.x, n.y, z["x"], z["y"]) <= z["radius"] + n.r * 0.5:
+                        self.apply_damage(n, z["dmg"], z["color"], source="corrode")
+            if z["t"] <= 0:
+                self.area_zones.remove(z)
+
+    def update_delayed(self, dt):
+        for b in list(self.delayed_blasts):
+            b["t"] -= dt
+            if b["t"] <= 0:
+                for n in list(self.graph.hostiles()):
+                    if not n.alive:
+                        continue
+                    d = vdist(n.x, n.y, b["x"], b["y"])
+                    if d <= b["radius"] + n.r * 0.5:
+                        self.apply_damage(
+                            n, b["damage"] * (1 - 0.35 * d / b["radius"]),
+                            GOLD, source="overdue")
+                self.bus.emit(events.BATTLE_EXPLODE,
+                              x=b["x"], y=b["y"], radius=b["radius"],
+                              color=GOLD, dud=False)
+                self.delayed_blasts.remove(b)
 
     def update_cascade(self, dt):
         if self.streak_t > 0:
@@ -152,6 +204,17 @@ class PlayerMixin:
                   if n.alive and self.graph.between(self.player_node, n, STRONG)]
         share = min(0.45, 0.15 * len(linked))
         taken = amount * (1.0 - share)
+        if self.player_shield > 0 and taken > 0:
+            absorbed = min(self.player_shield, taken)
+            self.player_shield -= absorbed
+            taken -= absorbed
+            if self.player_shield <= 0.001:
+                self.player_shield = 0.0
+                self.player_shield_t = 0.0
+            if taken <= 0:
+                self.iframe = max(self.iframe, 0.2)
+                self.bus.emit(events.BATTLE_SHIELD_ABSORB, node=self.player_node)
+                return
         if linked and share > 0:
             each = amount * share / len(linked)
             for n in linked:

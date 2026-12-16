@@ -130,6 +130,10 @@ class EnemiesMixin:
         for n in list(self.graph.nodes):
             if not n.alive or not n.hostile or n.kind == "ROOT":
                 continue
+            if self.timestop_t > 0:
+                # 全场时停：Boss 只停 1.5 秒，其余敌人停满 3 秒
+                if not n.data.get("boss") or self.timestop_t > 1.5:
+                    continue
             if n.stun > 0:
                 continue
             held = self.graph.between(self.player_node, n, STRONG)
@@ -201,6 +205,50 @@ class EnemiesMixin:
                 self.enemy_attack(n, dt, 2.8, 180, 5.0, AMBER, necro=True)
             elif n.kind == "ERASER":
                 self.enemy_attack(n, dt, 2.2, 240, 6.0, WHITE)
+
+    def update_allies(self, dt):
+        """BIND 役使单位的简单友方 AI；到期或连接被 CUT 时强制 GC。"""
+        for n in list(self.graph.nodes):
+            if not n.alive or not n.data.get("bind_active"):
+                continue
+            n.data["bind_t"] = n.data.get("bind_t", 0.0) - dt
+            link = self.graph.between(self.player_node, n, STRONG)
+            if not link or n.data["bind_t"] <= 0:
+                self.end_bind(n)
+                continue
+            hostiles = [x for x in self.graph.hostiles() if x.alive]
+            if not hostiles:
+                continue
+            target = min(hostiles, key=lambda x: vdist(n.x, n.y, x.x, x.y))
+            d = vdist(n.x, n.y, target.x, target.y)
+            if d > ws(150):
+                dx = target.x - n.x
+                dy = target.y - n.y
+                length = math.hypot(dx, dy) or 1.0
+                n.x = clamp(n.x + dx / length * wf(150) * dt,
+                            PLAY.x + n.r, PLAY.right - n.r)
+                n.y = clamp(n.y + dy / length * wf(150) * dt,
+                            PLAY.y + n.r, PLAY.bottom - n.r)
+            n.timers["bind_atk"] = n.timers.get("bind_atk", 0.0) - dt
+            if d <= ws(170) and n.timers["bind_atk"] <= 0:
+                n.timers["bind_atk"] = 1.1
+                self.apply_damage(target, 8.0, PURPLE, source="bind_ally")
+                self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
+
+    def end_bind(self, n):
+        """结束役使并强制 GC；用于到期、连接被 CUT 或异常回收。"""
+        if not n.alive:
+            return
+        n.data["bind_active"] = False
+        n.data["bind_t"] = 0.0
+        n.immortal = False
+        n.collectible = True
+        n.hostile = False
+        n.targetable = False
+        for e in list(self.graph.edges):
+            if e.alive and (e.src is n or e.dst is n):
+                self.graph.remove_edge(e)
+        self.kill_node(n, source="bind")
 
     # ================================================================ v0.6 敌人
 
@@ -449,6 +497,8 @@ class EnemiesMixin:
                 self.graph.add_edge(src, child, STRONG, unique=False)
 
     def enemy_move(self, n, dt, speed, keep):
+        if n.data.get("enrage_t", 0.0) > 0:
+            speed *= 1.4
         speed = wf(speed)
         keep = wf(keep)
         dx = self.player_node.x - n.x
@@ -477,6 +527,8 @@ class EnemiesMixin:
         n.timers["atk"] *= max(0.62, 1.0 - 0.045 * rank)
         if n.data.get("weak_mark"):
             dmg *= 0.65
+        if n.data.get("enrage_t", 0.0) > 0:
+            dmg *= 1.2
         dmg *= 1.0 + max(0, rank - 3) * 0.04
         ang0 = math.atan2(self.player_node.y - n.y, self.player_node.x - n.x)
         sp = wf(speed) * (0.65 if self.slow_t > 0 else 1.0) * 1.06
@@ -630,6 +682,8 @@ class EnemiesMixin:
                         math.sin(ang + off) * speed, ws(6), 5.0, CYAN))
 
     def update_projectiles(self, dt):
+        if self.timestop_t > 0:
+            return
         slow = 0.7 if self.slow_t > 0 else 1.0
         for p in list(self.projectiles):
             p.x += p.vx * dt * slow

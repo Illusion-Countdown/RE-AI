@@ -141,7 +141,7 @@ class Grid:
 def card_max_uses(card):
     """单场战斗可使用次数；和每房回收次数不是一回事。"""
     d = CARD_DEFS[card.key]
-    return int(d.get("uses_up" if card.up else "uses", 2))
+    return int(d.get("uses", 2))
 
 
 class Deck:

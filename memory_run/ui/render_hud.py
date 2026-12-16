@@ -226,7 +226,8 @@ class HudMixin:
         for i, ln in enumerate(lines[:3]):
             T.txt(screen, ln, (rect.x + 23, y + i * 41), 15, T.UI_AMBER_M)
         if card.up:
-            T.txt(screen, "++ " + d["up"], (rect.x + 23, rect.bottom - 71), 13,
+            T.txt(screen, "++ " + d.get("up", d.get("desc", "")),
+                  (rect.x + 23, rect.bottom - 71), 13,
                   GOLD)
         T.txt(screen, "目标：" + {"edge": "划一条边", "two": "拖两个对象",
                                 "node": "点一个对象", "area": "点一块区域",

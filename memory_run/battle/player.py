@@ -74,6 +74,12 @@ class PlayerMixin:
             self.banner_t -= dt
         if self.toast_t > 0:
             self.toast_t -= dt
+        if self.run.girl_id == "deepseek" and not self.deepseek_ready:
+            self.deepseek_t = max(0.0, self.deepseek_t - dt)
+            if self.deepseek_t <= 0:
+                self.deepseek_ready = True
+                self.bus.emit(events.BATTLE_DEEPSEEK_READY,
+                              player=self.player_node, t=self.time)
         if self.recharge_t > 0:
             self.recharge_t = max(0.0, self.recharge_t - dt)
         if self.timestop_t > 0:
@@ -146,6 +152,65 @@ class PlayerMixin:
                               x=b["x"], y=b["y"], radius=b["radius"],
                               color=GOLD, dud=False)
                 self.delayed_blasts.remove(b)
+
+    # ------------------------------------------------------------ DeepSeek 深度思考
+    DEEPSEEK_DAMAGE_KEYS = ("LOSSY", "STRIKE")
+
+    def deepseek_begin_action(self):
+        if self.run.girl_id != "deepseek":
+            self.deepseek_action = None
+            return
+        self.deepseek_action = []
+        self.deepseek_action_ready = bool(self.deepseek_ready)
+
+    def deepseek_cancel_action(self):
+        self.deepseek_action = None
+
+    def deepseek_note_kill(self, n):
+        """击杀/GC 缩短准备时间；每名敌人只计一次，准备好后不累计。"""
+        if self.run.girl_id != "deepseek" or self.deepseek_ready:
+            return
+        if n is None or n is self.player_node or n.kind == "ROOT":
+            return
+        if not n.hostile:
+            return
+        uid = n.uid
+        if uid in self.deepseek_killed:
+            return
+        self.deepseek_killed.add(uid)
+        self.deepseek_t = max(0.0, self.deepseek_t - 1.0)
+        if self.deepseek_t <= 0:
+            self.deepseek_ready = True
+            self.bus.emit(events.BATTLE_DEEPSEEK_READY,
+                          player=self.player_node, t=self.time)
+
+    def deepseek_end_action(self):
+        hits = self.deepseek_action or []
+        was_ready = self.deepseek_action_ready
+        self.deepseek_action = None
+        self.deepseek_action_ready = False
+        if not was_ready or self.run.girl_id != "deepseek":
+            return None
+        target = None
+        for n, before, after in hits:
+            if n is not None and n.alive and before > after > 0:
+                target = n
+                break
+        if target is None:
+            return None
+        self.deepseek_ready = False
+        self.deepseek_t = 5.0
+        self.deepseek_last_strike = {
+            "target": target, "x": target.x, "y": target.y,
+            "damage": 24.0, "t": self.time,
+        }
+        self.apply_damage(target, 24.0, CYAN, source="deepseek")
+        self.bus.emit(events.BATTLE_DEEPSEEK_STRIKE,
+                      player=self.player_node, target=target,
+                      x=self.deepseek_last_strike["x"],
+                      y=self.deepseek_last_strike["y"],
+                      damage=24.0)
+        return target
 
     def update_cascade(self, dt):
         if self.streak_t > 0:
@@ -283,7 +348,9 @@ class PlayerMixin:
                 dmg *= 1.2
             if self.run.has("wreck"):
                 dmg *= 1.0 + min(0.30, len(self.deck.grid.dead) * 0.03)
+            self.deepseek_begin_action()
             self.apply_damage(best, dmg, CYAN, source="inline" if self.run.has("inline") else "write")
+            self.deepseek_end_action()
             self.clock.add_hitstop(0.012)
             self.fracture_hit(best)
         self.bus.emit(events.BATTLE_WRITE_HIT, player=self.player_node,

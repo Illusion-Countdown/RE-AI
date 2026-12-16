@@ -62,6 +62,12 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.redundancy_t = 0.0
         self.compress_t = 0.0
         self.compress_up = False
+        self.deepseek_t = 5.0
+        self.deepseek_ready = False
+        self.deepseek_killed = set()
+        self.deepseek_action = None
+        self.deepseek_action_ready = False
+        self.deepseek_last_strike = None
         self.recharge_t = 0.0
         self.player_shield = 0.0
         self.player_shield_t = 0.0

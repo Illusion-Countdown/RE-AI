@@ -13,6 +13,9 @@ import pygame
 class BattleFx:
     def __init__(self, bus, fx):
         self.fx = fx
+        # DeepSeek 就绪/追击位置：B 在 #182 接表现时可直接读取。
+        self.deepseek_ready = False
+        self.deepseek_last_strike = None
         self._last_damage = None
         self._last_cut_count = 0
         handlers = (
@@ -70,6 +73,8 @@ class BattleFx:
             (events.BATTLE_SLASH_TRAIL, self._slash_trail),
             (events.BATTLE_TARGET_PICK, self._target_pick),
             (events.BATTLE_ROOM_CLEAR, self._room_clear),
+            (events.BATTLE_DEEPSEEK_READY, self._deepseek_ready),
+            (events.BATTLE_DEEPSEEK_STRIKE, self._deepseek_strike),
         )
         for name, handler in handlers:
             bus.subscribe(name, handler)
@@ -461,3 +466,10 @@ class BattleFx:
         self.fx.add_flash(0.35, GREEN, 2.4)
         self.fx.add_glitch(0.25)
         self.fx.add_text(n.x, n.y - 70, "ROOM CLEARED", GREEN, 30, 2.0)
+
+    def _deepseek_ready(self, p):
+        self.deepseek_ready = True
+
+    def _deepseek_strike(self, p):
+        self.deepseek_ready = False
+        self.deepseek_last_strike = p

@@ -12,6 +12,7 @@ from memory_run.core.model import STRONG, WEAK, DANGLING
 from memory_run.core.cards import CARD_DEFS, SHAPE_NAMES, RARITY_CN
 from memory_run.content import GIRLS
 from memory_run.ui.fx import ScreenPost, draw_rings, draw_sparks, draw_floaters
+from memory_run.ui import deepseek_art
 
 NODE_COLOR = {
     "MINION": RED, "CYCLER": PURPLE, "ALLOCATOR": TEAL,
@@ -144,6 +145,9 @@ _ONE_SHOT = ("hurt", "die")
 _POSE_FPS = {"front": 10.0, "side": 10.0, "back": 10.0, "idle": 3.0,
              "shoot": 14.0, "hurt": 8.0, "die": 8.0}
 _DEFAULT_FPS = 10.0
+# DeepSeek 新立绘是竖构图（520×1021），沿用旧 84*s 高度会显得比旧头像小；
+# 只放大 DeepSeek 的立绘，Claude 等旧素材维持原尺寸。
+_DEEPSEEK_PORTRAIT_SCALE = 1.45
 # 缺文件回退：shoot/hurt/die -> front；front/side/back -> idle；idle -> front
 _FALLBACK_CHAIN = {"front": "idle", "side": "idle", "back": "idle",
                    "idle": "front", "shoot": "front", "hurt": "front",
@@ -283,6 +287,7 @@ def _clear_pet_cache():
     _PET_IMG.clear()
     _PET_SCALED.clear()
     _PET_STRIPS.clear()
+    deepseek_art.reset_cache()
 
 
 def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
@@ -290,17 +295,26 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
               facing="down", moving=False, pose=None, pose_t=None, once=None,
               weapon=None, weapon_angle=0.0, weapon_anchor="hand",
               weapon_offset=(0.0, 0.0)):
-    """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧。
+    """AI 娘：aboutme-pets 的桌宠立绘 / 动作帧，或 DeepSeek 的独立图集。
 
     portrait=True 用 avatar 大图（标题、选人）；
     战斗里按 facing 取 front / side / back 帧，移动时播放跑步循环，
     静止时播放 idle 漂浮帧。左右方向用镜像。
+
+    gid == "deepseek" 时优先走 deepseek_art：立绘取 assets/deepseek/portrait.png，
+    动作取 assets/deepseek/frames.json（rect/pivot/referenceHeight）与多行图集；
+    素材缺失时自动回落到本文件下方的旧条带路径。其他角色不受影响。
     """
     s = float(scale)
     cx = int(cx)
     cy = int(cy)
 
     if portrait:
+        if gid == "deepseek":
+            h = max(10, int(round(84 * _DEEPSEEK_PORTRAIT_SCALE * s)))
+            if deepseek_art.draw_portrait(
+                    screen, cx, int(round(cy + 26 * s)), h, alpha=alpha):
+                return
         surf = _pet_scaled(gid, max(10, int(round(84 * s))))
         if surf is None:
             pygame.draw.circle(screen, dim(color, 0.45), (cx, cy),
@@ -344,20 +358,41 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
         t_anim = t if pose_t is None else pose_t
         one_shot = (pose in _ONE_SHOT) if once is None else bool(once)
 
+    # DeepSeek 新素材：待机统一播 idle（不再用旧条带“侧站只播 side 前两帧”
+    # 的临时规则）；跑动仍按 front/back/side 与左右镜像。
+    if gid == "deepseek" and derived and not moving and deepseek_art.available():
+        pose = "idle"
+        flip = False
+        fps = _POSE_FPS["idle"]
+
     pose, flip = resolve_facing_pose(gid, pose, flip)
     h = max(12, int(round(168 * s)))
-    got = _pet_strip(gid, pose, h, flip=flip)
-    if got is None:
-        pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
-                           max(3, int(16 * s)))
-        return
-    strip, fw, n = got
-    if derived and not moving and facing in ("left", "right"):
-        idx = int(t_anim * fps) % 2
-    else:
-        idx = anim_index(n, t_anim, fps, once=one_shot)
-    frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw, strip.get_height()))
-    rect = frame.get_rect(midbottom=(cx, int(cy + 26 * s)))
+    foot = (cx, int(cy + 26 * s))
+    frame = None
+    pos = None
+    if gid == "deepseek":
+        # 多行动作图集：按 frames.json 的 rect/pivot 取帧，向右时镜像并翻转 pivot。
+        ds_frame = deepseek_art.frame_for(pose, t_anim, h, flip=flip,
+                                          fps=fps, once=one_shot)
+        if ds_frame is not None:
+            frame, pivot = ds_frame
+            pos = (int(round(foot[0] - pivot[0])),
+                   int(round(foot[1] - pivot[1])))
+    if frame is None:
+        # 旧条带路径（Claude 等，或 DeepSeek 新素材缺失时回落）。
+        got = _pet_strip(gid, pose, h, flip=flip)
+        if got is None:
+            pygame.draw.circle(screen, dim(color, 0.45), (cx, int(cy - 8 * s)),
+                               max(3, int(16 * s)))
+            return
+        strip, fw, n = got
+        if derived and not moving and facing in ("left", "right"):
+            idx = int(t_anim * fps) % 2
+        else:
+            idx = anim_index(n, t_anim, fps, once=one_shot)
+        frame = strip.subsurface(pygame.Rect(idx * fw, 0, fw,
+                                             strip.get_height()))
+        pos = frame.get_rect(midbottom=foot).topleft
     # 背后挂载：不旋转，先画再画身体（层级在角色之后）
     if weapon is not None and weapon_anchor == "back":
         draw_weapon(screen, weapon, 0.0, weapon_offset, cx, cy, s, flip,
@@ -365,9 +400,9 @@ def draw_girl(screen, cx, cy, scale=1.0, color=CYAN, hair=(58, 178, 220),
     if alpha < 255:
         tmp = frame.copy()
         tmp.set_alpha(int(alpha))
-        screen.blit(tmp, rect)
+        screen.blit(tmp, pos)
     else:
-        screen.blit(frame, rect)
+        screen.blit(frame, pos)
     # 手持武器：画在身体之上，绕手部锚点旋转
     if weapon is not None and weapon_anchor != "back":
         draw_weapon(screen, weapon, weapon_angle, weapon_offset, cx, cy, s,

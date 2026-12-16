@@ -9,6 +9,7 @@
 from .render_deps import *
 from memory_run.ui import theme as T
 from memory_run.content import TUTORIAL_COUNT, RUN_ROOMS
+from memory_run.ui import card_art
 
 
 def _wrap_t(s, size, maxw):
@@ -34,6 +35,7 @@ class HudMixin:
     def draw_ui(self, screen, b, mouse):
         self.draw_top(screen, b)
         self.draw_memory(screen, b)
+        self.draw_status(screen, b)
         self.draw_hand(screen, b, mouse)
         self.draw_hint(screen, b, mouse)
         self.draw_last_cast(screen, b)
@@ -138,6 +140,11 @@ class HudMixin:
         free = max(1, b.deck.grid.free_count())
         T.txt(screen, f"WORK {int(b.work_used)}/{free}", (x + 19, y + 253), 13,
               T.UI_CYAN, mono=True)
+        # 工作内存恢复速率：0.25/s（回充时 1.00/s），让新数值变化一眼可见。
+        scale = 4.0 if b.recharge_t > 0 else 1.0
+        rate = scale / max(0.01, b.work_regen)
+        T.txt(screen, f"+{rate:.2f}/s", (x + w - 19, y + 253), 11,
+              T.UI_CYAN, mono=True, anchor="topright")
         T.seg_bar(screen, x + 19, y + 279, w - 39, 1 - b.work_used / free,
                   T.UI_CYAN, segs=10, h=9)
         T.txt(screen, f"PILE {len(b.pile)}   RECYCLE {b.returned}   "
@@ -148,6 +155,49 @@ class HudMixin:
         if b.run.modules:
             names = " ".join(m["name"] for m in b.run.modules[-3:])
             T.txt(screen, names, (x + 19, y + 361), 13, T.UI_AMBER_L)
+
+    # ------------------------------------------------------------ 状态 / buff
+
+    def _status_rows(self, b):
+        """返回 (图标 key, 文本, 剩余秒, 总秒, 颜色)。只读战斗状态。"""
+        rows = []
+        if b.player_shield > 0:
+            rows.append(("SHIELD", "SHIELD %d" % int(round(b.player_shield)),
+                         b.player_shield_t, 5.0, BLUE))
+        if b.regen_t > 0:
+            rows.append(("REGEN", "REGEN %d/s" % int(round(b.regen_rate)),
+                         b.regen_t, 5.0, TEAL))
+        if b.compress_t > 0:
+            rows.append(("COMPRESS", "COMPRESS +%d%%" %
+                         (40 if b.compress_up else 30),
+                         b.compress_t, 8.0, RED))
+        if b.recharge_t > 0:
+            rows.append(("RECHARGE", "RECHARGE x4",
+                         b.recharge_t, 6.0, CYAN))
+        if b.timestop_t > 0:
+            rows.append(("TIMESTOP", "TIMESTOP",
+                         b.timestop_t, 3.0, MAGENTA))
+        return rows
+
+    def draw_status(self, screen, b):
+        rows = self._status_rows(b)
+        if not rows:
+            return
+        x, y, w = 41, 604, 351
+        row_h = 40
+        h = 34 + row_h * len(rows) + 8
+        T.panel_block(screen, (x, y, w, h), (8, 7, 6, 190), T.UI_AMBER_X)
+        T.txt_px(screen, "> STATUS", (x + 19, y + 12), 12, T.UI_AMBER_M,
+                 mono=True)
+        for i, (key, label, remain, total, col) in enumerate(rows):
+            ry = y + 36 + i * row_h
+            card_art.draw_emblem(screen, key, x + 37, ry + 16, 28, col)
+            T.txt(screen, label, (x + 57, ry + 3), 12, T.UI_WHITE)
+            T.txt(screen, f"{max(0.0, remain):.1f}s", (x + w - 19, ry + 4),
+                  11, T.UI_AMBER_L, mono=True, anchor="topright")
+            T.seg_bar(screen, x + 57, ry + 24, w - 76,
+                      clamp(remain / max(0.01, total), 0.0, 1.0),
+                      col, segs=8, h=6)
 
     def mini_grid(self, screen, rect, grid):
         cw = rect.w / grid.w
@@ -212,7 +262,8 @@ class HudMixin:
         pygame.draw.rect(screen, d["color"], (rect.x, rect.y, rect.w, 5))
         T.txt_px(screen, "> CARD_DETAIL", (rect.x + 23, rect.y + 19), 13,
               T.UI_AMBER_L, mono=True)
-        T.txt_px(screen, "WORK " + str(d["work"]), (rect.right - 23, rect.y + 16),
+        T.txt_px(screen, "WORK %d · ×%d" % (d["work"], d.get("uses", 2)),
+                 (rect.right - 23, rect.y + 16),
               13, T.UI_AMBER, mono=True, anchor="topright")
         T.txt(screen, d["cn"] + ("++" if card.up else ""),
               (rect.x + 23, rect.y + 48), 27,

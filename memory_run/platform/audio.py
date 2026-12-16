@@ -231,6 +231,13 @@ def _build():
     s["core_burst"] = _sweep(60, 24, 1.00, 0.55, "saw", decay=1.5, noise=0.60)
     s["pylon_down"] = _chord([330, 247, 165], 0.50, 0.34, decay=2.2, gap=0.06)
 
+    # ---------------------------------------------------------- 新卡牌音效
+    s["heal"] = _chord([523, 659, 784], 0.42, 0.26, decay=2.6, gap=0.035)
+    s["regen"] = _chord([392, 523, 659], 0.55, 0.20, decay=2.2, gap=0.10)
+    s["strike"] = _sweep(1200, 240, 0.18, 0.36, "saw", decay=4.2, noise=0.35)
+    s["corrode"] = _sweep(260, 70, 0.60, 0.28, "tri", decay=2.0, noise=0.45)
+    s["slice"] = _sweep(1800, 360, 0.13, 0.34, "saw", decay=6.0, noise=0.25)
+
 
 def toggle_mute():
     global _muted

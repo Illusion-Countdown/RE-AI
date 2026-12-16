@@ -2,6 +2,7 @@
 """音效路由自检：战斗事件 → 音效名，不依赖真实声卡。"""
 import os
 import sys
+from types import SimpleNamespace
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -39,6 +40,25 @@ cases = [
      ["boss_invuln"]),
     ("普通伤害不响无敌音", events.BATTLE_DAMAGE,
      {"node": None, "dmg": 1, "mode": "hit"}, []),
+    # 新基础牌：用卡事件按卡 key 分发，不改战斗事件
+    ("连剪", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="SLICE"), "player": None, "work": 3},
+     ["slice"]),
+    ("回血", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="HEAL"), "player": None, "work": 2},
+     ["heal"]),
+    ("护盾", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="SHIELD"), "player": None, "work": 2},
+     ["shield_up"]),
+    ("持续回血", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="REGEN"), "player": None, "work": 2},
+     ["regen"]),
+    ("直击", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="STRIKE"), "player": None, "work": 2},
+     ["strike"]),
+    ("腐蚀", events.BATTLE_CARD_CAST,
+     {"card": SimpleNamespace(key="CORRODE"), "player": None, "work": 4},
+     ["corrode"]),
 ]
 for label, ev, payload, expected in cases:
     got = cue(ev, **payload)
@@ -50,7 +70,8 @@ routed = set()
 for _label, ev, payload, _expected in cases:
     routed.update(cue(ev, **payload))
 required = {"shield_up", "shield_hit", "shield_break", "boss_phase",
-            "boss_invuln", "ring_fire", "core_burst", "pylon_down"}
+            "boss_invuln", "ring_fire", "core_burst", "pylon_down",
+            "heal", "regen", "strike", "corrode", "slice"}
 missing = required - routed
 assert not missing, f"这些音效没有事件触发: {missing}"
 print(f"[ok] {len(required)} 个音效全部有事件触发（ring_warn 暂无预警帧，未接）")

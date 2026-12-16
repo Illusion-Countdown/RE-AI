@@ -9,6 +9,7 @@ from memory_run.content import GIRLS, GIRL_BY_ID, DEFAULT_GIRL_ID
 from memory_run.core.cards import CARD_DEFS
 from memory_run.ui.render import draw_girl, draw_wrap, wrap
 from memory_run.ui import theme as T
+from memory_run.ui import card_art
 from memory_run.ui import layout as L
 from memory_run.ui.deckui import draw_option_cards
 
@@ -262,8 +263,9 @@ def draw_card_select(screen, counts, level, t=0.0):
     gap = L.sx(48)
     colw = (W - 2 * x0 - gap) // cols
     y0 = L.sy(228)
-    row_h = 112
-    step = 126
+    # 16 张牌（11 基础 + 5 特殊）需要 8 行；压缩行高，给底部操作区留出空间。
+    row_h = 92
+    step = 98
     for i, key in enumerate(keys):
         d = CARD_DEFS[key]
         c, r_i = i % cols, i // cols
@@ -271,9 +273,11 @@ def draw_card_select(screen, counts, level, t=0.0):
         pygame.draw.rect(screen, (11, 15, 22), r, border_radius=L.ss(7))
         pygame.draw.rect(screen, dim(d["color"], 0.45), r, 1,
                          border_radius=L.ss(7))
-        blit_text(screen, d["cn"], (r.x + L.sx(22), r.y + L.sy(12)), L.ss(26),
+        card_art.draw_emblem(screen, key, r.x + L.sx(56), r.centery,
+                             L.sx(54), d["color"])
+        blit_text(screen, d["cn"], (r.x + L.sx(100), r.y + L.sy(12)), L.ss(25),
                   d["color"], bold=True)
-        blit_text(screen, d["en"], (r.x + L.sx(22), r.y + L.sy(50)), L.ss(12),
+        blit_text(screen, d["en"], (r.x + L.sx(101), r.y + L.sy(48)), L.ss(12),
                   DIM2, mono=True)
         draw_wrap(screen, d.get("desc", ""),
                   (r.x + L.sx(276), r.y + L.sy(16)), L.ss(12), DIM,
@@ -281,12 +285,14 @@ def draw_card_select(screen, counts, level, t=0.0):
         blit_text(screen, str(counts.get(key, 0)),
                   (r.right - L.sx(142), r.centery), L.ss(31), WHITE,
                   bold=True, anchor="center", mono=True)
+        bsize = L.sx(38)
+        by = r.centery - bsize // 2
         buttons[f"minus_{key}"] = button(
-            screen, (r.right - L.sx(230), r.y + L.sy(26), L.sx(46), L.sy(46)),
-            "-", DIM, size=L.ss(22))
+            screen, (r.right - L.sx(230), by, bsize, bsize),
+            "-", DIM, size=L.ss(21))
         buttons[f"plus_{key}"] = button(
-            screen, (r.right - L.sx(105), r.y + L.sy(26), L.sx(46), L.sy(46)),
-            "+", CYAN, size=L.ss(22))
+            screen, (r.right - L.sx(105), by, bsize, bsize),
+            "+", CYAN, size=L.ss(21))
     total = sum(counts.values())
     # 卡少时把底栏上移，避免中间大片空白；卡多时固定在最下方
     bottom = min(L.sy(880), y0 + rows * step + L.sy(40))
@@ -333,10 +339,10 @@ def draw_help(screen):
         ("refcount", "只数入边中的 STRONG 数量"),
         ("GC", "refcount 归零立刻级联；清子节点会缩小冲击波"),
         ("WEAK", "弱边不计 refcount；CUT 只认 STRONG 边"),
-        ("CUT", "消耗 1 工作内存；鼠标划过的那条边被剪断"),
+        ("CUT", "消耗 2 工作内存；鼠标划过的那条边被剪断"),
         ("SWEEP", "在鼠标处横扫，一次剪断最多 3 条边"),
         ("ECC", "修复坏死格，画质会回升"),
-        ("COMPRESS", "把工作内存拉到 90%，短时间提高伤害"),
+        ("COMPRESS", "8 秒内伤害 +30%；结束时恢复 3 工作内存"),
         ("LOSSY", "范围伤害，代价是永久毁掉空闲格"),
     ]
     T.txt_px(screen, "> 操作", (L.sx(96), L.sy(235)), L.ss(11), T.UI_AMBER_M)

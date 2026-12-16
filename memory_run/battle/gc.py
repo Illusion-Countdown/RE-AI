@@ -7,6 +7,9 @@ class GcMixin:
             return
         if n.kind == "ROOT":
             return
+        record = (getattr(self, "deepseek_action", None) is not None
+                  and n is not self.player_node and n.kind != "ROOT")
+        before = n.hp if record else 0.0
         # GATE：锁越多减伤越高；没有锁时正常受伤。
         if n.kind == "GATE":
             locks = self.gate_lock_count(n)
@@ -56,6 +59,8 @@ class GcMixin:
         n.hit_flash = 1.0
         self.stats["dmg"] += dmg
         self.run.stats["dmg"] += dmg
+        if record and n.hp < before:
+            self.deepseek_action.append((n, before, n.hp))
         self.bus.emit(events.BATTLE_DAMAGE, node=n, dmg=dmg, color=color,
                       mode="shielded" if shielded else "normal",
                       shielded=shielded)
@@ -94,6 +99,8 @@ class GcMixin:
         if n is self.player_node:
             self.die("self")
             return
+        if hasattr(self, "deepseek_note_kill"):
+            self.deepseek_note_kill(n)
         x, y, kind = n.x, n.y, n.kind
         self.handle_enemy_death(n, source)
         self._queue_destructor(n, x, y, kind)
@@ -232,6 +239,8 @@ class GcMixin:
     def gc_erase(self, n):
         x, y, kind = n.x, n.y, n.kind
         count, max_depth = self.graph.subtree_stats(n)
+        if hasattr(self, "deepseek_note_kill"):
+            self.deepseek_note_kill(n)
         self.handle_enemy_death(n, "gc")
         self._queue_destructor(n, x, y, kind)
         self.graph.remove_node(n)

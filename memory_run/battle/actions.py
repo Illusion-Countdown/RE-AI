@@ -32,18 +32,28 @@ class ActionsMixin:
             return False
         if not self.spend_work(card):
             return False
+        deepseek_action = (self.run.girl_id == "deepseek"
+                           and card.key in self.DEEPSEEK_DAMAGE_KEYS)
+        if deepseek_action:
+            self.deepseek_begin_action()
         try:
             ok = self.apply_card(card, target)
         except Exception as exc:
             # 工具输入异常不能把整局游戏带崩；记录并安全退费
             traceback.print_exc()
             self.work_used = max(0.0, self.work_used - self.card_work(card))
+            if deepseek_action:
+                self.deepseek_cancel_action()
             self.nope("工具执行失败，已安全取消")
             return False
         if not ok:
             # 费用已经付出，但无效目标不该吃掉卡：把工作内存退回
             self.work_used = max(0.0, self.work_used - self.card_work(card))
+            if deepseek_action:
+                self.deepseek_cancel_action()
             return False
+        if deepseek_action:
+            self.deepseek_end_action()
         _kind, idx = where
         self.hand.take_slot(idx)
         # 先抽牌：牌堆已空时不补抽；随后再处理这张卡的单次回收

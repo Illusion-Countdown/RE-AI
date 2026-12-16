@@ -149,6 +149,7 @@ def test_damage_cards():
     n3 = add_enemy(b, hp=300.0, x=PLAY.x + ws(700), y=PLAY.y + ws(400))
     assert b.apply_card(Card("OVERDUE"), (n3.x, n3.y))
     assert n3.data.get("enrage_t", 0.0) > 0
+    assert abs(b.enemy_out_damage(n3, 10.0) - 12.0) < 1e-6
     b.update_delayed(5.1)
     assert abs(n3.hp - 180.0) < 1e-6, n3.hp
 

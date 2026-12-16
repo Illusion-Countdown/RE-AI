@@ -321,7 +321,7 @@ class EnemiesMixin:
             if not n.data.get("dash_hit") and vdist(
                     n.x, n.y, self.player_node.x, self.player_node.y) < n.r + PLAYER_R + ws(5):
                 n.data["dash_hit"] = True
-                self.damage_player(3.0, force=True)
+                self.damage_player(self.enemy_out_damage(n, 3.0), force=True)
             n.data["dash_t"] = max(0.0, n.data["dash_t"] - dt)
             if n.data["dash_t"] <= 0:
                 n.data["dash_cd"] = 1.2
@@ -358,7 +358,7 @@ class EnemiesMixin:
             if not n.data.get("charge_hit") and vdist(
                     n.x, n.y, self.player_node.x, self.player_node.y) < n.r + PLAYER_R + ws(7):
                 n.data["charge_hit"] = True
-                self.damage_player(8.0, force=True)
+                self.damage_player(self.enemy_out_damage(n, 8.0), force=True)
             n.data["charge_t"] = max(0.0, n.data["charge_t"] - dt)
             if n.data["charge_t"] <= 0:
                 n.data["charge_cd"] = 2.4
@@ -396,7 +396,7 @@ class EnemiesMixin:
         dist = vdist(n.x, n.y, px, py)
         if dist <= ws(900) and seg_point_dist(
                 self.player_node.x, self.player_node.y, n.x, n.y, px, py) <= ws(14):
-            self.damage_player(7.0, force=True)
+            self.damage_player(self.enemy_out_damage(n, 7.0), force=True)
         n.data["aim_cd"] = 3.4
         self.bus.emit(events.BATTLE_ENEMY_SHOT, node=n)
 
@@ -409,7 +409,7 @@ class EnemiesMixin:
             return
         n.data["fuse"] = max(0.0, fuse - dt)
         if n.data["fuse"] <= 0 and n.alive:
-            self.damage_player(8.0, force=True)
+            self.damage_player(self.enemy_out_damage(n, 8.0), force=True)
             self.run.add_dead_cells(1)
             self.kill_node(n, source="suicide")
 
@@ -472,7 +472,8 @@ class EnemiesMixin:
         rad = ws(150)
         d = vdist(self.player_node.x, self.player_node.y, n.x, n.y)
         if d < rad:
-            self.damage_player(6.0 * (1.0 - d / rad), force=True)
+            self.damage_player(
+                self.enemy_out_damage(n, 6.0 * (1.0 - d / rad)), force=True)
         self.bus.emit(events.BATTLE_EXPLODE, x=n.x, y=n.y, radius=rad,
                       color=GOLD, dud=False)
         next_gen = gen + 1
@@ -512,6 +513,11 @@ class EnemiesMixin:
             n.y -= dy / d * speed * 0.5 * dt
         n.x = clamp(n.x, PLAY.x + n.r, PLAY.right - n.r)
         n.y = clamp(n.y, PLAY.y + n.r, PLAY.bottom - n.r)
+
+    def enemy_out_damage(self, n, amount):
+        if n is not None and n.data.get("enrage_t", 0.0) > 0:
+            return amount * 1.2
+        return amount
 
     def enemy_attack(self, n, dt, period, speed, dmg, color, necro=False):
         n.timers["atk"] = n.timers.get("atk", 0.0) - dt

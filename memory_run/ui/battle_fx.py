@@ -16,6 +16,7 @@ class BattleFx:
         # DeepSeek 就绪/追击位置：B 在 #182 接表现时可直接读取。
         self.deepseek_ready = False
         self.deepseek_last_strike = None
+        self.deepseek_last_strike_info = None
         self._last_damage = None
         self._last_cut_count = 0
         handlers = (
@@ -472,4 +473,5 @@ class BattleFx:
 
     def _deepseek_strike(self, p):
         self.deepseek_ready = False
-        self.deepseek_last_strike = p
+        self.deepseek_last_strike = p.get("t")
+        self.deepseek_last_strike_info = p

@@ -68,6 +68,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.deepseek_action = None
         self.deepseek_action_ready = False
         self.deepseek_last_strike = None
+        self.deepseek_last_strike_info = None
         self.recharge_t = 0.0
         self.player_shield = 0.0
         self.player_shield_t = 0.0

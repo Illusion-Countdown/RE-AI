@@ -16,6 +16,7 @@ from memory_run.core.cards import Card
 from memory_run.core.model import Node, STRONG
 from memory_run.run.runstate import RunState
 from memory_run.ui.battle_factory import create_battle
+from memory_run.ui import deepseek_art
 
 
 def make_battle(girl_id="deepseek"):
@@ -131,6 +132,7 @@ def test_write_followup():
                     lambda p: strike_events.append(p))
     b.deepseek_ready = True
     b.deepseek_t = 0.0
+    b.time = 12.0
     n = add_enemy(b, hp=200.0)
     b.mouse = (n.x, n.y)
     b.write_cd = 0.0
@@ -140,9 +142,13 @@ def test_write_followup():
     assert abs((before - n.hp) - expected) < 0.01, (before, n.hp, expected)
     assert b.deepseek_ready is False
     assert b.deepseek_t == 5.0
-    assert b.deepseek_last_strike is not None
+    assert isinstance(b.deepseek_last_strike, float)
+    assert b.deepseek_last_strike == b.time
+    assert b.deepseek_last_strike_info["target"] is n
+    assert deepseek_art.whale_state(b) == deepseek_art.WHALE_CHASE
     assert strike_events and strike_events[0]["damage"] == 24.0
     assert strike_events[0]["target"] is n
+    assert strike_events[0]["t"] == b.time
 
     # 原伤害致死：不补刀，保留追击
     b.deepseek_ready = True
@@ -151,10 +157,12 @@ def test_write_followup():
     b.mouse = (low.x, low.y)
     b.write_cd = 0.0
     last = b.deepseek_last_strike
+    last_info = b.deepseek_last_strike_info
     b.write_attack()
     assert not low.alive
     assert b.deepseek_ready is True
     assert b.deepseek_last_strike is last
+    assert b.deepseek_last_strike_info is last_info
 
 
 def test_area_first_survivor():
@@ -172,7 +180,7 @@ def test_area_first_survivor():
     # 第一只被原伤害消灭，追击只给第二只：200 - 80 - 24 = 96
     assert abs(high.hp - 96.0) < 0.01, high.hp
     assert b.deepseek_ready is False
-    assert b.deepseek_last_strike["target"] is high
+    assert b.deepseek_last_strike_info["target"] is high
 
 
 def test_immune_and_no_effective_damage():
@@ -196,6 +204,7 @@ def test_immune_and_no_effective_damage():
     b.deepseek_end_action()
     assert b.deepseek_ready is True
     assert b.deepseek_last_strike is None
+    assert b.deepseek_last_strike_info is None
 
 
 def main():

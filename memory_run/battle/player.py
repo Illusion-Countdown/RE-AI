@@ -200,16 +200,17 @@ class PlayerMixin:
             return None
         self.deepseek_ready = False
         self.deepseek_t = 5.0
-        self.deepseek_last_strike = {
+        self.deepseek_last_strike = self.time
+        self.deepseek_last_strike_info = {
             "target": target, "x": target.x, "y": target.y,
             "damage": 24.0, "t": self.time,
         }
         self.apply_damage(target, 24.0, CYAN, source="deepseek")
         self.bus.emit(events.BATTLE_DEEPSEEK_STRIKE,
                       player=self.player_node, target=target,
-                      x=self.deepseek_last_strike["x"],
-                      y=self.deepseek_last_strike["y"],
-                      damage=24.0)
+                      x=self.deepseek_last_strike_info["x"],
+                      y=self.deepseek_last_strike_info["y"],
+                      damage=24.0, t=self.time)
         return target
 
     def update_cascade(self, dt):

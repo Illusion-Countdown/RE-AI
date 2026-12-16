@@ -1,10 +1,21 @@
 # -*- coding: utf-8 -*-
 from .render_deps import *
 from . import enemy_art
+from . import deepseek_art
 from memory_run.ui import theme as T
+from memory_run.content.card_defs import (
+    SWEEP_RADIUS, LOSSY_RADIUS, CORRODE_RADIUS, OVERDUE_RADIUS, world_px,
+)
 
 # 视觉缩放：命中框仍按 GIRL_BATTLE_HEIGHT=205（A 的契约），这里只缩小显示
 CHAR_VISUAL_SCALE = 0.68
+
+_AREA_RADII = {
+    "SWEEP": world_px(SWEEP_RADIUS),
+    "LOSSY": world_px(LOSSY_RADIUS),
+    "CORRODE": world_px(CORRODE_RADIUS),
+    "OVERDUE": world_px(OVERDUE_RADIUS),
+}
 
 class WorldMixin:
     def draw_world(self, surf, b, cam, mouse):
@@ -17,6 +28,8 @@ class WorldMixin:
             a = 24 + (i % 5) * 8
             pygame.draw.line(surf, with_alpha(c, a),
                              (px + ox, py + oy), (px + ox, py + oy + 4), 1)
+        # 卡牌地面效果（腐蚀 / 未来定时爆破）在引用边和节点之下
+        self.draw_zones(surf, b, ox, oy, self.t)
         # 引用边：弱引用先画，强引用压在上面
         edges = sorted([e for e in b.graph.edges if e.alive],
                        key=lambda e: 0 if e.kind != STRONG else 1)
@@ -62,6 +75,50 @@ class WorldMixin:
         draw_floaters(surf, b.fx, (ox, oy))
         # 玩家
         self.draw_player(surf, b, ox, oy)
+
+    def draw_zones(self, surf, b, ox, oy, t):
+        """持久区域：CORRODE 已是基础牌效果；OVERDUE 预警一并画出。"""
+        for z in getattr(b, "area_zones", []):
+            self._draw_zone(surf, z, ox, oy, t, "CORRODE", 4.0,
+                            z.get("color", PURPLE))
+        for z in getattr(b, "delayed_blasts", []):
+            self._draw_zone(surf, z, ox, oy, t, "OVERDUE", 5.0, GOLD)
+
+    def _draw_zone(self, surf, z, ox, oy, t, label, max_t, col):
+        radius = max(4, int(round(float(z.get("radius", 0)))))
+        pad = 4
+        size = radius * 2 + pad * 2
+        layer = pygame.Surface((size, size), pygame.SRCALPHA)
+        c = radius + pad
+        # 地面薄雾、刻度圈与时间弧
+        pygame.draw.circle(layer, with_alpha(col, 18), (c, c), radius)
+        pygame.draw.circle(layer, with_alpha(col, 30), (c, c), int(radius * 0.72))
+        dashed_circle(layer, col, c, c, radius - 2, 11, 7, 2, 175)
+        remain = max(0.0, float(z.get("t", 0.0)))
+        frac = clamp(remain / max_t, 0.0, 1.0)
+        arc_r = max(4, radius - 9)
+        rect = pygame.Rect(c - arc_r, c - arc_r, arc_r * 2, arc_r * 2)
+        pygame.draw.arc(layer, with_alpha(col, 235), rect,
+                        -math.pi / 2, -math.pi / 2 + frac * math.tau, 3)
+        # 旋转的断续弧和冒泡，避免静态圆看起来像普通目标圈
+        for k in range(2):
+            a0 = (t * 0.55 + k * math.pi) % math.tau
+            pygame.draw.arc(layer, with_alpha(col, 95), rect, a0, a0 + 0.65, 2)
+        for i in range(9):
+            ang = i * 2.399 + (t * 0.35 if i % 2 else -t * 0.28)
+            dist = radius * (0.16 + 0.68 * ((i * 37) % 9) / 8.0)
+            bx = c + math.cos(ang) * dist
+            by = c + math.sin(ang) * dist
+            br = max(2, (i % 3) + 1)
+            pygame.draw.circle(layer, with_alpha(col, 80 + (i % 4) * 22),
+                               (int(bx), int(by)), br, 1)
+        wobble = 1.0 + 0.035 * math.sin(t * 3.2 + radius * 0.1)
+        lx = int(round(z["x"] + ox - c))
+        ly = int(round(z["y"] + oy - c))
+        surf.blit(layer, (lx, ly))
+        # 小标签放在圆圈上方，和卡牌颜色一致
+        T.txt(surf, label, (int(round(z["x"] + ox)), ly - 6), 9,
+              col, anchor="midbottom", mono=True, alpha=190)
 
     def _pixel_dash(self, surf, color, pts, dash, gap, width):
         """沿折线画像素风虚线（平头，无发光）。"""
@@ -168,12 +225,18 @@ class WorldMixin:
             if len(pts) > 1:
                 pygame.draw.lines(surf, with_alpha(col, 120), False, pts, 9)
                 pygame.draw.lines(surf, with_alpha(col, 220), False, pts, 3)
-            for e in b.edges_on_path(path)[:2 if card.up else 1]:
+            count = 2 if card.key == "SLICE" else 1
+            for e in b.edges_on_path(path)[:count]:
                 ep = [(x + ox, y + oy) for x, y in e.points(12)]
                 pygame.draw.lines(surf, with_alpha(GOLD, 210), False, ep, 5)
         elif card.d["target"] == "area":
+            radius = _AREA_RADII.get(card.key, world_px(150))
             pygame.draw.circle(surf, with_alpha(col, 70), (int(mx + ox), int(my + oy)),
-                               180 if card.key == "LOSSY" else 150, 2)
+                               radius, 2)
+            # 圆心十字，帮助在 2K 下确认落点
+            cx, cy = int(mx + ox), int(my + oy)
+            pygame.draw.line(surf, with_alpha(col, 160), (cx - 8, cy), (cx + 8, cy), 2)
+            pygame.draw.line(surf, with_alpha(col, 160), (cx, cy - 8), (cx, cy + 8), 2)
         elif card.d["target"] in ("node", "two"):
             n = b.node_at(mx, my)
             if n:
@@ -222,8 +285,12 @@ class WorldMixin:
             self._player_facing = facing
         else:
             facing = getattr(self, "_player_facing", "down")
-        # 姿势：死亡 / 受击优先，其余按朝向与移动推导
-        # （shoot 等战斗层暴露施法计时后再接）
+        # 姿势：死亡 / 受击 / 出牌优先，其余按朝向与移动推导。
+        # DeepSeek 的出牌动作轮询现有 stats["cards"]（BATTLE_CARD_CAST /
+        # BATTLE_CARD_RELEASED 会 +1），纯表现、不参与结算。
+        shoot = None
+        if girl["id"] == "deepseek":
+            shoot = self._deepseek_shoot_action(b)
         pose = None
         pose_t = None
         once = None
@@ -237,6 +304,10 @@ class WorldMixin:
             pose = "hurt"
             pose_t = max(0.0, 1.0 - b.hurt_flash)
             once = True
+        elif shoot is not None:
+            pose = "shoot"
+            pose_t = shoot
+            once = True
         else:
             self._die_t0 = None
         # 本体：AI 娘（动作帧，无光圈）
@@ -244,10 +315,43 @@ class WorldMixin:
         alpha = 255
         if b.iframe > 0:
             alpha = 110 + int(105 * (0.5 + 0.5 * math.sin(self.t * 34)))
-        draw_girl(surf, x, y + 2, GIRL_BATTLE_SCALE * CHAR_VISUAL_SCALE, col,
+        visual_scale = GIRL_BATTLE_SCALE * CHAR_VISUAL_SCALE
+        # 小蓝鲸：三态来自 deepseek_art.whale_state(b)（#191 字段就绪前默认思考）。
+        if (girl["id"] == "deepseek"
+                and not (b.state == "dead" or getattr(b, "hp", 1.0) <= 0)):
+            self._draw_deepseek_whale(surf, b, x, y, visual_scale)
+        draw_girl(surf, x, y + 2, visual_scale, col,
                   girl["hair"], 0, self.t,
                   gid=girl["id"], facing=facing, moving=moving, alpha=alpha,
                   pose=pose, pose_t=pose_t, once=once)
+        # COMPRESS 结束：战斗逻辑会把工作内存还 3 点；这里补一个结算表现。
+        compressing = getattr(b, "compress_t", 0.0) > 0
+        if getattr(self, "_compress_active", False) and not compressing:
+            b.fx.add_text(x, y - 86, "WORK +3", CYAN, 18, 1.2)
+            b.fx.add_ring(x, y, 8, 72, CYAN, 0.45, 2)
+        self._compress_active = compressing
+        # 玩家身上的临时状态：护盾气泡 / 持续回血上升的十字
+        if getattr(b, "player_shield", 0.0) > 0:
+            sr = 78
+            scy = int(y - 55)
+            pygame.draw.circle(surf, with_alpha(BLUE, 70), (int(x), scy),
+                               sr, 2)
+            frac = clamp(getattr(b, "player_shield_t", 0.0) / 5.0, 0.0, 1.0)
+            srect = pygame.Rect(int(x) - sr, scy - sr, sr * 2, sr * 2)
+            pygame.draw.arc(surf, with_alpha(BLUE, 235), srect,
+                            -math.pi / 2, -math.pi / 2 + frac * math.tau, 4)
+        if getattr(b, "regen_t", 0.0) > 0:
+            for k in range(4):
+                ph = (self.t * 1.15 + k * 0.26) % 1.0
+                gx = x + (-58, -34, 34, 58)[k]
+                gy = y - 18 - ph * 70
+                a = int(180 * (1.0 - ph))
+                if a > 6:
+                    q = 6
+                    pygame.draw.line(surf, with_alpha(TEAL, a),
+                                     (gx - q, gy), (gx + q, gy), 2)
+                    pygame.draw.line(surf, with_alpha(TEAL, a),
+                                     (gx, gy - q), (gx, gy + q), 2)
         # 头顶手牌球：左=上一张，中=当前选中，右=下一张
         order = b.hand_order()
         orbs = [order[2][1], order[0][1], order[1][1]]
@@ -291,6 +395,41 @@ class WorldMixin:
                       anchor="midtop", mono=True)
         blit_text(surf, girl["name"], (x, y + 24), 10, dim(col, 0.9),
                   anchor="midtop", mono=True)
+
+    def _deepseek_shoot_action(self, b):
+        """返回出牌动作的已播秒数；未在播返回 None。只读战斗状态。"""
+        stats = getattr(b, "stats", None) or {}
+        try:
+            cards = int(stats.get("cards", 0))
+        except (TypeError, ValueError):
+            cards = 0
+        if getattr(self, "_ds_cards_battle", None) is not b:
+            self._ds_cards_battle = b
+            self._ds_cards_seen = cards
+            self._ds_shoot_t0 = None
+        if cards > getattr(self, "_ds_cards_seen", cards):
+            self._ds_shoot_t0 = self.t
+        self._ds_cards_seen = cards
+        t0 = getattr(self, "_ds_shoot_t0", None)
+        if t0 is None:
+            return None
+        elapsed = self.t - t0
+        if 0.0 <= elapsed < deepseek_art.pose_seconds("shoot"):
+            return elapsed
+        self._ds_shoot_t0 = None
+        return None
+
+    def _draw_deepseek_whale(self, surf, b, x, y, scale):
+        """DeepSeek 身旁的小蓝鲸；缺素材时静默跳过。"""
+        state = deepseek_art.whale_state(b)
+        bob = math.sin(self.t * 2.4) * (2.0 * scale)
+        # 靠近右边缘时挪到左侧，避免鲸鱼被画面裁掉。
+        side = 1 if x + 160 * scale <= W else -1
+        anchor = (int(round(x + side * 118 * scale)),
+                  int(round(y + 4 - 10 * scale + bob)))
+        deepseek_art.draw_whale(
+            surf, anchor, state=state,
+            height=max(20, int(round(132 * scale))))
 
     def draw_node(self, surf, b, n, ox, oy, hover=False):
         x, y = n.x + ox, n.y + oy

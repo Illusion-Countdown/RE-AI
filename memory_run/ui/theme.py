@@ -263,6 +263,12 @@ def card_face(dst, rect, card, selected=False, hover=False, dimmed=False,
     dst.fill(c, (rect.x + 1, rect.y + 1, rect.w - 2, 3))
     corners(dst, (rect.x, rect.y, rect.w - 1, rect.h - 1), dim(c, 0.85), 9, 1, 200)
 
+    # 每张牌自己的矢量徽记；没有位图依赖，卡面和状态 HUD 共用。
+    from memory_run.ui import card_art
+    em = max(18, min(60, int(rect.h * 0.26)))
+    card_art.draw_emblem(dst, card.key, rect.centerx,
+                         rect.y + int(rect.h * 0.17), em, c)
+
     # 形状缩略（左上）
     gw, gh = d["shape"]
     cell = 7
@@ -279,6 +285,8 @@ def card_face(dst, rect, card, selected=False, hover=False, dimmed=False,
     txt(dst, "W%d" % d["work"], (rect.right - 9, rect.y + 20), fsize(7),
         UI_AMBER_L if not d["work"] else UI_AMBER, mono=True,
         anchor="topright")
+    txt(dst, "×%d" % d.get("uses", 2), (rect.right - 9, rect.y + 33),
+        fsize(6), dim(c, 0.70), mono=True, anchor="topright")
 
     # 中文名（卡面中心偏上，保证一眼能看清）
     name = d["cn"] + ("++" if up else "")

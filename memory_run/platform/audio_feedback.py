@@ -54,7 +54,21 @@ class BattleAudio:
             bus.subscribe(name, handler)
 
     def _select(self, p):
-        audio.play("select")
+        key = getattr(p.get("card"), "key", "")
+        if key == "HEAL":
+            audio.play("heal")
+        elif key == "SHIELD":
+            audio.play("shield_up", 0.85)
+        elif key == "REGEN":
+            audio.play("regen")
+        elif key == "STRIKE":
+            audio.play("strike")
+        elif key == "CORRODE":
+            audio.play("corrode")
+        elif key == "SLICE":
+            audio.play("slice")
+        else:
+            audio.play("select")
 
     def _cut(self, p):
         audio.play("cut")

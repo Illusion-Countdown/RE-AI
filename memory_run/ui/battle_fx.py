@@ -13,6 +13,8 @@ import pygame
 class BattleFx:
     def __init__(self, bus, fx):
         self.fx = fx
+        self._last_damage = None
+        self._last_cut_count = 0
         handlers = (
             (events.BATTLE_DECK_ONLINE, self._deck_online),
             (events.BATTLE_DRAW, self._draw),
@@ -97,6 +99,54 @@ class BattleFx:
             self.fx.add_text(n.x + 26, n.y - 18, f"-{work} WORK",
                              AMBER, 11, 0.7)
         self.fx.add_ring(n.x, n.y, 6, 42, card.color, 0.3, 2)
+        self._card_specific(card, n)
+
+    def _card_specific(self, card, n):
+        """新基础牌的专属表现：不读战斗状态、不改结算，只画事件事实。"""
+        key = getattr(card, "key", "")
+        if key == "HEAL":
+            self.fx.add_flash(0.07, GREEN, 8)
+            self.fx.add_ring(n.x, n.y, 8, 86, GREEN, 0.62, 3)
+            self.fx.add_parts(n.x, n.y, GREEN, 14, 150, 0.55, 2.0)
+            self.fx.add_text(n.x, n.y - 78, "+20 HP", GREEN, 18, 1.0)
+        elif key == "SHIELD":
+            self.fx.add_flash(0.07, BLUE, 8)
+            self.fx.add_ring(n.x, n.y, 12, 96, BLUE, 0.70, 3)
+            self.fx.add_parts(n.x, n.y, BLUE, 12, 120, 0.55, 2.0)
+            self.fx.add_text(n.x, n.y - 78, "SHIELD 40", BLUE, 18, 1.0)
+        elif key == "REGEN":
+            self.fx.add_ring(n.x, n.y, 8, 92, TEAL, 0.65, 3)
+            self.fx.add_parts(n.x, n.y, TEAL, 12, 120, 0.65, 1.8)
+            self.fx.add_text(n.x, n.y - 78, "REGEN 8/s", TEAL, 18, 1.0)
+        elif key == "STRIKE":
+            tgt = None
+            last = self._last_damage
+            if last is not None and pygame.time.get_ticks() - last["ms"] < 140:
+                tgt = last["node"]
+            if tgt is not None and getattr(tgt, "alive", False):
+                self.fx.add_spark((n.x, n.y), (tgt.x, tgt.y), AMBER, 0.28, 4)
+                self.fx.add_ring(tgt.x, tgt.y, tgt.r + 3, tgt.r + 30,
+                                 AMBER, 0.38, 2)
+                self.fx.add_text(tgt.x, tgt.y - tgt.r - 18,
+                                 "STRIKE %d" % int(round(last["dmg"])),
+                                 AMBER, 16, 0.9)
+            else:
+                self.fx.add_ring(n.x, n.y, 8, 76, AMBER, 0.5, 2)
+                self.fx.add_text(n.x, n.y - 64, "STRIKE", AMBER, 16, 0.9)
+        elif key == "CORRODE":
+            self.fx.add_flash(0.05, PURPLE, 8)
+            self.fx.add_ring(n.x, n.y, 8, 86, PURPLE, 0.60, 2)
+            self.fx.add_parts(n.x, n.y, PURPLE, 14, 130, 0.7, 2.0)
+            self.fx.add_text(n.x, n.y - 68, "CORRODE FIELD", PURPLE, 16, 1.0)
+        elif key == "SLICE":
+            self.fx.add_ring(n.x, n.y, 8, 74, CYAN, 0.4, 2)
+            count = self._last_cut_count
+            self.fx.add_text(n.x, n.y - 62,
+                             "SLICE x%d" % count if count else "SLICE",
+                             CYAN, 16, 0.9)
+        elif key == "COMPRESS":
+            self.fx.add_ring(n.x, n.y, 6, 100, RED, 0.5, 2)
+            self.fx.add_parts(n.x, n.y, RED, 12, 130, 0.5, 2.0)
 
     def _card_released(self, p):
         n, card = p["player"], p["card"]
@@ -109,6 +159,7 @@ class BattleFx:
 
     def _cut_result(self, p):
         n = p["player"]
+        self._last_cut_count = int(p.get("count", 0) or 0)
         self.fx.add_text(n.x, n.y - 40, f"CUT x{p['count']}", CYAN, 16, 0.8)
 
     def _edge_cut(self, p):
@@ -221,6 +272,8 @@ class BattleFx:
 
     def _damage(self, p):
         n, dmg, color, mode = p["node"], p["dmg"], p["color"], p["mode"]
+        self._last_damage = {"node": n, "dmg": dmg, "mode": mode,
+                             "ms": pygame.time.get_ticks()}
         if mode == "immune":
             self.fx.add_text(n.x, n.y - n.r - 14, "IMMUNE", DIM, 14, 0.7)
             return

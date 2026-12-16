@@ -12,6 +12,7 @@ TESTS = [
     "feedback_test.py",
     "content_test.py",
     "card_expansion_test.py",
+    "card_ui_test.py",
     "enemy_v06_test.py",
     "final_boss_interface_test.py",
     "flow_test.py",
@@ -25,6 +26,7 @@ TESTS = [
     "rooms_test.py",
     "audio_test.py",
     "audio_cue_test.py",
+    "deepseek_art_test.py",
 ]
 
 

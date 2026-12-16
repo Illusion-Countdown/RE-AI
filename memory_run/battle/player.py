@@ -128,11 +128,16 @@ class PlayerMixin:
         for z in list(self.area_zones):
             z["t"] -= dt
             z["tick"] -= dt
+            hits = []
             while z["tick"] < -1e-9 and z["t"] > -0.02:
                 z["tick"] += 0.5
                 for n in list(self.graph.hostiles()):
                     if n.alive and vdist(n.x, n.y, z["x"], z["y"]) <= z["radius"] + n.r * 0.5:
+                        before = n.hp
                         self.apply_damage(n, z["dmg"], z["color"], source="corrode")
+                        if n.hp < before:
+                            hits.append((n, before, n.hp))
+            self.deepseek_try_deferred(z, hits)
             if z["t"] <= 0:
                 self.area_zones.remove(z)
 
@@ -140,14 +145,19 @@ class PlayerMixin:
         for b in list(self.delayed_blasts):
             b["t"] -= dt
             if b["t"] <= 0:
+                hits = []
                 for n in list(self.graph.hostiles()):
                     if not n.alive:
                         continue
                     d = vdist(n.x, n.y, b["x"], b["y"])
                     if d <= b["radius"] + n.r * 0.5:
+                        before = n.hp
                         self.apply_damage(
                             n, b["damage"] * (1 - 0.35 * d / b["radius"]),
                             GOLD, source="overdue")
+                        if n.hp < before:
+                            hits.append((n, before, n.hp))
+                self.deepseek_try_deferred(b, hits)
                 self.bus.emit(events.BATTLE_EXPLODE,
                               x=b["x"], y=b["y"], radius=b["radius"],
                               color=GOLD, dud=False)
@@ -189,7 +199,25 @@ class PlayerMixin:
         was_ready = self.deepseek_action_ready
         self.deepseek_action = None
         self.deepseek_action_ready = False
-        if not was_ready or self.run.girl_id != "deepseek":
+        return self.deepseek_consume_for_hits(hits, was_ready)
+
+    def deepseek_try_deferred(self, source, hits):
+        """持续伤害/延迟爆炸牌：只在施放时已就绪的情况下，首次有效命中触发一次。"""
+        if not source.get("deepseek_pending") or source.get("deepseek_used"):
+            return None
+        if self.run.girl_id != "deepseek" or not self.deepseek_ready:
+            source["deepseek_pending"] = False
+            return None
+        if source.get("deepseek_seq") != self.deepseek_charge_seq:
+            source["deepseek_pending"] = False
+            return None
+        target = self.deepseek_consume_for_hits(hits, True)
+        if target is not None:
+            source["deepseek_used"] = True
+        return target
+
+    def deepseek_consume_for_hits(self, hits, was_ready):
+        if not was_ready or self.run.girl_id != "deepseek" or not self.deepseek_ready:
             return None
         target = None
         for n, before, after in hits:
@@ -200,6 +228,7 @@ class PlayerMixin:
             return None
         self.deepseek_ready = False
         self.deepseek_t = 5.0
+        self.deepseek_charge_seq += 1
         self.deepseek_last_strike = self.time
         self.deepseek_last_strike_info = {
             "target": target, "x": target.x, "y": target.y,

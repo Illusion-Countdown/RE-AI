@@ -217,6 +217,10 @@ class ActionsMixin:
             self.area_zones.append({
                 "kind": "corrode", "x": x, "y": y, "radius": ws(140),
                 "t": 4.0, "tick": 0.0, "dmg": 10.0, "color": PURPLE,
+                "deepseek_pending": (self.run.girl_id == "deepseek"
+                                     and self.deepseek_ready),
+                "deepseek_seq": self.deepseek_charge_seq,
+                "deepseek_used": False,
             })
             self.toast("腐蚀：4 秒区域持续伤害")
             return True
@@ -234,6 +238,9 @@ class ActionsMixin:
             self.delayed_blasts.append({
                 "kind": "overdue", "x": x, "y": y, "radius": radius,
                 "t": 5.0, "damage": 120.0,
+                "deepseek_pending": (self.run.girl_id == "deepseek"
+                                     and self.deepseek_ready),
+                "deepseek_seq": self.deepseek_charge_seq,
             })
             for n in self.graph.hostiles():
                 if n.alive and vdist(n.x, n.y, x, y) <= radius + n.r * 0.5:

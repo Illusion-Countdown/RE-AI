@@ -18,6 +18,7 @@
 | [DESIGN.md](DESIGN.md) | 原始设计稿与实现修订记录 |
 | [PLUGIN_SYSTEM.md](PLUGIN_SYSTEM.md) | 插件系统设计（#120）：占用、获取、触发、效果与套装合成 |
 | [worldbuilding/RE-AI_设定总稿.docx](worldbuilding/RE-AI_设定总稿.docx) | 计算机世界五层、AI 娘自机、现有玩法的世界观解释 |
+| [design/FINAL_BOSS_P2_SWEEP.md](design/FINAL_BOSS_P2_SWEEP.md) | 最终 Boss P2 Sweep 遭遇、六技能占位表、标记挂载、Buff 与阶段过渡 |
 
 ## 维护约定
 

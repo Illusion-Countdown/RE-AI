@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "id": "final_boss_p2_sweep",
+  "code": "RUNTIME_FINAL_P2",
+  "title": "FINAL BOSS · PHASE 2 / SWEEP",
+  "cn": "最终BOSS二阶段：Sweep 清扫与根锁",
+  "phase": "sweep",
+  "value_status": "placeholder",
+  "issues": {
+    "parent": 146,
+    "owner": 152,
+    "depends_on": 149
+  },
+  "boss": {
+    "id": "runtime_final",
+    "kind": "RUNTIME_FINAL",
+    "name": "梁文峰 · Sweep",
+    "appearance": "entity",
+    "p": [0.50, 0.53],
+    "hp": 600,
+    "radius_design": 40,
+    "hostile": true,
+    "selectable": true,
+    "targetable": true,
+    "damageable": true,
+    "move": {
+      "speed_design": 95,
+      "stop_distance_design": 105,
+      "margin_design": 30
+    }
+  },
+  "marks": [
+    {
+      "id": "final_mark_top",
+      "kind": "FINAL_MARK",
+      "slot": "top",
+      "role": "REFILL",
+      "name": "MARK.TOP.REFILL",
+      "p": [0.50, 0.34],
+      "dormant": false,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_bottom",
+      "kind": "FINAL_MARK",
+      "slot": "bottom",
+      "role": "WRITE_PROTECT",
+      "name": "MARK.BOTTOM.WRITE_PROTECT",
+      "p": [0.50, 0.72],
+      "dormant": false,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_left",
+      "kind": "FINAL_MARK",
+      "slot": "left",
+      "role": "SHORT_SPAWN",
+      "name": "MARK.LEFT.SHORT_SPAWN",
+      "p": [0.18, 0.53],
+      "dormant": false,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    },
+    {
+      "id": "final_mark_right",
+      "kind": "FINAL_MARK",
+      "slot": "right",
+      "role": "OVERCLOCK",
+      "name": "MARK.RIGHT.OVERCLOCK",
+      "p": [0.82, 0.53],
+      "dormant": false,
+      "linked": false,
+      "hostile": false,
+      "selectable": false,
+      "targetable": false,
+      "damageable": false,
+      "collectible": false,
+      "immortal": true,
+      "gc_exempt": true
+    }
+  ],
+  "edges": [],
+  "ai": {
+    "natural_priority": [
+      "address_rush",
+      "jmp_dash",
+      "row_scan",
+      "mark_attach",
+      "stack_quake",
+      "contact_combo"
+    ],
+    "fallback": "chase"
+  },
+  "skills": {
+    "contact_combo": {
+      "display_name": "近身连击 / CONTACT COMBO",
+      "type": "basic_attack",
+      "trigger_distance_design": 175,
+      "radius_design": 145,
+      "half_angle_rad": 0.50,
+      "windup_s": [0.50, 0.58],
+      "combo_hits": 2,
+      "combo_gap_s": 0.30,
+      "round_interval_s": [1.2, 1.5],
+      "damage_per_hit": 6.0,
+      "applies_stun": false
+    },
+    "stack_quake": {
+      "display_name": "栈震 / STACK QUAKE",
+      "type": "area_counter",
+      "trigger_range_design": 210,
+      "trigger_chance": 0.37,
+      "roll_interval_s": 0.55,
+      "cooldown_s": 5.0,
+      "max_radius_design": 180,
+      "expand_s": 1.55,
+      "hold_s": 0.25,
+      "fade_s": 0.40,
+      "damage": 18.0,
+      "stun_s": 2.0,
+      "recover_s": 1.50
+    },
+    "jmp_dash": {
+      "display_name": "跳转突进 / JMP DASH",
+      "type": "gap_closer",
+      "min_range_design": 250,
+      "max_range_design": 560,
+      "cooldown_s": 6.0,
+      "windup_s": 0.28,
+      "speed_design": 1050,
+      "min_dash_time_s": 0.10,
+      "hit_radius_bonus_design": 45,
+      "damage": 10.0,
+      "knockback_design": 60,
+      "recover_s": 0.55,
+      "applies_stun": false
+    },
+    "row_scan": {
+      "display_name": "行扫描 / ROW SCAN",
+      "type": "wide_melee_cone",
+      "trigger_range_design": 250,
+      "cooldown_s": 8.0,
+      "windup_s": 0.85,
+      "half_angle_rad": 1.10,
+      "radius_design": 250,
+      "damage": 12.0,
+      "knockback_design": 90,
+      "recover_s": 0.60,
+      "applies_stun": false
+    },
+    "address_rush": {
+      "display_name": "寻址突袭 / ADDRESS RUSH",
+      "type": "linked_chase",
+      "trigger_min_distance_design": 400,
+      "cooldown_s": 10.0,
+      "fan_windup_s": [0.20, 0.30],
+      "fan_count": 5,
+      "fan_half_angle_rad": 0.50,
+      "fan_speed_design": 750,
+      "fan_radius_design": 8,
+      "fan_damage": 4.0,
+      "fan_life_s": 2.0,
+      "fan_delay_s": 0.35,
+      "chase_speed_design": 330,
+      "catch_radius_bonus_design": 25,
+      "catch_damage": 8.0,
+      "catch_player_stun_s": 0.35,
+      "recover_s": 0.45,
+      "cut_stun_boss_s": 1.5,
+      "on_cut": "break_all_mark_links",
+      "on_catch": "quake_pulse"
+    }
+  },
+  "mark_attach": {
+    "display_name": "标记挂载 / MARK ATTACH",
+    "max_active_links": 3,
+    "cooldown_s": 9.0,
+    "cast_s": 0.45,
+    "break_lockout_s": 10.0,
+    "lockout_scope": "per_mark",
+    "low_hp_priority_ratio": 0.60,
+    "low_hp_priority_role": "REFILL",
+    "otherwise_roles": ["WRITE_PROTECT", "SHORT_SPAWN", "OVERCLOCK"],
+    "fallback_any_available": true,
+    "on_player_link_cut": "stun_boss_and_break_all_mark_links"
+  },
+  "buffs": {
+    "REFILL": {
+      "status": "placeholder",
+      "heal_per_second": 5.0,
+      "heal_cap": "boss_max_hp"
+    },
+    "WRITE_PROTECT": {
+      "status": "placeholder",
+      "damage_taken_multiplier": 0.55
+    },
+    "SHORT_SPAWN": {
+      "status": "placeholder",
+      "summon_kind": "SHORT",
+      "summon_count": 1,
+      "summon_interval_s": 6.0,
+      "max_alive_per_link": 1,
+      "summon_hp": 12,
+      "persistent_while_linked": true
+    },
+    "OVERCLOCK": {
+      "status": "placeholder",
+      "damage_multiplier": 1.20,
+      "attack_rate_multiplier": 1.20
+    }
+  },
+  "transitions": {
+    "enter": {
+      "from_phase": "mark",
+      "trigger": "p1_cleared",
+      "boss_active": true
+    },
+    "exit": {
+      "trigger": "boss_hp_zero",
+      "to_phase": "compact",
+      "next_boss_hp_ratio": 0.30
+    }
+  }
+}

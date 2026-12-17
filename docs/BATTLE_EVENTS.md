@@ -11,6 +11,7 @@
 | `BATTLE_DRAW` | `player, card` |
 | `BATTLE_CARD_CAST` | `card, work, player` |
 | `BATTLE_CARD_RELEASED` | `card, player` |
+| `BATTLE_CARD_DISCARD` | `card, player, drawn, returned, uses_left` |
 | `BATTLE_NOTICE` | `player, msg` |
 | `BATTLE_CUT_RESULT` | `player, count` |
 | `BATTLE_EDGE_CUT` | `edge, dst` |
@@ -84,7 +85,6 @@
 | `BATTLE_DASH` | `player, start, end` |
 | `BATTLE_WRITE` | `player, start, end` |
 | `BATTLE_WRITE_HIT` | `player, start, end, hit` |
-| `BATTLE_FREE_GC` | `player` |
 | `BATTLE_NECRO_BOMB` | `player` |
 | `BATTLE_DEAD_CODE` | `player` |
 | `BATTLE_SLASH_TRAIL` | `pos` |

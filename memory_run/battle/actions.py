@@ -208,7 +208,7 @@ class ActionsMixin:
             if n is None or n is self.player_node or n.kind == "ROOT" \
                     or not n.alive or not n.hostile:
                 return False
-            self.apply_damage(n, 45.0, AMBER, source="strike")
+            self.apply_damage(n, 60.0, AMBER, source="strike")
             return True
         if key == "CORRODE":
             if not isinstance(target, (tuple, list)) or len(target) < 2:
@@ -231,21 +231,26 @@ class ActionsMixin:
         if key == "BIND":
             return self.do_bind(target)
         if key == "OVERDUE":
-            if not isinstance(target, (tuple, list)) or len(target) < 2:
+            n = target
+            if isinstance(n, (tuple, list)) and len(n) == 1:
+                n = n[0]
+            if n is None or not hasattr(n, "kind") or n is self.player_node \
+                    or n.kind == "ROOT" or not n.alive or not n.hostile:
                 return False
-            x, y = float(target[0]), float(target[1])
+            x, y = n.x, n.y
             radius = ws(220)
             self.delayed_blasts.append({
                 "kind": "overdue", "x": x, "y": y, "radius": radius,
                 "t": 5.0, "damage": 120.0,
+                "target": n, "target_uid": n.uid,
                 "deepseek_pending": (self.run.girl_id == "deepseek"
                                      and self.deepseek_ready),
                 "deepseek_seq": self.deepseek_charge_seq,
             })
-            for n in self.graph.hostiles():
-                if n.alive and vdist(n.x, n.y, x, y) <= radius + n.r * 0.5:
-                    n.data["enrage_t"] = max(n.data.get("enrage_t", 0.0), 5.0)
-            self.toast("定时爆破：5 秒后爆炸；区域内敌人狂暴")
+            # 只有被选中的目标狂暴；Boss 不进入狂暴，但仍会正常受到爆炸伤害。
+            if not n.data.get("boss"):
+                n.data["enrage_t"] = max(n.data.get("enrage_t", 0.0), 5.0)
+            self.toast("定时爆破：%s 身上 5 秒倒计时；仅目标狂暴" % n.name)
             return True
         if key == "FULL_GC":
             killed = 0

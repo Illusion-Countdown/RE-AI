@@ -306,6 +306,8 @@ class EnemiesMixin:
         d = math.hypot(dx, dy) or 1
         if d > max(stop, 1):
             sp = wf(speed)
+            if n.data.get("enrage_t", 0.0) > 0:
+                sp *= 1.4
             n.x += dx / d * sp * dt
             n.y += dy / d * sp * dt
         n.x = clamp(n.x, PLAY.x + n.r, PLAY.right - n.r)
@@ -332,8 +334,9 @@ class EnemiesMixin:
                 dx = self.player_node.x - n.x
                 dy = self.player_node.y - n.y
                 d = math.hypot(dx, dy) or 1
-                n.data["dash_vx"] = dx / d * wf(650)
-                n.data["dash_vy"] = dy / d * wf(650)
+                factor = 1.4 if n.data.get("enrage_t", 0.0) > 0 else 1.0
+                n.data["dash_vx"] = dx / d * wf(650) * factor
+                n.data["dash_vy"] = dy / d * wf(650) * factor
                 n.data["dash_t"] = 0.18
                 n.data["dash_hit"] = False
             return
@@ -369,8 +372,9 @@ class EnemiesMixin:
                 dx = self.player_node.x - n.x
                 dy = self.player_node.y - n.y
                 d = math.hypot(dx, dy) or 1
-                n.data["charge_vx"] = dx / d * wf(300)
-                n.data["charge_vy"] = dy / d * wf(300)
+                factor = 1.4 if n.data.get("enrage_t", 0.0) > 0 else 1.0
+                n.data["charge_vx"] = dx / d * wf(300) * factor
+                n.data["charge_vy"] = dy / d * wf(300) * factor
                 n.data["charge_t"] = 0.55
                 n.data["charge_hit"] = False
             return

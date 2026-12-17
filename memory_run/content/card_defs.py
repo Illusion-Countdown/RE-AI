@@ -87,7 +87,7 @@ CARD_DEFS = {
         "cn": "直击", "en": "STRIKE", "category": "basic",
         "shape": (1, 1), "color": AMBER, "target": "node", "rarity": 1,
         "work": 2,
-        "desc": "对单个目标造成 45 伤害。",
+        "desc": "对单个目标造成 60 伤害。",
     },
     "CORRODE": {
         "cn": "腐蚀", "en": "CORRODE", "category": "basic",
@@ -111,9 +111,9 @@ CARD_DEFS = {
     },
     "OVERDUE": {
         "cn": "定时爆破", "en": "OVERDUE", "category": "special",
-        "shape": (2, 2), "color": GOLD, "target": "area", "rarity": 2,
+        "shape": (2, 2), "color": GOLD, "target": "node", "rarity": 2,
         "work": 5,
-        "desc": "5 秒后爆炸，半径 %d 内造成 120 伤害；期间区域内敌人狂暴。"
+        "desc": "选择一名敌人附着 5 秒倒计时；期间仅该目标狂暴（伤害 +20%%、移速 +40%%；Boss 不狂暴），结束时以其位置为中心在半径 %d 内造成范围爆炸伤害。"
                 % world_px(OVERDUE_RADIUS),
     },
     "FULL_GC": {

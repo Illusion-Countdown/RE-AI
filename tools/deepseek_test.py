@@ -239,7 +239,7 @@ def test_deferred_damage_cards():
     card2 = Card("OVERDUE")
     idx2 = b2.hand.add(card2)
     assert idx2 is not None
-    assert b2.use_card(card2, ("slot", idx2), target=target2)
+    assert b2.use_card(card2, ("slot", idx2), target=high2)
     b2.update_delayed(5.1)
     assert not low2.alive
     assert abs(high2.hp - 56.0) < 0.01, high2.hp

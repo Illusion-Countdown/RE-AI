@@ -85,7 +85,6 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.gc_dirty = False
         self.gc_cascade_count = 0
         self._resolving = False
-        self.free_gc_used = False
         self.necro_bomb_used = False
         self.dead_code_used = False
         self.exception_used = False

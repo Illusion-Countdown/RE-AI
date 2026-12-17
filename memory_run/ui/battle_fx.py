@@ -23,6 +23,7 @@ class BattleFx:
             (events.BATTLE_DRAW, self._draw),
             (events.BATTLE_CARD_CAST, self._card_cast),
             (events.BATTLE_CARD_RELEASED, self._card_released),
+            (events.BATTLE_CARD_DISCARD, self._card_discard),
             (events.BATTLE_NOTICE, self._notice),
             (events.BATTLE_CUT_RESULT, self._cut_result),
             (events.BATTLE_EDGE_CUT, self._edge_cut),
@@ -68,7 +69,6 @@ class BattleFx:
             (events.BATTLE_DASH, self._dash),
             (events.BATTLE_WRITE, self._write),
             (events.BATTLE_WRITE_HIT, self._write_hit),
-            (events.BATTLE_FREE_GC, self._free_gc),
             (events.BATTLE_DEAD_CODE, self._dead_code),
             (events.BATTLE_SLASH_TRAIL, self._slash_trail),
             (events.BATTLE_TARGET_PICK, self._target_pick),
@@ -345,7 +345,7 @@ class BattleFx:
         else:
             self.fx.add_flash(0.3, GREEN, 4)
             self.fx.add_glitch(0.8)
-            self.fx.add_text(n.x, n.y - 50, "CASCADE x8  免费 GC",
+            self.fx.add_text(n.x, n.y - 50, "CASCADE x8  额外 GC",
                              GREEN, 22, 1.5)
 
     def _alias_expired(self, p):
@@ -446,9 +446,9 @@ class BattleFx:
             self.fx.add_flash(0.018, CYAN, 16)
             self.fx.add_shake(1.8, 10)
 
-    def _free_gc(self, p):
-        self.fx.add_flash(0.18, CYAN, 6)
-        self.fx.add_glitch(0.3)
+    def _card_discard(self, p):
+        # 具体弃牌/重抽表现由 B 的 UI issue 接入；这里只保留事件接线。
+        self._last_discard = p
 
     def _dead_code(self, p):
         self.fx.add_flash(0.2, CYAN, 5)

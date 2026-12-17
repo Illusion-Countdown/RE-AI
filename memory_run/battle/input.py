@@ -106,20 +106,53 @@ class InputMixin:
         elif key == pygame.K_SPACE:
             self.cycle_card(1)
         elif key == pygame.K_g:
-            self.free_gc()
+            self.discard_selected()
         elif key == pygame.K_r:
             self.necro_bomb()
         elif key == pygame.K_t:
             self.dead_code()
 
-    def free_gc(self):
-        if not self.run.has_rule("free_gc") or self.free_gc_used:
-            self.nope("没有免费的 GC")
-            return
-        self.free_gc_used = True
-        self.gc_dirty = True
-        self.toast("免费 GC：引用归零的对象立即回收")
-        self.bus.emit(events.BATTLE_FREE_GC, player=self.player_node)
+    def discard_selected(self):
+        """G：弃掉当前手牌，消耗 1 次使用；先重抽，再把可回收的牌放回牌堆。"""
+        if self.state != "playing":
+            return False
+        if not (0 <= self.selected < len(self.hand.slots)):
+            return False
+        card = self.hand.slots[self.selected]
+        if card is None:
+            self.nope("当前没有可弃的手牌")
+            return False
+        self.hand.take_slot(self.selected)
+        uses = self.card_uses.get(card.uid, 0) + 1
+        self.card_uses[card.uid] = uses
+        max_uses = card_max_uses(card)
+        uses_left = max(0, max_uses - uses)
+        # 先重抽：避免弃掉的牌在本回合被同一张直接抽回。
+        drawn = self.draw_one()
+        returned = False
+        if uses < max_uses and card in self.deck.cards:
+            if self.run.has_rule("reg"):
+                self.pile.append(card)
+            else:
+                self.pile.insert(self.run.rng.randint(0, len(self.pile)), card)
+            self.returned += 1
+            returned = True
+        else:
+            self.used.append(card)
+        self.normalize_selection()
+        self.aim_selected()
+        self.edge_drag = None
+        self.drag_active = False
+        if drawn is None:
+            self.toast("弃牌：%s；牌堆为空，未重抽" % getattr(card, "name", "卡牌"))
+        elif returned:
+            self.toast("弃牌：%s；重抽 1 张，牌已放回牌堆" % getattr(card, "name", "卡牌"))
+        else:
+            self.toast("弃牌：%s（最后一次使用）；重抽 1 张" % getattr(card, "name", "卡牌"))
+        self.bus.emit(events.BATTLE_CARD_DISCARD,
+                      player=self.player_node, card=card, drawn=drawn,
+                      returned=returned, uses_left=uses_left)
+        return True
 
     def necro_bomb(self):
         if not self.run.has("necro_bomb") or self.necro_bomb_used:

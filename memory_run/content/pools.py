@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# 当前精简版只保留 5 张手牌。
+# 当前版本五区卡池均包含全部 16 张手牌（11 张基础牌 + 5 张特殊牌）。
 CARD_POOL_ZONE = {
     1: ["CUT", "SWEEP", "SLICE", "COMPRESS", "ECC", "LOSSY",
         "HEAL", "SHIELD", "REGEN", "STRIKE", "CORRODE",

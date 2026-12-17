@@ -2,7 +2,7 @@
   "schema": 1,
   "pool": "runtime_event_pool",
   "layer": "runtime",
-  "note": "效果只用已有字段：max_hp / hp / speed / card / card_random / upgrade_card / repair_dead / lose_card / necro。每个选项必须有 cost。",
+  "note": "效果只用已有字段：max_hp / hp / speed / card / card_random / repair_dead / lose_card / necro。每个选项必须有 cost。",
   "events": [
     {
       "id": "EV_BUS_STOP",
@@ -60,7 +60,7 @@
       "repeat": "少了一把。钩子还空着。",
       "options": [
         {"id": "borrow", "label": "借一把", "gain": [{"type": "card", "key": "ECC"}], "cost": [{"type": "max_hp", "delta": -2}]},
-        {"id": "read_tags", "label": "看标签", "gain": [{"type": "upgrade_card"}], "cost": [{"type": "max_hp", "delta": -3}]},
+        {"id": "read_tags", "label": "看标签", "gain": [{"type": "card_random", "count": 1}], "cost": [{"type": "max_hp", "delta": -3}]},
         {"id": "hang", "label": "挂上去", "gain": [{"type": "speed", "delta": 6}], "cost": [{"type": "max_hp", "delta": -4}]}
       ]
     },
@@ -144,7 +144,7 @@
       "repeat": "光标还在闪。频率没变。",
       "options": [
         {"id": "command", "label": "敲命令", "gain": [{"type": "card", "key": "LOSSY"}], "cost": [{"type": "max_hp", "delta": -3}]},
-        {"id": "history", "label": "翻历史", "gain": [{"type": "upgrade_card"}], "cost": [{"type": "lose_card"}]},
+        {"id": "history", "label": "翻历史", "gain": [{"type": "max_hp", "delta": 8}], "cost": [{"type": "lose_card"}]},
         {"id": "power_off", "label": "关机", "gain": [{"type": "speed", "delta": 10}], "cost": [{"type": "max_hp", "delta": -3}]}
       ]
     },

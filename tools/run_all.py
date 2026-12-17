@@ -33,6 +33,7 @@ TESTS = [
     "deepseek_movement_test.py",
     "deepseek_test.py",
     "final_boss_p2_content_test.py",
+    "special_card_content_test.py",
 ]
 
 

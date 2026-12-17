@@ -2,7 +2,7 @@
   "schema": 1,
   "pool": "runtime_reward",
   "layer": "runtime",
-  "note": "奖励是纯收益，没有代价。pick 表示从 options 里挑几个。数值类仅本层有效，卡与升级永久。",
+  "note": "奖励是纯收益，没有代价。pick 表示从 options 里挑几个。数值类仅本层有效，卡永久。",
   "rewards": [
     {
       "id": "reward_link",
@@ -34,7 +34,7 @@
       "pick": 1,
       "options": [
         {"id": "card", "label": "一张卡", "gain": [{"type": "card_random", "count": 1}], "cost": []},
-        {"id": "upgrade", "label": "升级一张卡", "gain": [{"type": "upgrade_card"}], "cost": []},
+        {"id": "speed", "label": "移速 +10", "gain": [{"type": "speed", "delta": 10}], "cost": []},
         {"id": "hp", "label": "生命上限 +15", "gain": [{"type": "max_hp", "delta": 15}], "cost": []}
       ]
     },
@@ -45,7 +45,7 @@
       "pick": 2,
       "options": [
         {"id": "hp", "label": "生命上限 +15", "gain": [{"type": "max_hp", "delta": 15}], "cost": []},
-        {"id": "upgrade", "label": "升级一张卡", "gain": [{"type": "upgrade_card"}], "cost": []},
+        {"id": "repair", "label": "修复 2 个坏死格", "gain": [{"type": "repair_dead", "count": 2}], "cost": []},
         {"id": "cards", "label": "两张卡", "gain": [{"type": "card_random", "count": 2}], "cost": []}
       ]
     }

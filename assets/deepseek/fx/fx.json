@@ -633,7 +633,18 @@
         0.4,
         0.42
       ],
-      "delayMs": 0
+      "delayMs": 0,
+      "stretchX": true,
+      "endPivot": [
+        0,
+        80
+      ],
+      "maxLengthPx": 139.2,
+      "progressMs": 193,
+      "scaleStart": 0.07,
+      "scaleGain": 0.35,
+      "directionSource": "strike_displacement",
+      "minDisplacementPx": 1
     },
     "whale_hit": {
       "file": "whale_hit.png",

@@ -12,6 +12,7 @@ TESTS = [
     "feedback_test.py",
     "content_test.py",
     "card_expansion_test.py",
+    "card_content_test.py",
     "card_ui_test.py",
     "enemy_v06_test.py",
     "final_boss_interface_test.py",

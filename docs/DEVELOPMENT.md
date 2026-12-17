@@ -189,7 +189,7 @@ Battle(run, fx, bus=None)   # App 传入每场战斗独立的 EventBus
 RoomDef(code, title, cn, zone, danger, nodes, edges, boss=False, intro="", hint="")
 NodeDef(id, kind, pos, name=None, hp=None, **data)
 EdgeDef(src, dst, kind=STRONG)
-CardDef(key, cn, shape, target, work, rarity, desc, up)
+CardDef(key, cn, en, category, shape, color, target, rarity, work, uses, desc)
 ```
 
 ### RunState
@@ -343,7 +343,7 @@ python tools/run_all.py
 - 分层依赖
 - 事件命名与注册表
 - 事件总线、监听器接线
-- 5 张手牌与 14 种敌人
+- 16 张手牌（11 张基础牌 + 5 张特殊牌）与 14 种敌人
 - 自定义关卡 JSON 校验
 - 标题 → 选关 → 自由选卡 → 战斗
 - 示例关卡清场

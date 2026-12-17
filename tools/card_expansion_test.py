@@ -64,6 +64,8 @@ def test_card_defs():
     assert CARD_USES["REGEN"] == 1 and CARD_USES["FULL_GC"] == 1
     assert SHAPE_NAMES[(2, 2)] == "2×2"
     assert GIRL_BASE_STATS["regen"] == 4.0
+    assert CARD_DEFS["OVERDUE"]["target"] == "node"
+    assert "60" in CARD_DEFS["STRIKE"]["desc"]
 
 
 def test_work_regen_and_costs():
@@ -137,7 +139,7 @@ def test_damage_cards():
     _, b = make_battle()
     n = add_enemy(b, hp=100.0)
     assert b.apply_card(Card("STRIKE"), n)
-    assert abs(n.hp - 55.0) < 1e-6, n.hp
+    assert abs(n.hp - 40.0) < 1e-6, n.hp
 
     n2 = add_enemy(b, hp=200.0, x=PLAY.x + ws(500), y=PLAY.y + ws(400))
     target = (n2.x, n2.y)
@@ -147,11 +149,35 @@ def test_damage_cards():
     assert abs(n2.hp - 120.0) < 1e-6, n2.hp
 
     n3 = add_enemy(b, hp=300.0, x=PLAY.x + ws(700), y=PLAY.y + ws(400))
-    assert b.apply_card(Card("OVERDUE"), (n3.x, n3.y))
+    n4 = add_enemy(b, hp=300.0, x=n3.x + ws(80), y=n3.y)
+    assert b.apply_card(Card("OVERDUE"), n3)
     assert n3.data.get("enrage_t", 0.0) > 0
+    assert n4.data.get("enrage_t", 0.0) == 0
     assert abs(b.enemy_out_damage(n3, 10.0) - 12.0) < 1e-6
+    assert abs(b.enemy_out_damage(n4, 10.0) - 10.0) < 1e-6
+    # 倒计时绑定目标：目标移动后爆炸中心跟随。
+    n3.x += ws(20)
     b.update_delayed(5.1)
     assert abs(n3.hp - 180.0) < 1e-6, n3.hp
+    assert n4.hp < 300.0 and n4.data.get("enrage_t", 0.0) == 0
+
+    # 目标提前死亡：倒计时继续，在最后位置爆炸。
+    n5 = add_enemy(b, hp=60.0, x=PLAY.x + ws(300), y=PLAY.y + ws(200))
+    n6 = add_enemy(b, hp=200.0, x=n5.x + ws(40), y=n5.y)
+    assert b.apply_card(Card("OVERDUE"), n5)
+    b.apply_damage(n5, 9999, source="test")
+    assert not n5.alive
+    b.update_delayed(5.1)
+    assert n6.hp < 200.0
+
+    # Boss 不进入狂暴，但仍吃爆炸伤害。
+    boss = add_enemy(b, kind="GC_CORE", hp=600.0,
+                     x=PLAY.x + ws(1200), y=PLAY.y + ws(800))
+    boss.data["boss"] = "gc"
+    assert b.apply_card(Card("OVERDUE"), boss)
+    assert boss.data.get("enrage_t", 0.0) == 0
+    b.update_delayed(5.1)
+    assert boss.hp < 600.0
 
 
 def test_compress():
@@ -165,6 +191,20 @@ def test_compress():
     b.update_player(8.1, {"mvx": 0, "mvy": 0})
     assert b.compress_t == 0.0
     assert abs(b.work_used - 2.0) < 1e-6, b.work_used
+
+
+def test_overdue_enrage_speed():
+    _, b = make_battle()
+    n = add_enemy(b, kind="RUNNER",
+                  x=PLAY.x + ws(400), y=PLAY.y + ws(300), hp=100.0)
+    x0, y0 = n.x, n.y
+    b._walk_toward(n, 0.1, 100.0)
+    normal = abs(n.x - x0)
+    n.x, n.y = x0, y0
+    n.data["enrage_t"] = 1.0
+    b._walk_toward(n, 0.1, 100.0)
+    boosted = abs(n.x - x0)
+    assert normal > 0.0 and abs(boosted / normal - 1.4) < 1e-6
 
 
 def test_full_gc_times_top():
@@ -242,6 +282,7 @@ def main():
     test_cut_family()
     test_heal_shield_regen()
     test_damage_cards()
+    test_overdue_enrage_speed()
     test_compress()
     test_full_gc_times_top()
     test_bind()

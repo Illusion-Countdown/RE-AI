@@ -105,6 +105,8 @@ class GcMixin:
         self.handle_enemy_death(n, source)
         self._queue_destructor(n, x, y, kind)
         self.graph.remove_node(n)
+        if hasattr(self, "cleanup_split_debris"):
+            self.cleanup_split_debris()
         self.clock.add_hitstop(0.015)
         if n.data.get("boss"):
             self.clock.slow(0.28, 0.9)
@@ -244,6 +246,8 @@ class GcMixin:
         self.handle_enemy_death(n, "gc")
         self._queue_destructor(n, x, y, kind)
         self.graph.remove_node(n)
+        if hasattr(self, "cleanup_split_debris"):
+            self.cleanup_split_debris()
         self.gc_cascade_count += 1
         self.apply_shockwave(n, count, max_depth)
         self.clock.add_hitstop(0.012)

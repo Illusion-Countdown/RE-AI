@@ -256,12 +256,24 @@ class EnemiesMixin:
         """给新增普通/精英初始化行为状态。"""
         kind = n.kind
         if kind == "RUNNER":
-            n.data.setdefault("dash_cd", 0.0)
+            n.data.setdefault("dash_cd", self.run.rng.uniform(0.12, 0.72))
+            n.data.setdefault("dash_windup_time",
+                              self.run.rng.uniform(0.30, 0.42))
+            n.data.setdefault("dash_cd_time",
+                              self.run.rng.uniform(0.95, 1.55))
+            n.data.setdefault("dash_aim_x", n.x)
+            n.data.setdefault("dash_aim_y", n.y)
             n.data.setdefault("dash_windup", 0.0)
             n.data.setdefault("dash_t", 0.0)
             n.data.setdefault("dash_hit", False)
         elif kind == "BRUTE":
-            n.data.setdefault("charge_cd", 0.0)
+            n.data.setdefault("charge_cd", self.run.rng.uniform(0.25, 1.0))
+            n.data.setdefault("charge_windup_time",
+                              self.run.rng.uniform(0.62, 0.82))
+            n.data.setdefault("charge_cd_time",
+                              self.run.rng.uniform(2.0, 2.85))
+            n.data.setdefault("charge_aim_x", n.x)
+            n.data.setdefault("charge_aim_y", n.y)
             n.data.setdefault("charge_windup", 0.0)
             n.data.setdefault("charge_t", 0.0)
             n.data.setdefault("charge_stun", 0.0)
@@ -277,6 +289,10 @@ class EnemiesMixin:
             n.data.setdefault("fuse", None)
         elif kind == "SPLITTER":
             n.data.setdefault("split_gen", 0)
+            n.data.setdefault("split_tree_id", n.uid)
+            n.data.setdefault("split_parent_id", None)
+            n.data.setdefault("split_parent_x", None)
+            n.data.setdefault("split_parent_y", None)
         elif kind == "LOH":
             n.data.setdefault("heavy_cd", 2.0)
             n.data.setdefault("burst_cd", 5.0)
@@ -284,17 +300,21 @@ class EnemiesMixin:
             n.data.setdefault("loh_mode", None)
 
     def _mark_gate_locks(self):
-        """GATE 场上的前两条强入边作为锁；不额外造边。"""
+        """GATE 锁边来自关卡/编辑器手工连接；无配置时前两条强入边兜底。"""
         for gate in self.graph.nodes:
             if gate.kind != "GATE":
                 continue
             incoming = [e for e in self.graph.incoming(gate, STRONG)
                         if e.alive and e.src is not self.player_node]
-            for e in incoming:
-                if not getattr(e, "gate_lock", False):
+            wanted = gate.data.get("gate_locks")
+            if isinstance(wanted, list):
+                # 编辑器手工连接的锁边；未列为锁的强边仍保留但不提供减伤。
+                for e in incoming:
+                    if e.src.data.get("_level_id") in wanted:
+                        e.gate_lock = True
+            else:
+                for e in incoming[:2]:
                     e.gate_lock = True
-                if self.gate_lock_count(gate) >= 2:
-                    break
 
     def gate_lock_count(self, n):
         return sum(1 for e in self.graph.incoming(n, STRONG)
@@ -310,7 +330,30 @@ class EnemiesMixin:
             n.y += dy / d * sp * dt
         n.x = clamp(n.x, PLAY.x + n.r, PLAY.right - n.r)
         n.y = clamp(n.y, PLAY.y + n.r, PLAY.bottom - n.r)
+        self._separate_same_kind(n)
         return d
+
+    def _separate_same_kind(self, n):
+        """避免同种 RUNNER/BRUTE 最终叠在同一坐标；非同种不处理。"""
+        if n.kind not in ("RUNNER", "BRUTE"):
+            return
+        for other in list(self.graph.hostiles()):
+            if other is n or not other.alive or other.kind != n.kind:
+                continue
+            dx = n.x - other.x
+            dy = n.y - other.y
+            d = math.hypot(dx, dy)
+            min_d = n.r + other.r + ws(10)
+            if d >= min_d:
+                continue
+            if d < 0.01:
+                ang = (n.uid - other.uid) * 1.7
+                dx, dy, d = math.cos(ang), math.sin(ang), 1.0
+            push = (min_d - d) * 0.5
+            n.x = clamp(n.x + dx / d * push,
+                        PLAY.x + n.r, PLAY.right - n.r)
+            n.y = clamp(n.y + dy / d * push,
+                        PLAY.y + n.r, PLAY.bottom - n.r)
 
     def update_runner(self, n, dt):
         if n.data.get("dash_t", 0.0) > 0:
@@ -324,13 +367,16 @@ class EnemiesMixin:
                 self.damage_player(self.enemy_out_damage(n, 3.0), force=True)
             n.data["dash_t"] = max(0.0, n.data["dash_t"] - dt)
             if n.data["dash_t"] <= 0:
-                n.data["dash_cd"] = 1.2
+                n.data["dash_cd"] = n.data.get("dash_cd_time", 1.2)
+            self._separate_same_kind(n)
             return
         if n.data.get("dash_windup", 0.0) > 0:
             n.data["dash_windup"] = max(0.0, n.data["dash_windup"] - dt)
             if n.data["dash_windup"] <= 0:
-                dx = self.player_node.x - n.x
-                dy = self.player_node.y - n.y
+                tx = n.data.get("dash_aim_x", self.player_node.x)
+                ty = n.data.get("dash_aim_y", self.player_node.y)
+                dx = tx - n.x
+                dy = ty - n.y
                 d = math.hypot(dx, dy) or 1
                 n.data["dash_vx"] = dx / d * wf(650)
                 n.data["dash_vy"] = dy / d * wf(650)
@@ -340,7 +386,9 @@ class EnemiesMixin:
         n.data["dash_cd"] = max(0.0, n.data.get("dash_cd", 0.0) - dt)
         d = self._walk_toward(n, dt, 100.0)
         if d < ws(600) and n.data["dash_cd"] <= 0:
-            n.data["dash_windup"] = 0.35
+            n.data["dash_aim_x"] = self.player_node.x
+            n.data["dash_aim_y"] = self.player_node.y
+            n.data["dash_windup"] = n.data.get("dash_windup_time", 0.35)
 
     def update_brute(self, n, dt):
         if n.data.get("charge_stun", 0.0) > 0:
@@ -361,23 +409,28 @@ class EnemiesMixin:
                 self.damage_player(self.enemy_out_damage(n, 8.0), force=True)
             n.data["charge_t"] = max(0.0, n.data["charge_t"] - dt)
             if n.data["charge_t"] <= 0:
-                n.data["charge_cd"] = 2.4
+                n.data["charge_cd"] = n.data.get("charge_cd_time", 2.4)
+            self._separate_same_kind(n)
             return
         if n.data.get("charge_windup", 0.0) > 0:
             n.data["charge_windup"] = max(0.0, n.data["charge_windup"] - dt)
             if n.data["charge_windup"] <= 0:
-                dx = self.player_node.x - n.x
-                dy = self.player_node.y - n.y
+                tx = n.data.get("charge_aim_x", self.player_node.x)
+                ty = n.data.get("charge_aim_y", self.player_node.y)
+                dx = tx - n.x
+                dy = ty - n.y
                 d = math.hypot(dx, dy) or 1
-                n.data["charge_vx"] = dx / d * wf(300)
-                n.data["charge_vy"] = dy / d * wf(300)
-                n.data["charge_t"] = 0.55
+                n.data["charge_vx"] = dx / d * wf(BRUTE_CHARGE_SPEED)
+                n.data["charge_vy"] = dy / d * wf(BRUTE_CHARGE_SPEED)
+                n.data["charge_t"] = BRUTE_CHARGE_DURATION
                 n.data["charge_hit"] = False
             return
         n.data["charge_cd"] = max(0.0, n.data.get("charge_cd", 0.0) - dt)
         d = self._walk_toward(n, dt, 40.0)
         if d < ws(700) and n.data["charge_cd"] <= 0:
-            n.data["charge_windup"] = 0.7
+            n.data["charge_aim_x"] = self.player_node.x
+            n.data["charge_aim_y"] = self.player_node.y
+            n.data["charge_windup"] = n.data.get("charge_windup_time", 0.7)
 
     def update_marksman(self, n, dt):
         if n.data.get("aim_t", 0.0) > 0:
@@ -403,7 +456,7 @@ class EnemiesMixin:
     def update_short(self, n, dt):
         fuse = n.data.get("fuse")
         if fuse is None:
-            d = self._walk_toward(n, dt, 155.0)
+            d = self._walk_toward(n, dt, SHORT_MOVE_SPEED)
             if d < n.r + PLAYER_R + ws(20):
                 n.data["fuse"] = 0.25
             return
@@ -462,12 +515,27 @@ class EnemiesMixin:
         if n.kind != "SPLITTER":
             return
         gen = int(n.data.get("split_gen", 0))
-        if gen >= 2:
-            return
+        tree_id = n.data.get("split_tree_id") or n.uid
         sources = [e.src for e in self.graph.incoming(n, STRONG)
                    if e.alive and e.src is not self.player_node and e.src is not n]
+        if gen == 0:
+            parent = sources[0] if sources else self.root
+            parent_id = parent.uid if parent is not None else None
+            parent_x = parent.x if parent is not None else None
+            parent_y = parent.y if parent is not None else None
+        else:
+            parent_id = n.data.get("split_parent_id")
+            parent_x = n.data.get("split_parent_x")
+            parent_y = n.data.get("split_parent_y")
         # 灰色展示残骸：不进入 graph
-        self.split_debris.append({"x": n.x, "y": n.y, "gen": gen, "t": 2.0})
+        self.split_debris.append({
+            "tree_id": tree_id, "id": n.uid, "x": n.x, "y": n.y,
+            "gen": gen, "t": 2.0,
+            "parent_id": parent_id, "parent_x": parent_x,
+            "parent_y": parent_y,
+        })
+        if gen >= 2:
+            return
         # 分裂爆裂：只对玩家结算，避免递归触发其他死亡
         rad = ws(150)
         d = vdist(self.player_node.x, self.player_node.y, n.x, n.y)
@@ -479,12 +547,19 @@ class EnemiesMixin:
         next_gen = gen + 1
         hp = {1: 48.0, 2: 24.0}[next_gen]
         radius = ws(24) if next_gen == 1 else ws(17)
+        # gen1 左右展开 ±90；gen2 若仍用 ±90，会有一对中间节点在
+        # 两棵 gen1 树的中点重合。gen2 收窄单次偏移，使中间两节点分开。
+        spread = ws(90) if next_gen == 1 else ws(60)
         for i in range(2):
-            ox = ws(45) if i == 0 else -ws(45)
-            child = Node("SPLITTER", n.x + ox, n.y + ws(25),
+            ox = spread if i == 0 else -spread
+            child = Node("SPLITTER", n.x + ox, n.y + ws(40),
                          f"SPLIT.{next_gen}.{i + 1}", hp=hp)
             child.r = radius
             child.data["split_gen"] = next_gen
+            child.data["split_tree_id"] = tree_id
+            child.data["split_parent_id"] = n.uid
+            child.data["split_parent_x"] = n.x
+            child.data["split_parent_y"] = n.y
             child.data["barrier_used"] = False
             child.born_anim = 0.45
             child.timers["atk"] = self.run.rng.uniform(1.8, 3.0)
@@ -495,7 +570,23 @@ class EnemiesMixin:
             self.graph.add_node(child)
             src = sources[i % len(sources)] if sources else self.root
             if src is not None and src.alive:
-                self.graph.add_edge(src, child, STRONG, unique=False)
+                edge = self.graph.add_edge(src, child, STRONG, unique=False)
+                if edge is not None:
+                    # 子代仍继承原始逻辑来源参与 refcount/GC，但蓝线显示在
+                    # 上一代灰色残骸处；这条真实边仅作逻辑继承，不绘制。
+                    edge.split_inherited = True
+
+    def cleanup_split_debris(self):
+        """整棵分裂树的所有真实节点都没了，就清掉对应的灰色展示树。"""
+        alive_trees = {
+            n.data.get("split_tree_id")
+            for n in self.graph.nodes
+            if n.alive and n.kind == "SPLITTER"
+        }
+        self.split_debris = [
+            d for d in self.split_debris
+            if d.get("tree_id") in alive_trees
+        ]
 
     def enemy_move(self, n, dt, speed, keep):
         if n.data.get("enrage_t", 0.0) > 0:

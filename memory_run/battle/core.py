@@ -159,6 +159,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                                      DEFAULT_HP.get(kind, 40))
             n.data.update({k: v for k, v in spec.items()
                            if k not in ("id", "kind", "p", "name", "hp")})
+            n.data["_level_id"] = spec["id"]
             if kind == "ROOT":
                 n.immortal = True
                 n.collectible = False
@@ -220,11 +221,15 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         for a, b, kind in encounter_edges(self.room):
             if a in by_id and b in by_id:
                 g.add_edge(by_id[a], by_id[b], kind, unique=False)
+        # SHORT 是无引用敌人；即使旧关卡/编辑器残留了边，也不允许带入战斗。
+        for e in list(g.edges):
+            if e.src.kind == "SHORT" or e.dst.kind == "SHORT":
+                g.remove_edge(e)
         g.time = 0.0
-        self._mark_gate_locks()
         self.by_id = by_id
         self.root = by_id.get("scope") or next(
             (n for n in g.nodes if n.kind == "ROOT"), None)
+        self._mark_gate_locks()
 
     def shuffle_room(self):
         self.pile = self.run.deck.room_pile(self.run.rng)
@@ -400,6 +405,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.update_work(wdt)
         self.update_status(wdt)
         self.update_enemies(wdt)
+        self.cleanup_split_debris()
         if self.timestop_t <= 0:
             self.update_waves(wdt)
             self.update_extra_wave(wdt)

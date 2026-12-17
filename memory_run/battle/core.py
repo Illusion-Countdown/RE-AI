@@ -70,6 +70,12 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.deepseek_charge_seq = 0
         self.deepseek_last_strike = None
         self.deepseek_last_strike_info = None
+        self.deepseek_whale_x = None
+        self.deepseek_whale_y = None
+        self.deepseek_whale_vx = 0.0
+        self.deepseek_whale_vy = 0.0
+        self.deepseek_whale_side = 1
+        self.deepseek_whale_phase = 0.0
         self.recharge_t = 0.0
         self.player_shield = 0.0
         self.player_shield_t = 0.0
@@ -224,6 +230,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.by_id = by_id
         self.root = by_id.get("scope") or next(
             (n for n in g.nodes if n.kind == "ROOT"), None)
+        self.init_deepseek_whale()
 
     def shuffle_room(self):
         self.pile = self.run.deck.room_pile(self.run.rng)
@@ -396,6 +403,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.time += wdt
         self.tick_fracture(wdt)
         self.update_player(wdt, inp)
+        self.update_deepseek_whale(wdt)
         self.update_work(wdt)
         self.update_status(wdt)
         self.update_enemies(wdt)

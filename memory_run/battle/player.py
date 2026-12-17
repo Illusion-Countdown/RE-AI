@@ -166,6 +166,79 @@ class PlayerMixin:
     # ------------------------------------------------------------ DeepSeek 深度思考
     DEEPSEEK_DAMAGE_KEYS = ("LOSSY", "STRIKE")
 
+    def init_deepseek_whale(self):
+        """初始化跟班在战斗世界中的锚点。只有 DeepSeek 拥有跟班。"""
+        if self.run.girl_id != "deepseek" or self.player_node is None:
+            return
+        side = 1
+        if self.player_node.x + DEEPSEEK_WHALE_FOLLOW_DIST \
+                + DEEPSEEK_WHALE_EDGE_MARGIN > PLAY.right:
+            side = -1
+        elif self.player_node.x - DEEPSEEK_WHALE_FOLLOW_DIST \
+                - DEEPSEEK_WHALE_EDGE_MARGIN < PLAY.left:
+            side = 1
+        self.deepseek_whale_side = side
+        self.deepseek_whale_x = self.player_node.x + side * DEEPSEEK_WHALE_FOLLOW_DIST
+        self.deepseek_whale_y = self.player_node.y + DEEPSEEK_WHALE_FOLLOW_Y
+        self.deepseek_whale_vx = 0.0
+        self.deepseek_whale_vy = 0.0
+        self.deepseek_whale_phase = 0.0
+
+    def deepseek_whale_is_chasing(self):
+        """兼容旧 dict 时间戳与 #199 之后的 float 时间戳。"""
+        last = getattr(self, "deepseek_last_strike", None)
+        if isinstance(last, dict):
+            last = last.get("t")
+        if last is None or isinstance(last, bool):
+            return False
+        try:
+            last_t = float(last)
+        except (TypeError, ValueError):
+            return False
+        return last_t > 0.0 and 0.0 <= self.time - last_t <= 0.45
+
+    def update_deepseek_whale(self, dt):
+        """战斗层跟班移动：较远跟随 + 小范围游动 + 速度/加速度追赶。"""
+        if self.run.girl_id != "deepseek":
+            return
+        if self.deepseek_whale_x is None or self.deepseek_whale_y is None:
+            self.init_deepseek_whale()
+        if self.deepseek_whale_x is None:
+            return
+        p = self.player_node
+        side = self.deepseek_whale_side
+        if p.x + DEEPSEEK_WHALE_FOLLOW_DIST \
+                + DEEPSEEK_WHALE_EDGE_MARGIN > PLAY.right:
+            side = -1
+        elif p.x - DEEPSEEK_WHALE_FOLLOW_DIST \
+                - DEEPSEEK_WHALE_EDGE_MARGIN < PLAY.left:
+            side = 1
+        self.deepseek_whale_side = side
+        self.deepseek_whale_phase = (
+            self.deepseek_whale_phase + dt * DEEPSEEK_WHALE_WANDER_SPEED)
+        amp = 0.0 if self.deepseek_whale_is_chasing() \
+            else DEEPSEEK_WHALE_WANDER_RADIUS
+        target_x = (p.x + side * DEEPSEEK_WHALE_FOLLOW_DIST
+                    + math.cos(self.deepseek_whale_phase) * amp)
+        target_y = (p.y + DEEPSEEK_WHALE_FOLLOW_Y
+                    + math.sin(self.deepseek_whale_phase * 0.8) * amp * 0.55)
+        dx = target_x - self.deepseek_whale_x
+        dy = target_y - self.deepseek_whale_y
+        max_speed = DEEPSEEK_WHALE_MAX_SPEED
+        desired_vx = clamp(dx * DEEPSEEK_WHALE_GAIN, -max_speed, max_speed)
+        desired_vy = clamp(dy * DEEPSEEK_WHALE_GAIN, -max_speed, max_speed)
+        self.deepseek_whale_vx = approach(
+            self.deepseek_whale_vx, desired_vx, DEEPSEEK_WHALE_ACCEL * dt)
+        self.deepseek_whale_vy = approach(
+            self.deepseek_whale_vy, desired_vy, DEEPSEEK_WHALE_ACCEL * dt)
+        self.deepseek_whale_x += self.deepseek_whale_vx * dt
+        self.deepseek_whale_y += self.deepseek_whale_vy * dt
+        margin = DEEPSEEK_WHALE_EDGE_MARGIN
+        self.deepseek_whale_x = clamp(
+            self.deepseek_whale_x, PLAY.x + margin, PLAY.right - margin)
+        self.deepseek_whale_y = clamp(
+            self.deepseek_whale_y, PLAY.y + margin, PLAY.bottom - margin)
+
     def deepseek_begin_action(self):
         if self.run.girl_id != "deepseek":
             self.deepseek_action = None

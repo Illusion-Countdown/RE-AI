@@ -29,6 +29,7 @@ TESTS = [
     "audio_test.py",
     "audio_cue_test.py",
     "deepseek_art_test.py",
+    "deepseek_movement_test.py",
     "deepseek_test.py",
     "final_boss_p2_content_test.py",
 ]

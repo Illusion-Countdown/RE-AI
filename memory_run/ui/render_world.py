@@ -422,11 +422,19 @@ class WorldMixin:
     def _draw_deepseek_whale(self, surf, b, x, y, scale):
         """DeepSeek 身旁的小蓝鲸；缺素材时静默跳过。"""
         state = deepseek_art.whale_state(b)
-        bob = math.sin(self.t * 2.4) * (2.0 * scale)
-        # 靠近右边缘时挪到左侧，避免鲸鱼被画面裁掉。
-        side = 1 if x + 160 * scale <= W else -1
-        anchor = (int(round(x + side * 118 * scale)),
-                  int(round(y + 4 - 10 * scale + bob)))
+        wx = getattr(b, "deepseek_whale_x", None)
+        wy = getattr(b, "deepseek_whale_y", None)
+        if wx is not None and wy is not None:
+            # A 在战斗层维护世界坐标；这里只把世界坐标转成屏幕坐标。
+            ox = x - b.player_node.x
+            oy = y - b.player_node.y
+            anchor = (int(round(wx + ox)), int(round(wy + oy)))
+        else:
+            # 旧战斗对象/缺状态时的兜底；新流程不应走到这里。
+            bob = math.sin(self.t * 2.4) * (2.0 * scale)
+            side = 1 if x + 160 * scale <= W else -1
+            anchor = (int(round(x + side * 118 * scale)),
+                      int(round(y + 4 - 10 * scale + bob)))
         deepseek_art.draw_whale(
             surf, anchor, state=state,
             height=max(20, int(round(132 * scale))))

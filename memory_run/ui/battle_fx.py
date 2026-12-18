@@ -12,8 +12,9 @@ import pygame
 
 
 class BattleFx:
-    def __init__(self, bus, fx):
+    def __init__(self, bus, fx, girl_id=None):
         self.fx = fx
+        self.girl_id = girl_id
         # DeepSeek 就绪/追击位置：B 在 #182 接表现时可直接读取。
         self.deepseek_ready = False
         self.deepseek_last_strike = None
@@ -563,17 +564,26 @@ class BattleFx:
         self.fx.add_ring(end[0], end[1], 8, 40, CYAN, 0.3, 2)
 
     def _write(self, p):
+        start, end = p["start"], p["end"]
+        # B 的 Claude 笔尖特效用这个落点；DeepSeek 自己也有专用弹道。
+        self.fx.pen_aim = end
+        if self.girl_id == "claude":
+            # Claude 的笔尖闪光/攻击线由 claude_art 负责；这里只补金色粒子。
+            mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+            self.fx.add_parts(mid[0], mid[1], (255, 179, 65), 4, 90, 0.25, 1.5)
+            return
         # DeepSeek 的右键普攻由 D #206 的专用枪口/弹道/命中素材接管。
         if getattr(self.fx, "deepseek_fx", None) is not None:
             return
-        start, end = p["start"], p["end"]
         self.fx.add_spark(start, end, CYAN, 0.18, 3)
         mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
         self.fx.add_parts(mid[0], mid[1], CYAN, 4, 90, 0.25, 1.5)
 
     def _write_hit(self, p):
         if p["hit"]:
-            self.fx.add_flash(0.018, CYAN, 16)
+            self.fx.add_flash(0.018,
+                              (255, 179, 65) if self.girl_id == "claude" else CYAN,
+                              16)
             self.fx.add_shake(1.8, 10)
 
     def _card_discard(self, p):

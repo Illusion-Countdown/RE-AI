@@ -2,6 +2,7 @@
 from .render_deps import *
 from . import enemy_art
 from . import deepseek_art
+from . import claude_art
 from . import final_boss_art
 from . import final_boss_fx
 from memory_run.ui import theme as T
@@ -384,10 +385,17 @@ class WorldMixin:
                 and not (b.state == "dead" or getattr(b, "hp", 1.0) <= 0)):
             self._draw_deepseek_whale(surf, b, x, y, visual_scale)
         ds_view = {} if girl["id"] == "deepseek" else None
-        draw_girl(surf, x, y + 2, visual_scale, col,
-                  girl["hair"], 0, self.t,
-                  gid=girl["id"], facing=facing, moving=moving, alpha=alpha,
-                  pose=pose, pose_t=pose_t, once=once, info=ds_view)
+        self.claude_copy_rect = None
+        if girl["id"] == "claude" and claude_art.available():
+            self.claude_copy_rect = claude_art.draw_actor(
+                surf, b, x, y + 2, visual_scale, self.t, facing, moving,
+                alpha, pose=pose, pose_t=pose_t)
+        else:
+            draw_girl(surf, x, y + 2, visual_scale, col,
+                      girl["hair"], 0, self.t,
+                      gid=girl["id"], facing=facing, moving=moving,
+                      alpha=alpha, pose=pose, pose_t=pose_t, once=once,
+                      info=ds_view)
         if ds_view is not None:
             dead = b.state == "dead" or getattr(b, "hp", 1.0) <= 0
             ds_view["facing"] = facing
@@ -452,16 +460,19 @@ class WorldMixin:
                 pygame.draw.circle(surf, (8, 7, 6), (int(oxp), int(oyp)), 9)
                 pygame.draw.circle(surf, dim(c, 0.75), (int(oxp), int(oyp)),
                                    9, 2)
-        # 角色旁选中牌回声：像素标签，躲弹幕时不用低头
-        sel = b.hand.slots[b.selected]
-        if sel is not None:
-            label = f"{sel.name} {sel.d['en']}"
-            tw = T.txt_w(label, 8)
-            pill = pygame.Rect(int(x - tw / 2 - 12), int(y - 194), tw + 24, 28)
-            pygame.draw.rect(surf, (8, 7, 6), pill)
-            pygame.draw.rect(surf, sel.color, pill, 1)
-            pygame.draw.rect(surf, sel.color, (pill.x, pill.y, 3, pill.h))
-            T.txt(surf, label, (pill.x + 12, pill.y + 6), 8, sel.color)
+        # 角色旁选中牌回声：像素标签，躲弹幕时不用低头。
+        # Claude 的这一步提示与副本选择由 claude_ui 统一按连招状态绘制。
+        if girl["id"] != "claude":
+            sel = b.hand.slots[b.selected]
+            if sel is not None:
+                label = f"{sel.name} {sel.d['en']}"
+                tw = T.txt_w(label, 8)
+                pill = pygame.Rect(int(x - tw / 2 - 12), int(y - 194),
+                                   tw + 24, 28)
+                pygame.draw.rect(surf, (8, 7, 6), pill)
+                pygame.draw.rect(surf, sel.color, pill, 1)
+                pygame.draw.rect(surf, sel.color, (pill.x, pill.y, 3, pill.h))
+                T.txt(surf, label, (pill.x + 12, pill.y + 6), 8, sel.color)
         if b.alias_pool:
             blit_text(surf, "ALIASED", (x, y - 186), 10, MAGENTA,
                       anchor="midtop", mono=True)

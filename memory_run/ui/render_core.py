@@ -4,9 +4,10 @@ from memory_run.ui import theme as T
 from .render_world import WorldMixin
 from .render_hud import HudMixin
 from .render_hand import HandMixin
+from .claude_ui import ClaudeUIMixin
 
 
-class BattleRenderer(WorldMixin, HudMixin, HandMixin):
+class BattleRenderer(WorldMixin, HudMixin, HandMixin, ClaudeUIMixin):
     def __init__(self):
         self.post = ScreenPost()
         self.post.build(W, H)

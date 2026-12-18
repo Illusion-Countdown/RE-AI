@@ -868,6 +868,10 @@ class App:
                 self.state = "pause"
                 return
             b.on_key(ev.key, pygame.key.get_mods())
+        elif ev.type == pygame.MOUSEWHEEL:
+            if self.card_press is None and not getattr(b, "edge_drag", None):
+                b.cycle_card(1 if ev.y < 0 else -1)
+            return
         elif ev.type == pygame.MOUSEMOTION:
             world = self.renderer.screen_to_world(ev.pos)
             if self.card_press is not None:

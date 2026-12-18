@@ -477,7 +477,7 @@ class PlayerMixin:
     def write_attack(self):
         if self.write_cd > 0:
             return
-        self.write_cd = 0.38
+        self.write_cd = getattr(self, "interval", 0.38)
         px, py = self.player_node.x, self.player_node.y
         mx, my = self.mouse
         ang = math.atan2(my - py, mx - px)
@@ -498,7 +498,7 @@ class PlayerMixin:
         self.bus.emit(events.BATTLE_WRITE, player=self.player_node,
                       start=(px, py), end=(tx, ty))
         if best:
-            dmg = 16.0 * self.damage_mult()
+            dmg = getattr(self, "power", 16.0) * self.damage_mult()
             if self.run.has("inline"):
                 dmg *= 1.5
             if self.run.has("lossless") and self.quality() >= 75:

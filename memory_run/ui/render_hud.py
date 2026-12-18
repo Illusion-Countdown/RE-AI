@@ -37,6 +37,7 @@ class HudMixin:
         self.draw_memory(screen, b)
         self.draw_status(screen, b)
         self.draw_hand(screen, b, mouse)
+        self.draw_claude_ui(screen, b, mouse)
         self.draw_hint(screen, b, mouse)
         self.draw_last_cast(screen, b)
         self.draw_banner(screen, b)

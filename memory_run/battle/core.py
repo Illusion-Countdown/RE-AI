@@ -8,13 +8,14 @@ from .gc import GcMixin
 from .player import PlayerMixin
 from .enemies import EnemiesMixin
 from .final_boss import FinalBossMixin
+from .refstorm import RefstormMixin
 from .contracts import ContractsMixin
 from memory_run.content.encounters import encounter_edges, encounter_nodes
 from memory_run.core.final_contract import FinalBossState
 
 
 class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
-             FinalBossMixin, ContractsMixin):
+             FinalBossMixin, RefstormMixin, ContractsMixin):
     def __init__(self, run, fx, bus):
         if bus is None:
             raise ValueError("Battle requires an EventBus; use ui.battle_factory")
@@ -192,6 +193,13 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
                 # Boss 是强敌：可以被伤害击杀，但不能被一次 CUT 触发 GC 直接抹掉。
                 n.collectible = False
                 n.immortal = True
+            elif kind == "REFSTORM":
+                n.r = ws(40)
+                n.data["boss"] = "refstorm"
+                n.collectible = False
+                n.immortal = True
+                n.hostile = True
+                n.targetable = True
             elif kind == "PYLON":
                 n.r = ws(24)
             elif kind == "RUNNER":
@@ -259,6 +267,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
         self._mark_gate_locks()
         self.init_deepseek_whale()
         self.init_contract()
+        self.init_refstorm_bosses()
 
     def shuffle_room(self):
         self.pile = self.run.deck.room_pile(self.run.rng)

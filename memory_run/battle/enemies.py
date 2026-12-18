@@ -772,6 +772,9 @@ class EnemiesMixin:
 
     def update_boss(self, n, dt):
         boss = n.data.get("boss")
+        if boss == "refstorm":
+            self.update_refstorm(n, dt)
+            return
         if boss == "gc":
             alive_pylons = [p for p in self.graph.nodes if p.alive and p.kind == "PYLON"]
             if "pylons_up" not in n.data:

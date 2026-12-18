@@ -324,6 +324,8 @@ class ActionsMixin:
         if getattr(self, "final_state", None) is not None and \
                 self.final_state.active:
             self.final_on_edge_cut(e)
+        if hasattr(self, "refstorm_on_edge_cut"):
+            self.refstorm_on_edge_cut(e)
         self.gc_dirty = True
         if e.src is self.player_node:
             dst.data["held"] = False

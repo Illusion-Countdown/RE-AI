@@ -37,7 +37,7 @@ DEFAULT_HP = {
     "PYLON": 80, "QUANTIZER": 100, "GC_CORE": 600,
     # v0.6 运行时层普通/精英
     "RUNNER": 20, "BRUTE": 96, "MARKSMAN": 48, "SHORT": 12,
-    "SPLITTER": 96, "GATE": 96, "LOH": 320,
+    "SPLITTER": 96, "GATE": 96, "LOH": 320, "REFSTORM": 420,
     # v0.8 应用层普通/精英（最终 Boss GEMINI 未实现）
     "AD_SERVER": 160, "AD_LOADER": 40, "POPUP": 20,
     "AUTH_GATE": 160, "LOGIN": 50, "CAPTCHA": 60,
@@ -50,7 +50,7 @@ NODE_COLOR = {
     # v0.6 新敌人颜色；具体视觉由 B 再统一
     "RUNNER": AMBER, "BRUTE": RED, "MARKSMAN": BLUE,
     "SHORT": GOLD, "SPLITTER": PURPLE, "GATE": CYAN,
-    "LOH": TEAL,
+    "LOH": TEAL, "REFSTORM": AMBER,
     # v0.8 应用层；外观由 B/D 再统一
     "AD_SERVER": AMBER, "AD_LOADER": GOLD, "POPUP": CYAN,
     "AUTH_GATE": BLUE, "LOGIN": GREEN, "CAPTCHA": PURPLE,

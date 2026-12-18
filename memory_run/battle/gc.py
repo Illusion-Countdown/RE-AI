@@ -12,6 +12,8 @@ class GcMixin:
             if final_dmg is None:
                 return
             dmg = final_dmg
+        if n.data.get("boss") == "refstorm" and hasattr(self, "refstorm_damage_mult"):
+            dmg *= self.refstorm_damage_mult(n)
         record = (getattr(self, "deepseek_action", None) is not None
                   and n is not self.player_node and n.kind != "ROOT")
         before = n.hp if record else 0.0
@@ -121,6 +123,8 @@ class GcMixin:
             return
         if getattr(self, "final_state", None) is not None:
             self.final_on_node_killed(n, source=source)
+        if hasattr(self, "refstorm_on_node_killed"):
+            self.refstorm_on_node_killed(n)
         if hasattr(self, "deepseek_note_kill"):
             self.deepseek_note_kill(n)
         x, y, kind = n.x, n.y, n.kind

@@ -8,12 +8,13 @@ from .gc import GcMixin
 from .player import PlayerMixin
 from .enemies import EnemiesMixin
 from .final_boss import FinalBossMixin
+from .contracts import ContractsMixin
 from memory_run.content.encounters import encounter_edges, encounter_nodes
 from memory_run.core.final_contract import FinalBossState
 
 
 class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
-             FinalBossMixin):
+             FinalBossMixin, ContractsMixin):
     def __init__(self, run, fx, bus):
         if bus is None:
             raise ValueError("Battle requires an EventBus; use ui.battle_factory")
@@ -52,6 +53,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
         self.final_boss = None
         self.final_cursor = None
         self.final_marks = {}
+        self.contract = None       # 应用层当前房间的服务条款（A 写入，B 只读）
         self.split_debris = []       # SPLITTER 灰色展示树（不进入 graph）
         self.pending_cuts = []
         self.pending_explosions = []
@@ -213,6 +215,13 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
                 n.immortal = True
                 n.collectible = False
                 n.data["pinned"] = True
+            elif kind == "POPUP":
+                n.r = ws(APP_ENEMY_RADIUS[kind])
+                # 弹窗由 ad_close 或伤害关闭，不参与 refcount/GC。
+                n.immortal = True
+                n.collectible = False
+            elif kind in APP_ENEMY_RADIUS:
+                n.r = ws(APP_ENEMY_RADIUS[kind])
             else:
                 n.r = ws(24) if n.max_hp < 100 else ws(28)
             n.x = PLAY.x + spec["p"][0] * PLAY.w
@@ -249,6 +258,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
             (n for n in g.nodes if n.kind == "ROOT"), None)
         self._mark_gate_locks()
         self.init_deepseek_whale()
+        self.init_contract()
 
     def shuffle_room(self):
         self.pile = self.run.deck.room_pile(self.run.rng)
@@ -290,10 +300,12 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
 
     def normalize_selection(self):
         if self.hand.slots[self.selected] is not None:
-            return
+            if not self.slot_blocked(self.selected):
+                return
         for step in range(Hand.LIMIT):
             idx = (self.selected + step) % Hand.LIMIT
-            if self.hand.slots[idx] is not None:
+            if (self.hand.slots[idx] is not None
+                    and not self.slot_blocked(idx)):
                 self.selected = idx
                 return
         self.selected = 1
@@ -301,10 +313,10 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
     def aim_selected(self):
         """中间牌始终保持选中并处于可瞄准状态。"""
         card = self.hand.slots[self.selected]
-        if card is None:
+        if card is None or self.slot_blocked(self.selected):
             self.normalize_selection()
             card = self.hand.slots[self.selected]
-        if card is None:
+        if card is None or self.slot_blocked(self.selected):
             self.aim = None
             return None
         self.aim = {"card": card, "where": ("slot", self.selected),
@@ -426,6 +438,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
         self.update_status(wdt)
         self.update_enemies(wdt)
         self.final_update(wdt)
+        self.update_contract(wdt)
         self.cleanup_split_debris()
         if self.timestop_t <= 0:
             self.update_waves(wdt)

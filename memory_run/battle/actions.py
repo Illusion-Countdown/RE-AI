@@ -26,6 +26,9 @@ class ActionsMixin:
     def use_card(self, card, where, target=None):
         if self.state != "playing":
             return False
+        if where and where[0] == "slot" and self.slot_blocked(where[1]):
+            self.nope("这个手牌槽被弹窗遮挡")
+            return False
         if card in self.deck.cards and card.anchor and \
                 self.deck.grid.card_corroded(card) and card.key != "ECC":
             self.nope("这张卡被坏死格腐蚀了，先用 ECC 修格")
@@ -293,7 +296,9 @@ class ActionsMixin:
             self.toast("屏障吸收了这次剪断（每个对象一次）")
             self.bus.emit(events.BATTLE_EDGE_BARRIER, dst=dst)
             return False
-        if self.run.has("steal") and e.src is not self.player_node and \
+        functional = bool(getattr(e, "functional", False))
+        if self.run.has("steal") and not functional \
+                and e.src is not self.player_node and \
                 self.run.rng.random() < 0.30 and dst.alive:
             self.graph.remove_edge(e)
             if not self.graph.between(self.player_node, dst, STRONG):
@@ -302,6 +307,16 @@ class ActionsMixin:
             self.toast("引用窃取：这条边归你了")
         else:
             self.graph.remove_edge(e)
+        # 应用层功能边：剪断只触发对应联动，不把目标当作 GC 击杀。
+        if getattr(e, "ad_close", False) and e.src.kind == "POPUP" \
+                and e.src.alive:
+            self.kill_node(e.src, source="ad_close")
+        elif getattr(e, "verify", False) and e.src.kind == "CAPTCHA":
+            self._complete_verification(e.src, source="verify")
+        elif getattr(e, "session", False):
+            self._refresh_contract_targets()
+        elif getattr(e, "clause_anchor", False):
+            self._break_contract()
         self.stats["cuts"] += 1
         self.run.stats["cuts"] += 1
         self.clock.add_hitstop(0.018)

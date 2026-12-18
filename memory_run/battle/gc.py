@@ -41,6 +41,18 @@ class GcMixin:
             q = self.quality()
             dmg *= max(0.2, 1.0 - (75.0 - q) * 0.04)
             shielded = True
+        # 应用层：数值护盾先吸收伤害；旧敌人没有 shield_hp，不受影响。
+        shield_hp = float(n.data.get("shield_hp", 0.0) or 0.0)
+        if shield_hp > 0.0 and dmg > 0.0:
+            absorbed = min(shield_hp, dmg)
+            n.data["shield_hp"] = max(0.0, shield_hp - absorbed)
+            dmg -= absorbed
+            n.hit_flash = 1.0
+            self.bus.emit(events.BATTLE_SHIELD_ABSORB, node=n)
+            if dmg <= 0.0:
+                self.bus.emit(events.BATTLE_DAMAGE, node=n, dmg=absorbed,
+                              color=color, mode="shielded", shielded=True)
+                return
         if n.alias:
             pool = n.alias
             if self.run.has("cow") and not pool.cow_used and dmg < n.hp:

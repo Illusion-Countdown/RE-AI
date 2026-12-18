@@ -10,6 +10,9 @@ class InputMixin:
         if card is None:
             self.nope("这个手牌槽是空的")
             return
+        if self.slot_blocked(i):
+            self.nope("这个手牌槽被弹窗遮挡")
+            return
         self.selected = i
         self.aim = {"card": card, "where": ("slot", i), "stage": 0, "src": None}
 
@@ -22,7 +25,7 @@ class InputMixin:
         for step in range(1, len(self.hand.slots) + 1):
             idx = (self.selected + delta * step) % len(self.hand.slots)
             card = self.hand.slots[idx]
-            if card is not None:
+            if card is not None and not self.slot_blocked(idx):
                 self.selected = idx
                 self.drag_active = False
                 self.aim = {"card": card, "where": ("slot", idx),
@@ -40,6 +43,9 @@ class InputMixin:
         card = self.card_in(where, idx)
         if card is None:
             return
+        if where == "slot" and self.slot_blocked(idx):
+            self.nope("这个手牌槽被弹窗遮挡")
+            return
         self.selected = idx
         self.aim = {"card": card, "where": (where, idx),
                     "stage": 0, "src": None}
@@ -49,6 +55,9 @@ class InputMixin:
         card = self.card_in(where, idx)
         if card is None:
             self.nope("这张卡已经不在手牌里了")
+            return
+        if where == "slot" and self.slot_blocked(idx):
+            self.nope("这个手牌槽被弹窗遮挡")
             return
         self.selected = idx
         self.aim = {"card": card, "where": (where, idx),
@@ -121,6 +130,9 @@ class InputMixin:
         card = self.hand.slots[self.selected]
         if card is None:
             self.nope("当前没有可弃的手牌")
+            return False
+        if self.slot_blocked(self.selected):
+            self.nope("这个手牌槽被弹窗遮挡")
             return False
         self.hand.take_slot(self.selected)
         uses = self.card_uses.get(card.uid, 0) + 1

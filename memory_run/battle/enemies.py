@@ -86,6 +86,12 @@ class EnemiesMixin:
             n.immortal = True
             n.collectible = False
             n.data["pinned"] = True
+        elif kind == "POPUP":
+            n.r = ws(APP_ENEMY_RADIUS[kind])
+            n.immortal = True
+            n.collectible = False
+        elif kind in APP_ENEMY_RADIUS:
+            n.r = ws(APP_ENEMY_RADIUS[kind])
         else:
             n.r = ws(24) if n.max_hp < 100 else ws(28)
         px, py = spec.get("p", (0.5, 0.5))
@@ -191,6 +197,26 @@ class EnemiesMixin:
                 self.enemy_attack(n, dt, 2.8, 170, 5.0, CYAN)
             elif n.kind == "LOH":
                 self.update_loh(n, dt)
+            elif n.kind == "AD_LOADER":
+                self.update_ad_loader(n, dt)
+            elif n.kind == "AD_SERVER":
+                # 条款源本身不攻击；压力来自组内单位与通用怪。
+                pass
+            elif n.kind == "POPUP":
+                pass
+            elif n.kind == "LOGIN":
+                pass
+            elif n.kind == "CAPTCHA":
+                pass
+            elif n.kind == "AUTH_GATE":
+                pass
+            elif n.kind == "REQUEST":
+                self.update_runner(n, dt)
+            elif n.kind == "ENDPOINT":
+                self.enemy_attack(n, dt, 3.2, 190, 4.0, MAGENTA)
+            elif n.kind == "WORKER":
+                self.enemy_move(n, dt, 72.0, 175.0)
+                self.enemy_attack(n, dt, 2.2, 180, 4.0, RED)
             elif n.kind == "KERNEL":
                 self.enemy_attack(n, dt, 2.0, 230, 6.0, CYAN)
             elif n.kind == "BOMB":
@@ -255,7 +281,7 @@ class EnemiesMixin:
     def _init_enemy_data(self, n):
         """给新增普通/精英初始化行为状态。"""
         kind = n.kind
-        if kind == "RUNNER":
+        if kind in ("RUNNER", "REQUEST"):
             n.data.setdefault("dash_cd", self.run.rng.uniform(0.12, 0.72))
             n.data.setdefault("dash_windup_time",
                               self.run.rng.uniform(0.30, 0.42))
@@ -298,6 +324,16 @@ class EnemiesMixin:
             n.data.setdefault("burst_cd", 5.0)
             n.data.setdefault("heavy_windup", 0.0)
             n.data.setdefault("loh_mode", None)
+        elif kind == "AD_LOADER":
+            n.data.setdefault("popup_spawn", 0.0)
+        elif kind == "POPUP":
+            n.data.setdefault("block_slot", None)
+            n.data.setdefault("_popup_closed", False)
+        elif kind == "CAPTCHA":
+            n.data.setdefault("verified", False)
+        elif kind in ("AD_SERVER", "AUTH_GATE"):
+            n.data.setdefault("shield_hp", 0.0)
+            n.data.setdefault("exposed_t", 0.0)
 
     def _mark_gate_locks(self):
         """GATE 锁边来自关卡/编辑器手工连接；无配置时前两条强入边兜底。"""
@@ -337,7 +373,7 @@ class EnemiesMixin:
 
     def _separate_same_kind(self, n):
         """避免同种 RUNNER/BRUTE 最终叠在同一坐标；非同种不处理。"""
-        if n.kind not in ("RUNNER", "BRUTE"):
+        if n.kind not in ("RUNNER", "BRUTE", "REQUEST"):
             return
         for other in list(self.graph.hostiles()):
             if other is n or not other.alive or other.kind != n.kind:
@@ -516,6 +552,15 @@ class EnemiesMixin:
 
     def handle_enemy_death(self, n, source=None):
         """SPLITTER 的死亡分裂；其他敌人直接返回。"""
+        # 应用层：弹窗关闭、验证对象死亡、条款源死亡都要更新联动/条款。
+        if n.kind == "POPUP":
+            self._on_popup_closed(n)
+        elif n.kind == "CAPTCHA":
+            self._complete_verification(n, source="death")
+        if getattr(self, "contract", None) is not None \
+                and self.contract.get("active") \
+                and self.contract.get("source") is n:
+            self._end_contract("source_dead")
         if n.kind != "SPLITTER":
             return
         gen = int(n.data.get("split_gen", 0))

@@ -194,8 +194,8 @@ def test_portrait_and_title_wiring():
     calls.clear()
     with _patched(art, "draw_portrait", spy):
         draw_title(title, 0.5, "claude")
-    # Claude 自机保持旧图；新素材不应被调用。
-    assert len(calls) == 0, len(calls)
+    # 标题场景双人同屏：即使当前自机是 Claude，DeepSeek 仍在场。
+    assert len(calls) == 1, len(calls)
     assert _pixels(title) > 0
 
 

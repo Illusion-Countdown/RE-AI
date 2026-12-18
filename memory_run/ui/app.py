@@ -12,7 +12,8 @@ import pygame
 from memory_run.const import *
 from memory_run.platform import audio
 from memory_run.core.cards import CARD_DEFS
-from memory_run.content import DEFAULT_GIRL_ID, TUTORIAL_COUNT, RUN_ROOMS
+from memory_run.content import (DEFAULT_GIRL_ID, GIRL_BY_ID, TUTORIAL_COUNT,
+                                RUN_ROOMS)
 from memory_run.content.level_schema import load_levels
 from memory_run.ui import layout as L
 from memory_run.ui.battle_factory import create_battle
@@ -106,6 +107,7 @@ class App:
         self.entry_placeholder = False
         self.entry_has_save = False
         self.entry_progress = None
+        self.entry_save_girl = None
         if not self.audio_ok:
             self.notice = "音频设备不可用；画面与操作不受影响"
             self.notice_t = 4.0
@@ -292,6 +294,8 @@ class App:
             self.state = "title"
             return False
         self.run = run
+        # 继续存档按存档角色恢复；回到标题时也保持这个选择。
+        self.girl_id = getattr(run, "girl_id", self.girl_id)
         self.run.map = state
         self.map_state = state
         self.map_layer_index = int(session.get("layer_index", 0))
@@ -403,6 +407,7 @@ class App:
         """入口只读一次存档信息，避免每帧读盘。"""
         self.entry_has_save = False
         self.entry_progress = None
+        self.entry_save_girl = None
         try:
             if not SAVE_PATH.exists():
                 return
@@ -416,6 +421,11 @@ class App:
         data = session.get("map") or {}
         self.entry_progress = {"head": data.get("head", "?"),
                                "gop": data.get("gop", 0)}
+        # 存档角色名用于入口的「继续」按钮（D #219）。
+        run_data = session.get("run") or {}
+        fields = run_data.get("fields") if isinstance(run_data, dict) else None
+        gid = fields.get("girl_id") if isinstance(fields, dict) else None
+        self.entry_save_girl = GIRL_BY_ID.get(gid) if gid else None
 
     def start_formal_run(self):
         """从入口开始正式远征：默认牌组 + 本局种子地图。"""
@@ -1040,7 +1050,8 @@ class App:
                 self.screen, self.t, self.girl_id, seed=self.entry_seed,
                 layer=self.entry_layer, has_save=self.entry_has_save,
                 progress=self.entry_progress,
-                placeholder=self.entry_placeholder)
+                placeholder=self.entry_placeholder,
+                save_girl=self.entry_save_girl)
         elif self.state == "help":
             self.ui = draw_help(self.screen)
         elif self.state == "level":

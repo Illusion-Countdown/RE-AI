@@ -565,13 +565,17 @@ class BattleFx:
 
     def _write(self, p):
         start, end = p["start"], p["end"]
-        # B 的 Claude 笔尖特效用这个落点；DeepSeek 自己也有专用弹道。
-        self.fx.pen_aim = end
         if self.girl_id == "claude":
+            # 超距离/空挥没有目标：不设置笔尖落点、不画金色粒子。
+            if p.get("target") is None:
+                return
+            self.fx.pen_aim = end
             # Claude 的笔尖闪光/攻击线由 claude_art 负责；这里只补金色粒子。
             mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
             self.fx.add_parts(mid[0], mid[1], (255, 179, 65), 4, 90, 0.25, 1.5)
             return
+        # DeepSeek / 其他角色的笔尖落点；DeepSeek 自己也有专用弹道。
+        self.fx.pen_aim = end
         # DeepSeek 的右键普攻由 D #206 的专用枪口/弹道/命中素材接管。
         if getattr(self.fx, "deepseek_fx", None) is not None:
             return

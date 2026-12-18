@@ -180,8 +180,9 @@ def test_insert_progress_and_limits():
 def test_input_and_animation_hooks():
     b = make_battle()
     # 写攻击意图与 A 的参考间隔/伤害。
+    add_enemy(b, x=b.player_node.x + ws(80), y=b.player_node.y, hp=200)
+    b.mouse = (b.player_node.x + ws(80), b.player_node.y)
     b.write_cd = 0.0
-    b.mouse = (b.player_node.x + 100, b.player_node.y)
     b.write_attack()
     assert b.anim_kind == "write"
     assert abs(b.write_cd - b.interval) < 1e-9
@@ -205,6 +206,29 @@ def test_input_and_animation_hooks():
     b.reading = False
     b.aim_selected()
     print("[ok] write 动作 / Q / 滚轮选副本")
+
+
+def test_write_out_of_range_has_no_visual():
+    b = make_battle(deck=("SHIELD",) * 6)
+    far = add_enemy(b, "FAR", x=b.player_node.x + ws(400),
+                    y=b.player_node.y, hp=200)
+    b.mouse = (far.x, far.y)
+    b.write_cd = 0.0
+    b.fx.pen_aim = None
+    b.write_attack()
+    assert b.anim_kind != "write"
+    assert b.fx.pen_aim is None
+    # 仍保留原攻击的冷却，避免改变 A 的右键节奏。
+    assert b.write_cd == b.interval
+
+    near = add_enemy(b, "NEAR", x=b.player_node.x + ws(80),
+                     y=b.player_node.y, hp=200)
+    b.mouse = (near.x, near.y)
+    b.write_cd = 0.0
+    b.write_attack()
+    assert b.anim_kind == "write"
+    assert b.fx.pen_aim == (near.x, near.y)
+    print("[ok] 超距离普攻不显示动作/线/粒子，射程内正常显示")
 
 
 def test_app_click_echo_and_panel():
@@ -266,6 +290,7 @@ def main():
     test_acceptance_combo_and_echo()
     test_insert_progress_and_limits()
     test_input_and_animation_hooks()
+    test_write_out_of_range_has_no_visual()
     test_app_click_echo_and_panel()
     print("CLAUDE BATTLE OK")
     return 0

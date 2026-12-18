@@ -474,10 +474,8 @@ class PlayerMixin:
 
     # ================================================================ WRITE
 
-    def write_attack(self):
-        if self.write_cd > 0:
-            return
-        self.write_cd = getattr(self, "interval", 0.38)
+    def write_target(self):
+        """返回右键 WRITE 在攻击距离与瞄准锥内选到的目标；无目标返回 None。"""
         px, py = self.player_node.x, self.player_node.y
         mx, my = self.mouse
         ang = math.atan2(my - py, mx - px)
@@ -494,9 +492,18 @@ class PlayerMixin:
             if diff < 0.55 and d < bestd:
                 best = n
                 bestd = d
+        return best
+
+    def write_attack(self):
+        if self.write_cd > 0:
+            return
+        self.write_cd = getattr(self, "interval", 0.38)
+        px, py = self.player_node.x, self.player_node.y
+        mx, my = self.mouse
+        best = self.write_target()
         tx, ty = (best.x, best.y) if best else (mx, my)
         self.bus.emit(events.BATTLE_WRITE, player=self.player_node,
-                      start=(px, py), end=(tx, ty))
+                      start=(px, py), end=(tx, ty), target=best)
         if best:
             dmg = getattr(self, "power", 16.0) * self.damage_mult()
             if self.run.has("inline"):

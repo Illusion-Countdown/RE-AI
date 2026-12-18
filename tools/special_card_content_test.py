@@ -22,7 +22,7 @@ REWARDS_FILE = ROOT / "memory_run" / "content" / "rewards" / "rewards.json"
 EXPECTED_SPECIAL = {
     "RECHARGE": ((2, 3), "self", 0, 1, 2),
     "BIND": ((2, 3), "node", 6, 1, 2),
-    "OVERDUE": ((2, 2), "area", 5, 1, 2),
+    "OVERDUE": ((2, 2), "node", 5, 1, 2),
     "FULL_GC": ((2, 3), "self", 8, 1, 2),
     "TIMESTOP": ((2, 3), "self", 7, 1, 2),
 }

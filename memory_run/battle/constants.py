@@ -18,6 +18,9 @@ def wf(v):
 
 PLAYER_R = ws(13)
 WRITE_RANGE = ws(170)
+SHORT_MOVE_SPEED = 310.0
+BRUTE_CHARGE_SPEED = 360.0
+BRUTE_CHARGE_DURATION = 0.70
 #
 # DeepSeek 跟班（小蓝鲸）的世界坐标跟随参数。A 只维护位置/速度，
 # B 负责按这些坐标绘制；距离比旧渲染的 118*visual_scale 略远。

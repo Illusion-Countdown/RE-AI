@@ -36,8 +36,12 @@ class WorldMixin:
         for e in edges:
             if not e.src.alive or not e.dst.alive:
                 continue
+            if getattr(e, "split_inherited", False):
+                # SPLITTER 子代的逻辑继承边；显示在灰块父代上，不再从 ROOT 画。
+                continue
             self.draw_edge(surf, b, e, ox, oy)
         self.draw_alias_bonds(surf, b, ox, oy)
+        self._draw_split_chains(surf, b, ox, oy)
         # 悬垂 / 瞄准线
         self.draw_aim(surf, b, ox, oy, mouse)
         # 节点
@@ -46,7 +50,7 @@ class WorldMixin:
                 continue
             self.draw_node(surf, b, n, ox, oy, n is b.hover_node)
         # SPLITTER 分裂残骸：灰色展示树，不进入 graph
-        debris = list(getattr(b, "split_debris", []))[-4:]
+        debris = list(getattr(b, "split_debris", []))
         for i, d in enumerate(debris):
             gx = float(d.get("x", 0.0)) + ox
             gy = float(d.get("y", 0.0)) + oy
@@ -55,7 +59,7 @@ class WorldMixin:
             pts = [(gx, gy - gr), (gx + gr * 0.85, gy), (gx, gy + gr),
                    (gx - gr * 0.85, gy)]
             pygame.draw.polygon(surf, with_alpha((124, 124, 132),
-                                                 60 + i * 32), pts, 1)
+                                                 60 + (i % 4) * 32), pts, 1)
         # 子弹
         for p in b.projectiles:
             x, y = p.x + ox, p.y + oy
@@ -201,6 +205,40 @@ class WorldMixin:
                     blit_text(surf, "∞", (mx, my), 16, MAGENTA,
                               anchor="center", bold=True)
 
+    def _draw_split_chains(self, surf, b, ox, oy):
+        """SPLITTER 展示链：存活子代用蓝线连灰色父代；死亡子代链变灰。"""
+        for n in b.graph.nodes:
+            if not n.alive or n.kind != "SPLITTER":
+                continue
+            gen = int(n.data.get("split_gen", 0) or 0)
+            if gen < 1:
+                continue
+            px = n.data.get("split_parent_x")
+            py = n.data.get("split_parent_y")
+            if px is None or py is None:
+                continue
+            self._split_chain(surf, (px + ox, py + oy),
+                              (n.x + ox, n.y + oy), n.r, CYAN, 190)
+        for d in getattr(b, "split_debris", []):
+            px = d.get("parent_x")
+            py = d.get("parent_y")
+            if px is None or py is None:
+                continue
+            gen = int(d.get("gen", 0) or 0)
+            self._split_chain(surf, (float(px) + ox, float(py) + oy),
+                              (float(d.get("x", 0.0)) + ox,
+                               float(d.get("y", 0.0)) + oy),
+                              9 + (2 - gen) * 5, (124, 124, 132), 150)
+
+    def _split_chain(self, surf, a, b, dest_r, col, alpha):
+        dashed_line(surf, col, a, b, 8, 7, 2, alpha=alpha)
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dy) or 1.0
+        ux, uy = dx / d, dy / d
+        tip = (b[0] - ux * (dest_r + 4), b[1] - uy * (dest_r + 4))
+        left = (tip[0] - ux * 10 - uy * 5, tip[1] - uy * 10 + ux * 5)
+        right = (tip[0] - ux * 10 + uy * 5, tip[1] - uy * 10 - ux * 5)
+        pygame.draw.polygon(surf, with_alpha(col, alpha), [tip, left, right])
     def draw_aim(self, surf, b, ox, oy, mouse):
         if not b.aim:
             if b.edge_drag:

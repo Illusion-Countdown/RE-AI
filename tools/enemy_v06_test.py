@@ -2,6 +2,7 @@
 """v0.6 运行时层普通/精英敌人的行为回归。"""
 import os
 import sys
+import math
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -121,19 +122,38 @@ def test_splitter():
     )
     n = find(b, "SPLITTER")
     assert int(n.data.get("split_gen", 0)) == 0
+    tree_id = n.data.get("split_tree_id")
     b.apply_damage(n, 9999, source="test")
     gen1 = [x for x in b.graph.nodes if x.alive and x.kind == "SPLITTER"
             and int(x.data.get("split_gen", 0)) == 1]
     assert len(gen1) == 2, f"expected 2 gen1, got {len(gen1)}"
+    assert b.split_debris, "gen0 debris was not recorded"
+    assert gen1[0].data.get("split_tree_id") == tree_id
+    assert gen1[0].data.get("split_parent_id") == n.uid
+    assert abs(gen1[0].x - gen1[1].x) > 150, "children are too close"
+    for x in gen1:
+        incoming = list(b.graph.incoming(x, "STRONG"))
+        assert incoming and all(getattr(e, "split_inherited", False)
+                                for e in incoming), \
+            "gen1 root links must stay logical-only (drawn to gray parent)"
     for x in list(gen1):
         b.apply_damage(x, 9999, source="test")
     gen2 = [x for x in b.graph.nodes if x.alive and x.kind == "SPLITTER"
             and int(x.data.get("split_gen", 0)) == 2]
     assert len(gen2) == 4, f"expected 4 gen2, got {len(gen2)}"
+    for x in gen2:
+        assert x.data.get("split_parent_x") is not None
+        assert x.data.get("split_tree_id") == tree_id
+        assert all(getattr(e, "split_inherited", False)
+                   for e in b.graph.incoming(x, "STRONG"))
+    for i, a in enumerate(gen2):
+        for c in gen2[i + 1:]:
+            assert math.hypot(a.x - c.x, a.y - c.y) > 50, \
+                "third-generation middle children overlap"
     for x in list(gen2):
         b.apply_damage(x, 9999, source="test")
     assert not any(x.alive and x.kind == "SPLITTER" for x in b.graph.nodes)
-    assert b.split_debris, "split debris was not recorded"
+    assert not b.split_debris, "whole split tree debris should clear"
     print("SPLITTER ok")
 
 

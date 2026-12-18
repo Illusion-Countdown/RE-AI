@@ -1,0 +1,150 @@
+# -*- coding: utf-8 -*-
+"""C 侧卡牌内容回归（#185）：基础牌定义、卡池、商店/奖励与 upgrade_card 事件清理。"""
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from memory_run.content.card_defs import CARD_DEFS, CARD_USES, SHAPE_NAMES
+from memory_run.content.level_schema import load_levels
+from memory_run.content.pools import CARD_POOL_ZONE
+from memory_run.run import event_effects
+from memory_run.run.runstate import RunState
+
+EVENTS_FILE = ROOT / "memory_run" / "content" / "events" / "events.json"
+
+# 基础牌 11 张：对齐 v0.11 总表 (shape, target, work, uses, rarity)
+EXPECTED_BASIC = {
+    "CUT": ((1, 2), "edge", 2, 2, 0),
+    "SWEEP": ((2, 1), "area", 4, 2, 1),
+    "SLICE": ((1, 2), "edge", 3, 1, 1),
+    "COMPRESS": ((1, 2), "self", 5, 2, 2),
+    "ECC": ((1, 1), "dead", 1, 2, 2),
+    "LOSSY": ((2, 3), "area", 2, 1, 2),
+    "HEAL": ((1, 2), "self", 2, 2, 1),
+    "SHIELD": ((1, 1), "self", 2, 2, 1),
+    "REGEN": ((1, 2), "self", 2, 1, 1),
+    "STRIKE": ((1, 1), "node", 2, 2, 1),
+    "CORRODE": ((2, 2), "area", 4, 1, 2),
+}
+SPECIAL = {"RECHARGE", "BIND", "OVERDUE", "FULL_GC", "TIMESTOP"}
+BASIC = set(EXPECTED_BASIC)
+
+
+def test_basic_card_defs_aligned_with_v011():
+    assert len(CARD_DEFS) == 16 and set(CARD_DEFS) == BASIC | SPECIAL, set(CARD_DEFS)
+    assert "REWIRE" not in CARD_DEFS
+    for key, (shape, target, work, uses, rarity) in EXPECTED_BASIC.items():
+        d = CARD_DEFS[key]
+        assert d["category"] == "basic", (key, d["category"])
+        assert d["shape"] == shape, (key, d["shape"])
+        assert d["target"] == target, (key, d["target"])
+        assert d["work"] == work, (key, d["work"])
+        assert d["uses"] == uses == CARD_USES[key], (key, d["uses"], uses)
+        assert d["rarity"] == rarity, (key, d["rarity"])
+        assert d.get("cn") and d.get("en") and d.get("desc"), key
+        assert "up" not in d and "uses_up" not in d, key
+    assert len(BASIC) == 11
+    for shape in {(1, 1), (1, 2), (2, 1), (2, 2), (2, 3)}:
+        assert SHAPE_NAMES.get(shape), shape
+    assert SHAPE_NAMES[(2, 2)] == "2×2"
+    print("[ok] 基础牌 11 张最终定义与 v0.11 对齐，无 ++ / REWIRE")
+
+
+def test_pools_cover_all_basic_cards():
+    assert set(CARD_POOL_ZONE) == {1, 2, 3, 4, 5}, CARD_POOL_ZONE.keys()
+    for zone, pool in CARD_POOL_ZONE.items():
+        assert len(pool) == len(set(pool)) == 16, (zone, len(pool))
+        assert set(pool) == set(CARD_DEFS), zone
+        assert BASIC <= set(pool), (zone, BASIC - set(pool))
+
+    run = RunState(level=load_levels()[0], deck_keys=[], seed=1)
+    pool, weights = run.card_pool()
+    assert BASIC <= set(pool) and len(weights) == len(pool)
+    print("[ok] 五区卡池均含全部 11 张基础牌（卡池共 16 张）")
+
+
+def test_shop_and_rewards_can_roll_basic_cards():
+    level = load_levels()[0]
+    shop_seen, reward_seen = set(), set()
+    for seed in range(120):
+        run = RunState(level=level, deck_keys=[], seed=seed)
+        items = run.make_shop_items()
+        assert len(items) == 3, items
+        keys = [item["key"] for item in items]
+        assert len(set(keys)) == 3, keys
+        for item in items:
+            key = item["key"]
+            assert item["kind"] == "card" and key in CARD_DEFS, item
+            assert item["price"] == 2 + CARD_DEFS[key]["rarity"] * 2, item
+        shop_seen.update(keys)
+
+        run = RunState(level=level, deck_keys=[], seed=seed)
+        for count in (1, 2, 3):
+            picked = run.make_card_rewards(count)
+            assert len(picked) == count and len(set(picked)) == count, picked
+            assert all(k in CARD_DEFS for k in picked), picked
+            reward_seen.update(picked)
+    assert BASIC <= shop_seen, sorted(BASIC - shop_seen)
+    assert BASIC <= reward_seen, sorted(BASIC - reward_seen)
+    print("[ok] 商店与奖励随机池都能产出全部 11 张基础牌（120 个种子）")
+
+
+def _option(events, block_id, option_id):
+    for block in events["events"]:
+        if block["id"] == block_id:
+            for opt in block.get("options") or []:
+                if opt["id"] == option_id:
+                    return opt
+    raise AssertionError("找不到选项 %s.%s" % (block_id, option_id))
+
+
+def test_events_no_longer_reference_upgrade_card():
+    raw = EVENTS_FILE.read_text(encoding="utf-8")
+    assert "upgrade_card" not in raw, "events.json 仍引用 upgrade_card"
+    assert "升级一张卡" not in raw, "events.json 仍保留升级旧文案"
+    events = json.loads(raw)
+
+    tags = _option(events, "EV_LOST_UMBRELLA", "read_tags")
+    assert tags["label"] == "看标签", tags
+    assert tags["gain"] == [{"type": "card_random", "count": 1}], tags
+    assert tags["cost"] == [{"type": "max_hp", "delta": -3}], tags
+
+    history = _option(events, "EV_TERMINAL", "history")
+    assert history["label"] == "翻历史", history
+    assert history["gain"] == [{"type": "max_hp", "delta": 8}], history
+    assert history["cost"] == [{"type": "lose_card"}], history
+
+    level = load_levels()[0]
+    run = RunState(level=level, deck_keys=[], seed=103)
+    before_cards, before_max = len(run.deck.cards), run.max_hp
+    report = event_effects.apply_option(run, tags)
+    assert report["ok"], report
+    assert len(run.deck.cards) == before_cards + 1, run.deck.cards
+    assert run.max_hp == before_max - 3, (before_max, run.max_hp)
+
+    run = RunState(level=level, deck_keys=["CUT", "SWEEP"], seed=104)
+    before_cards, before_max = len(run.deck.cards), run.max_hp
+    report = event_effects.apply_option(run, history)
+    assert report["ok"], report
+    assert len(run.deck.cards) == before_cards - 1, run.deck.cards
+    assert run.max_hp == before_max + 8, (before_max, run.max_hp)
+    print("[ok] 两个事件已改用现有收益：看标签→随机 1 张牌，翻历史→生命上限 +8")
+
+
+def main():
+    test_basic_card_defs_aligned_with_v011()
+    test_pools_cover_all_basic_cards()
+    test_shop_and_rewards_can_roll_basic_cards()
+    test_events_no_longer_reference_upgrade_card()
+    print("\nCARD CONTENT OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

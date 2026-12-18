@@ -284,8 +284,6 @@ class RunState:
 
     def card_sell_price(self, card):
         base = 2 + int(CARD_DEFS[card.key].get("rarity", 0)) * 2
-        if card.up:
-            base += 3
         return base
 
     def sell_card(self, card):

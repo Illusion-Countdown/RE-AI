@@ -11,7 +11,9 @@ TESTS = [
     "events_test.py",
     "feedback_test.py",
     "content_test.py",
+    "discard_test.py",
     "card_expansion_test.py",
+    "card_content_test.py",
     "card_ui_test.py",
     "enemy_v06_test.py",
     "enemy_batch01_test.py",
@@ -29,8 +31,10 @@ TESTS = [
     "audio_test.py",
     "audio_cue_test.py",
     "deepseek_art_test.py",
+    "deepseek_movement_test.py",
     "deepseek_test.py",
     "final_boss_p2_content_test.py",
+    "special_card_content_test.py",
 ]
 
 

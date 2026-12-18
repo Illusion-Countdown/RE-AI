@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pygame  # noqa: E402
 
+from memory_run import events  # noqa: E402
 from memory_run.battle.claude import ClaudeBattle  # noqa: E402
 from memory_run.battle.constants import PLAY, ws  # noqa: E402
 from memory_run.core.cards import Card  # noqa: E402
@@ -208,27 +209,35 @@ def test_input_and_animation_hooks():
     print("[ok] write 动作 / Q / 滚轮选副本")
 
 
-def test_write_out_of_range_has_no_visual():
+def test_write_out_of_range_has_no_feedback():
     b = make_battle(deck=("SHIELD",) * 6)
     far = add_enemy(b, "FAR", x=b.player_node.x + ws(400),
                     y=b.player_node.y, hp=200)
     b.mouse = (far.x, far.y)
     b.write_cd = 0.0
     b.fx.pen_aim = None
+    seen = []
+    b.bus.subscribe(events.BATTLE_WRITE, lambda p: seen.append("write"))
+    b.bus.subscribe(events.BATTLE_WRITE_HIT,
+                    lambda p: seen.append("write_hit"))
     b.write_attack()
     assert b.anim_kind != "write"
     assert b.fx.pen_aim is None
-    # 仍保留原攻击的冷却，避免改变 A 的右键节奏。
-    assert b.write_cd == b.interval
+    # 超出距离：无动作、无音效、无冷却。
+    assert b.write_cd == 0.0, b.write_cd
+    assert seen == [], seen
 
     near = add_enemy(b, "NEAR", x=b.player_node.x + ws(80),
                      y=b.player_node.y, hp=200)
     b.mouse = (near.x, near.y)
     b.write_cd = 0.0
+    seen.clear()
     b.write_attack()
     assert b.anim_kind == "write"
     assert b.fx.pen_aim == (near.x, near.y)
-    print("[ok] 超距离普攻不显示动作/线/粒子，射程内正常显示")
+    assert b.write_cd == b.interval
+    assert seen == ["write", "write_hit"], seen
+    print("[ok] 超距离普攻无动作/线/粒子/音效/冷却，射程内正常")
 
 
 def test_app_click_echo_and_panel():
@@ -290,7 +299,7 @@ def main():
     test_acceptance_combo_and_echo()
     test_insert_progress_and_limits()
     test_input_and_animation_hooks()
-    test_write_out_of_range_has_no_visual()
+    test_write_out_of_range_has_no_feedback()
     test_app_click_echo_and_panel()
     print("CLAUDE BATTLE OK")
     return 0

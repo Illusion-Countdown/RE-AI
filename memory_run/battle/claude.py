@@ -251,8 +251,8 @@ class ClaudeBattle(Battle):
                               > self.player_node.x)
 
     def write_attack(self):
-        # 只有找到射程+瞄准锥内的目标时才播放 write 动作；超距离/空挥
-        # 仍走原攻击冷却与音效，但 Claude 的新动作、攻击线与 spark 不显示。
+        # 只有射程+瞄准锥内找到目标时才播放 write 动作；超出距离直接
+        # 无动作、无音效、无冷却（基类也会做同样的目标门禁）。
         if self.write_cd <= 0 and self.write_target() is not None:
             self.gesture("write")
         super().write_attack()

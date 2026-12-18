@@ -497,27 +497,29 @@ class PlayerMixin:
     def write_attack(self):
         if self.write_cd > 0:
             return
+        best = self.write_target()
+        if best is None:
+            # 射程/瞄准锥内没有目标：不显示攻击，不播音效，也不进入冷却。
+            return
         self.write_cd = getattr(self, "interval", 0.38)
         px, py = self.player_node.x, self.player_node.y
-        mx, my = self.mouse
-        best = self.write_target()
-        tx, ty = (best.x, best.y) if best else (mx, my)
+        tx, ty = best.x, best.y
         self.bus.emit(events.BATTLE_WRITE, player=self.player_node,
                       start=(px, py), end=(tx, ty), target=best)
-        if best:
-            dmg = getattr(self, "power", 16.0) * self.damage_mult()
-            if self.run.has("inline"):
-                dmg *= 1.5
-            if self.run.has("lossless") and self.quality() >= 75:
-                dmg *= 1.2
-            if self.run.has("wreck"):
-                dmg *= 1.0 + min(0.30, len(self.deck.grid.dead) * 0.03)
-            self.deepseek_begin_action()
-            self.apply_damage(best, dmg, CYAN, source="inline" if self.run.has("inline") else "write")
-            self.deepseek_end_action()
-            self.clock.add_hitstop(0.012)
-            self.fracture_hit(best)
+        dmg = getattr(self, "power", 16.0) * self.damage_mult()
+        if self.run.has("inline"):
+            dmg *= 1.5
+        if self.run.has("lossless") and self.quality() >= 75:
+            dmg *= 1.2
+        if self.run.has("wreck"):
+            dmg *= 1.0 + min(0.30, len(self.deck.grid.dead) * 0.03)
+        self.deepseek_begin_action()
+        self.apply_damage(best, dmg, CYAN,
+                          source="inline" if self.run.has("inline") else "write")
+        self.deepseek_end_action()
+        self.clock.add_hitstop(0.012)
+        self.fracture_hit(best)
         self.bus.emit(events.BATTLE_WRITE_HIT, player=self.player_node,
-                      start=(px, py), end=(tx, ty), hit=bool(best))
+                      start=(px, py), end=(tx, ty), hit=True)
 
     # ================================================================ 敌人

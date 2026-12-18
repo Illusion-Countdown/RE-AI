@@ -103,7 +103,78 @@ class BattleFx:
 
 
     def _final_event(self, p):
-        """最终 BOSS 事件的最小监听；正式表现由 B #148/#151/#155 接入。"""
+        """梁文峰三阶段的即时反馈；地面预警由 final_boss_fx.draw_world 画。"""
+        # EventBus 不把事件名放进 payload；用独有的 payload 结构分派。
+        node = p.get("node") if isinstance(p, dict) else None
+        if isinstance(p, dict) and p.get("skill"):
+            skill = str(p.get("skill"))
+            if node is not None:
+                self.fx.add_text(node.x, node.y - node.r - 34,
+                                 skill.replace("_", " ").upper(),
+                                 CYAN if p.get("phase") == "sweep" else MAGENTA,
+                                 13, 0.85)
+                self.fx.add_ring(node.x, node.y, 12, node.r * 2.4,
+                                 CYAN if p.get("phase") == "sweep" else MAGENTA,
+                                 0.42, 3)
+                if skill in ("jmp_dash", "address_rush"):
+                    dx = node.data.get("final_target_x")
+                    dy = node.data.get("final_target_y")
+                    if dx is not None and dy is not None and \
+                            (abs(dx - node.x) > 20 or abs(dy - node.y) > 20):
+                        self.fx.add_spark((node.x, node.y), (dx, dy),
+                                          GOLD, 0.32, 3)
+            if skill in ("stack_quake", "jmp_dash", "row_scan",
+                         "address_rush", "radial_barrage", "boundary_check"):
+                self.fx.add_shake(7.0, 5.0)
+                self.fx.add_flash(0.10, MAGENTA, 5.0)
+            return None
+        if isinstance(p, dict) and p.get("role") and node is not None:
+            self.fx.add_text(node.x, node.y - 30, "MARK DESTROYED",
+                             AMBER, 13, 0.7)
+            self.fx.add_ring(node.x, node.y, 8, 58, AMBER, 0.35, 2)
+            return None
+        if isinstance(p, dict) and p.get("duration") and node is not None:
+            self.fx.add_text(node.x, node.y - node.r - 34, "STUNNED",
+                             AMBER, 14, 0.9)
+            self.fx.add_ring(node.x, node.y, 12, node.r * 2.3,
+                             AMBER, 0.45, 3)
+            self.fx.add_flash(0.06, WHITE, 4.0)
+            return None
+        if isinstance(p, dict) and node is not None:
+            if p.get("edge") is not None:
+                e = p["edge"]
+                if getattr(e, "alive", False):
+                    self.fx.add_spark((e.src.x, e.src.y),
+                                      (e.dst.x, e.dst.y), GOLD, 0.3, 3)
+                return None
+            if node.kind == "RUNTIME_FINAL" and node.hp <= 0:
+                self.fx.add_flash(0.35, WHITE, 2.5)
+                self.fx.add_glitch(0.3)
+                self.fx.add_shake(10.0, 4.0)
+                self.fx.add_text(node.x, node.y - node.r - 34, "DEFEATED",
+                                 GREEN, 18, 1.0)
+                return None
+            if node.data.get("final_weak"):
+                self.fx.add_text(node.x, node.y - node.r - 34, "WEAKENED",
+                                 MAGENTA, 14, 0.9)
+                self.fx.add_ring(node.x, node.y, 10, node.r * 2.2,
+                                 MAGENTA, 0.4, 3)
+                return None
+            self.fx.add_ring(node.x, node.y, 6, node.r * 1.8,
+                             CYAN, 0.30, 2)
+            return None
+        if isinstance(p, dict) and ("phase" in p or "from_phase" in p
+                                    or "to_phase" in p):
+            phase = p.get("phase")
+            if phase:
+                color = {"mark": CYAN, "sweep": AMBER,
+                         "compact": MAGENTA}.get(str(phase), CYAN)
+                self.fx.add_flash(0.12, color, 3.0)
+                self.fx.add_shake(4.0, 5.0)
+            else:
+                self.fx.add_flash(0.18, WHITE, 3.0)
+                self.fx.add_shake(6.0, 4.0)
+            return None
         return None
 
     def _deck_online(self, p):

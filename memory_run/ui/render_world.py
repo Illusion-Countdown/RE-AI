@@ -3,6 +3,7 @@ from .render_deps import *
 from . import enemy_art
 from . import deepseek_art
 from . import final_boss_art
+from . import final_boss_fx
 from memory_run.ui import theme as T
 from memory_run.content.card_defs import (
     SWEEP_RADIUS, LOSSY_RADIUS, CORRODE_RADIUS, OVERDUE_RADIUS, world_px,
@@ -32,14 +33,16 @@ class WorldMixin:
                              (px + ox, py + oy), (px + ox, py + oy + 4), 1)
         # 卡牌地面效果（腐蚀 / 未来定时爆破）在引用边和节点之下
         self.draw_zones(surf, b, ox, oy, self.t)
+        # 梁文峰技能预警 / 技能特效也压在引用边和节点之下
+        final_boss_fx.draw_world(surf, b, ox, oy, self.t)
         # 引用边：弱引用先画，强引用压在上面
         edges = sorted([e for e in b.graph.edges if e.alive],
                        key=lambda e: 0 if e.kind != STRONG else 1)
         for e in edges:
             if not e.src.alive or not e.dst.alive:
                 continue
-            if getattr(e, "split_inherited", False):
-                # SPLITTER 子代的逻辑继承边；显示在灰块父代上，不再从 ROOT 画。
+            if getattr(e, "split_chain", False):
+                # SPLITTER 子代的真实父代边；由 _draw_split_chains 画可见链。
                 continue
             self.draw_edge(surf, b, e, ox, oy)
         self.draw_alias_bonds(surf, b, ox, oy)

@@ -101,7 +101,9 @@ STEAM_ORIGIN = (92, 128)        # _steam 内部粒子原点
 LAMP_GLOW = (1382, 286)         # 吊灯灯芯
 WINDOW_GLOW = (1960, 560)       # 窗光落点
 WHALE_ANCHOR = (1552, 1028)     # DeepSeek 身边小蓝鲸
-DESK_OCCLUSION_Y = 1140         # DeepSeek 立绘在桌面后的安全裁切线
+DESK_OCCLUSION_Y = 1081         # 当前前景桌沿在 DeepSeek x=1848 处的遮挡线
+DEEPSEEK_SAFE_CLIP_Y = 1140     # 立绘安全裁切，真正遮挡由前景图完成
+TITLE_SAFE_RECT = (104, 88, 600, 300)  # 程序排版的标题/副标题最大安全区
 
 _ASSETS = None
 _PANEL_CACHE = {}

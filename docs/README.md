@@ -15,6 +15,7 @@
 | [design/FINAL_BOSS_P1_MARK.md](design/FINAL_BOSS_P1_MARK.md) | 最终 Boss P1 Mark 内容配置、四标记/游标占位与债务回声规则（数值暂定） |
 | [v0.6运行时层敌人清单.docx](v0.6运行时层敌人清单.docx) | v0.6 普通/精英敌人的机制、暂定数值与注意事项 |
 | [v0.6运行时层敌人分工.docx](v0.6运行时层敌人分工.docx) | v0.6 普通/精英敌人的 A/B/C/D 分工 |
+| [v0.8应用层敌人清单.docx](v0.8应用层敌人清单.docx) | v0.8 应用层「服务条款」层机制、弹窗广告组、登录验证组与通用换皮敌人（数值暂定） |
 | [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | 新功能一页式需求模板、A/B/C/D 拆单、验收写法 |
 | [LABELS.md](LABELS.md) | Issue / PR 类型标签与五级优先级规则 |
 | [DESIGN.md](DESIGN.md) | 原始设计稿与实现修订记录 |

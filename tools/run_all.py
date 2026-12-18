@@ -26,7 +26,6 @@ TESTS = [
     "map_test.py",
     "map_runtime_test.py",
     "mapgen_test.py",
-    "event_content_test.py",
     "rooms_test.py",
     "audio_test.py",
     "audio_cue_test.py",

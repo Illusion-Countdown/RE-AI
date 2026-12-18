@@ -217,7 +217,7 @@ class App:
         if commit.get("status") == "placeholder" or ctype not in (
                 "battle", "boss", "guardian"):
             if ctype in ("event", "shop", "reward", "punishment"):
-                self.notice = "该房间内容由 #142 接入"
+                self.notice = "该房间暂未开放"
                 self.notice_t = 2.0
             self.state = "map"
             return True

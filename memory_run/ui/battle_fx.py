@@ -76,9 +76,26 @@ class BattleFx:
             (events.BATTLE_ROOM_CLEAR, self._room_clear),
             (events.BATTLE_DEEPSEEK_READY, self._deepseek_ready),
             (events.BATTLE_DEEPSEEK_STRIKE, self._deepseek_strike),
+            (events.BATTLE_FINAL_PHASE_ENTERED, self._final_event),
+            (events.BATTLE_FINAL_MARKS_SPAWNED, self._final_event),
+            (events.BATTLE_FINAL_CURSOR_SPAWNED, self._final_event),
+            (events.BATTLE_FINAL_ECHO_SPAWNED, self._final_event),
+            (events.BATTLE_FINAL_ECHO_CLEARED, self._final_event),
+            (events.BATTLE_FINAL_P1_CLEARED, self._final_event),
+            (events.BATTLE_FINAL_PHASE_CHANGED, self._final_event),
+            (events.BATTLE_FINAL_BOSS_DEFEATED, self._final_event),
+            (events.BATTLE_FINAL_MARK_DESTROYED, self._final_event),
+            (events.BATTLE_FINAL_BOSS_STUNNED, self._final_event),
+            (events.BATTLE_FINAL_ADDRESS_LINK, self._final_event),
+            (events.BATTLE_FINAL_SKILL, self._final_event),
+            (events.BATTLE_FINAL_WEAKENED, self._final_event),
         )
         for name, handler in handlers:
             bus.subscribe(name, handler)
+
+    def _final_event(self, p):
+        """最终 BOSS 事件的最小监听；正式表现由 B #148/#151/#155 接入。"""
+        return None
 
     def _deck_online(self, p):
         n = p["player"]

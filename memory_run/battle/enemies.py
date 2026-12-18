@@ -143,6 +143,14 @@ class EnemiesMixin:
             n.data["held"] = False
             if n.data.get("cast_disable", 0) > 0:
                 continue
+            if n.kind == "FINAL_MARK":
+                continue
+            if n.kind == "FINAL_CURSOR":
+                self.final_update_cursor(n, dt)
+                continue
+            if n.kind == "RUNTIME_FINAL":
+                self.final_update_boss(n, dt)
+                continue
             if n.data.get("boss"):
                 self.update_boss(n, dt)
                 continue

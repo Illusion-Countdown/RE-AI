@@ -26,6 +26,10 @@ class PlayerMixin:
             self.dash_cd -= dt
         mvx = inp.get("mvx", 0)
         mvy = inp.get("mvy", 0)
+        if getattr(self, "player_stun", 0.0) > 0:
+            self.player_stun = max(0.0, self.player_stun - dt)
+            mvx = 0
+            mvy = 0
         l = math.hypot(mvx, mvy)
         if l > 1e-6:
             mvx /= l

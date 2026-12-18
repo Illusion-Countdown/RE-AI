@@ -7,11 +7,13 @@ from .actions import ActionsMixin
 from .gc import GcMixin
 from .player import PlayerMixin
 from .enemies import EnemiesMixin
+from .final_boss import FinalBossMixin
 from memory_run.content.encounters import encounter_edges, encounter_nodes
 from memory_run.core.final_contract import FinalBossState
 
 
-class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
+class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin,
+             FinalBossMixin):
     def __init__(self, run, fx, bus):
         if bus is None:
             raise ValueError("Battle requires an EventBus; use ui.battle_factory")
@@ -42,6 +44,14 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.slash = []
         self.projectiles = []
         self.final_state = FinalBossState()
+        self.player_stun = 0.0
+        self.final_hazards = []
+        self.final_reserved = None
+        self.final_pull_edge = None
+        self.final_player_edge = None
+        self.final_boss = None
+        self.final_cursor = None
+        self.final_marks = {}
         self.split_debris = []       # SPLITTER 灰色展示树（不进入 graph）
         self.pending_cuts = []
         self.pending_explosions = []
@@ -152,6 +162,9 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
                 n.data["vuln_t"] = max(0.0, n.data["vuln_t"] - dt)
 
     def build_room(self):
+        if (self.room or {}).get("id") == "final_boss_p1_mark":
+            self.build_final_room()
+            return
         self.fracture_used = 0
         g = self.graph
         specs = encounter_nodes(self.room)
@@ -412,6 +425,7 @@ class Battle(InputMixin, ActionsMixin, GcMixin, PlayerMixin, EnemiesMixin):
         self.update_work(wdt)
         self.update_status(wdt)
         self.update_enemies(wdt)
+        self.final_update(wdt)
         self.cleanup_split_debris()
         if self.timestop_t <= 0:
             self.update_waves(wdt)

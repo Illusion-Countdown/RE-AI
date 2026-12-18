@@ -306,6 +306,9 @@ class ActionsMixin:
         self.run.stats["cuts"] += 1
         self.clock.add_hitstop(0.018)
         self.bus.emit(events.BATTLE_EDGE_CUT, edge=e, dst=dst)
+        if getattr(self, "final_state", None) is not None and \
+                self.final_state.active:
+            self.final_on_edge_cut(e)
         self.gc_dirty = True
         if e.src is self.player_node:
             dst.data["held"] = False

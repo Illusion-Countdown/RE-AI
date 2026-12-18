@@ -7,6 +7,11 @@ class GcMixin:
             return
         if n.kind == "ROOT":
             return
+        if getattr(self, "final_state", None) is not None:
+            final_dmg = self.final_damage_pre(n, dmg, source=source)
+            if final_dmg is None:
+                return
+            dmg = final_dmg
         record = (getattr(self, "deepseek_action", None) is not None
                   and n is not self.player_node and n.kind != "ROOT")
         before = n.hp if record else 0.0
@@ -64,6 +69,9 @@ class GcMixin:
         self.bus.emit(events.BATTLE_DAMAGE, node=n, dmg=dmg, color=color,
                       mode="shielded" if shielded else "normal",
                       shielded=shielded)
+        if getattr(self, "final_state", None) is not None:
+            if self.final_damage_after(n, source=source):
+                return
         if n.hp <= 0:
             self.kill_node(n, source=source)
 
@@ -99,6 +107,8 @@ class GcMixin:
         if n is self.player_node:
             self.die("self")
             return
+        if getattr(self, "final_state", None) is not None:
+            self.final_on_node_killed(n, source=source)
         if hasattr(self, "deepseek_note_kill"):
             self.deepseek_note_kill(n)
         x, y, kind = n.x, n.y, n.kind
@@ -257,6 +267,9 @@ class GcMixin:
 
     def check_clear(self):
         if self.state not in ("playing", "intro"):
+            return
+        if getattr(self, "final_state", None) is not None and \
+                self.final_state.active:
             return
         for n in self.graph.nodes:
             if not n.alive or not n.hostile or n.kind == "ROOT":

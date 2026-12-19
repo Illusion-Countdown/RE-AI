@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "map": "layer_runtime",
+  "exit_event": "EV_LYRICS",
   "types": {"battle": 5, "event": 6, "shop": 6, "reward": 4},
   "segments": [
     {"segment": 1, "ranks": [1, 3], "types": {"battle": 2, "event": 3, "shop": 2, "reward": 2}},

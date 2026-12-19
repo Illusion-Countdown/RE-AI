@@ -99,11 +99,33 @@ def check_generated(seed, data, skeleton, rules):
             if by_id[other]["type"] == "shop":
                 raise AssertionError("seed %d: %s 与 %s 两家商店相邻" % (seed, cid, other))
 
-    # 内容节点必须带 status: placeholder（battle 除外）
+    # 事件 / 奖励必须已解析成具体内容；商店暂不接入，继续占位。
+    slot_segment = {c["id"]: c.get("segment") for c in skeleton["commits"]}
+    event_ids = []
     for commit in commits:
-        if commit["type"] in ("event", "shop", "reward"):
+        ctype = commit["type"]
+        if ctype == "event":
+            assert commit.get("status") != "placeholder", \
+                "seed %d: %s 事件仍是占位" % (seed, commit["id"])
+            assert commit.get("event") in mapgen.content_pools.pool_event_ids(), \
+                "seed %d: %s 事件不在随机池: %r" % (seed, commit["id"], commit.get("event"))
+            event_ids.append(commit["event"])
+        elif ctype == "reward":
+            assert commit.get("status") != "placeholder", \
+                "seed %d: %s 奖励仍是占位" % (seed, commit["id"])
+            rid = commit.get("reward")
+            reward = mapgen.content_pools.get_reward(rid)
+            assert reward is not None, "seed %d: %s 未知奖励 %r" % (seed, commit["id"], rid)
+            assert int(reward["segment"]) == int(slot_segment[commit["id"]]), \
+                "seed %d: %s 奖励段位不匹配" % (seed, commit["id"])
+        elif ctype == "shop":
             assert commit.get("status") == "placeholder", \
-                "seed %d: %s 缺少 placeholder" % (seed, commit["id"])
+                "seed %d: 商店暂不接入，应保留占位" % seed
+        elif ctype == "guardian":
+            assert commit.get("event") == "EV_LYRICS", "出口前应固定挂《歌词》"
+    assert len(event_ids) == 6 and len(set(event_ids)) == 6, \
+        "seed %d: 6 个事件槽应抽到 6 个不重复事件: %r" % (seed, event_ids)
+    assert "EV_LYRICS" not in event_ids, "《歌词》不进入随机事件槽"
 
 
 def check_p0(path):
@@ -112,7 +134,12 @@ def check_p0(path):
     assert data["id"] == mapgen.MAP_ID
     for commit in data["commits"]:
         if commit["type"] == "reward":
-            assert commit.get("reward"), "P0 的奖励节点缺少 reward 字段"
+            assert commit.get("reward") in mapgen.content_pools.reward_ids(), \
+                "P0 的奖励节点未解析: %r" % commit.get("reward")
+            assert commit.get("status") != "placeholder"
+        elif commit["type"] == "event":
+            assert commit.get("event") in mapgen.content_pools.pool_event_ids()
+            assert commit.get("status") != "placeholder"
 
 
 def main():
@@ -133,6 +160,18 @@ def main():
                "seed %d 两次生成结果不同" % seed
         check_generated(seed, first, skeleton, rules)
     print("%d 个 seed 全部通过（含同 seed 复现）" % SEEDS)
+
+    # 容错：事件数据不可用时回退为占位，地图仍能生成和校验。
+    good_file = mapgen.content_pools.EVENT_FILE
+    try:
+        mapgen.content_pools.EVENT_FILE = ROOT / "no_such_events.json"
+        fallback = mapgen.generate(0, skeleton, rules)
+        assert not validate_map(fallback)
+        ev = [c for c in fallback["commits"] if c["type"] == "event"]
+        assert ev and all(c.get("status") == "placeholder" for c in ev)
+    finally:
+        mapgen.content_pools.EVENT_FILE = good_file
+    print("容错 OK：内容缺失回退占位")
 
     # 反例：配额与槽位不匹配必须报错
     bad = json.loads(json.dumps(rules))

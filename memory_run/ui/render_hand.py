@@ -87,7 +87,7 @@ class HandMixin:
                          anchor="center", mono=True)
             self.hand_rects.append((rect, ("slot", idx), card))
 
-        T.txt(screen, "1/2/3 选牌   SHIFT 上一张   SPACE 下一张   "
+        T.txt(screen, "1/2/3 选牌   SHIFT 上一张   SPACE 下一张   G 弃牌   "
                       "左键划线 CUT   右键 WRITE",
               (W // 2, H - 64), 13, T.UI_AMBER_L, anchor="midtop")
         # FOCUS

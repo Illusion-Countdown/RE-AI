@@ -438,7 +438,7 @@ def draw_help(screen):
               bold=True)
     T.txt_px(screen, "引用图 · 卡牌 · 工作内存", (L.sx(94), L.sy(178)),
              L.ss(10), T.UI_AMBER_L)
-    blit_text(screen, "ESC 暂停 / 返回    M 静音    F11 全屏",
+    blit_text(screen, "ESC 暂停 / 返回    M 静音    F11 全屏    G 弃牌",
               (L.sx(1500), L.sy(115)), L.ss(14), DIM, mono=True,
               anchor="topright")
     back = _tbutton(screen, (L.sx(1560), L.sy(163), L.sx(204), L.sy(48)),

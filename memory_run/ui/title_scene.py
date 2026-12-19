@@ -19,7 +19,6 @@ import pygame
 from memory_run.const import W, H, clamp, glow, blit_text, text_w
 from memory_run.content.avatars import GIRLS, GIRL_BY_ID, DEFAULT_GIRL_ID
 from memory_run.ui import deepseek_art
-from memory_run.ui import claude_art
 from memory_run.ui.render_common import draw_girl
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,18 +128,12 @@ def _steam(screen, t, dx, dy):
 
 
 def _draw_character(screen, t, girl, dx, dy):
-    """标题里的自机立绘；DeepSeek / Claude 的新立绘直接定位。"""
+    """标题里的自机立绘。DeepSeek 用新立绘直接定位，Claude 保持旧图。"""
     if girl["id"] == "deepseek":
         # 直接定位：角色坐在桌后，桌面在腰线附近，遮住下半身。
         bob = math.sin(t * 0.9) * 2.2
         deepseek_art.draw_portrait(screen, int(1848 + dx * 1.15),
                                    int(1500 + dy * 0.8 + bob), 900)
-        return
-    if girl["id"] == "claude" and claude_art.available():
-        # 与 DeepSeek 共用桌面构图；新立绘为竖构图，底部被桌面遮住。
-        bob = math.sin(t * 0.9) * 2.2
-        claude_art.draw_portrait(screen, int(1848 + dx * 1.15),
-                                 int(1500 + dy * 0.8 + bob), 900)
         return
     s = 620 / 84.0
     cy = 1260 - 26 * s

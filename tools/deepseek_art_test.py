@@ -194,7 +194,7 @@ def test_portrait_and_title_wiring():
     calls.clear()
     with _patched(art, "draw_portrait", spy):
         draw_title(title, 0.5, "claude")
-    # Claude 自机使用自己的 #243 新图，不调用 DeepSeek 的立绘。
+    # Claude 自机保持旧图；新素材不应被调用。
     assert len(calls) == 0, len(calls)
     assert _pixels(title) > 0
 

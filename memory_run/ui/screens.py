@@ -438,7 +438,7 @@ def draw_help(screen):
               bold=True)
     T.txt_px(screen, "引用图 · 卡牌 · 工作内存", (L.sx(94), L.sy(178)),
              L.ss(10), T.UI_AMBER_L)
-    blit_text(screen, "ESC 暂停 / 返回    M 静音    F11 全屏",
+    blit_text(screen, "ESC 暂停 / 返回    M 静音    F11 全屏    G 弃牌",
               (L.sx(1500), L.sy(115)), L.ss(14), DIM, mono=True,
               anchor="topright")
     back = _tbutton(screen, (L.sx(1560), L.sy(163), L.sx(204), L.sy(48)),
@@ -452,7 +452,7 @@ def draw_help(screen):
         ("目标", "按住卡拖过引用线/对象；CUT 剪断目标入边"),
         ("释放", "ECC / 压缩等自身卡：左键点战场任意处"),
         ("WRITE", "右键，朝鼠标方向打一发，不耗卡"),
-        ("手牌", "固定 3 张；用 1 抽 1；G 弃牌（消耗次数，先重抽）；牌堆空后停抽"),
+        ("手牌", "固定 3 张；用 1 抽 1；牌堆空后停抽"),
         ("减速", "按住中键减速；E 冲刺"),
         ("整备/商店", "代码保留，当前自定义关卡暂不接入口"),
     ]

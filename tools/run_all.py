@@ -52,6 +52,7 @@ TESTS = [
     "final_boss_battle_test.py",
     "special_card_content_test.py",
     "special_card_ui_test.py",
+    "plugin_runtime_test.py",
 ]
 
 

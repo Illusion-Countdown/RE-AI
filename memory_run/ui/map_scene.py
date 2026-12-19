@@ -797,7 +797,7 @@ class MapScene:
             suffix += " · verified"
         title_w = text_w(title, 14, bold=True)
         suffix_w = text_w(suffix, 12)
-        width = int(title_w + suffix_w + 50)
+        width = int(max(220.0, title_w + suffix_w + 50))
         height = 42
         view = self._view_rect()
         bx = _clamp(x - width / 2.0, view.x + 8, view.right - width - 8)

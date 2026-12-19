@@ -40,6 +40,8 @@ TESTS = [
     "deepseek_fx_test.py",
     "deepseek_movement_test.py",
     "deepseek_test.py",
+    "claude_art_test.py",
+    "claude_battle_test.py",
     "final_boss_p2_content_test.py",
     "final_boss_p3_content_test.py",
     "final_boss_battle_test.py",

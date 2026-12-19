@@ -334,7 +334,7 @@ def test_battle_pose_and_whale_wiring():
         assert whale_states == [], whale_states
         assert _pixels(surf) > 0
 
-    # Claude 仍走旧条带，不调用 DeepSeek 新素材。
+    # Claude 走自己的 #243 美术，不调用 DeepSeek 新素材。
     claude = _new_battle("claude")
     renderer2 = BattleRenderer()
     claude.player_node.vx = -320.0
@@ -604,7 +604,7 @@ def main():
     test_playback_and_mirror()
     print("[ok] 循环、单次停末帧、镜像 pivot")
     test_portrait_and_title_wiring()
-    print("[ok] 立绘与标题/选角接线，Claude 保持旧图")
+    print("[ok] 立绘与标题/选角接线，Claude 使用自己的新图")
     test_whale_states()
     print("[ok] 小蓝鲸三态与可选占位字段")
     test_battle_pose_and_whale_wiring()

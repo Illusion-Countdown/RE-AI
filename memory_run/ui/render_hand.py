@@ -65,6 +65,7 @@ class HandMixin:
         for idx, card, x, y, selected in sorted(entries, key=lambda it: it[4]):
             rect = pygame.Rect(x, y, CARD_W, CARD_H)
             hover = bool(card) and rect.collidepoint(mouse)
+            selected = selected and not getattr(b, "reading", False)
             if card is None:
                 T.dashed_rect(screen, rect, T.UI_AMBER_X)
                 T.txt_px(screen, "EMPTY", (rect.centerx, rect.centery), 10,

@@ -210,6 +210,34 @@ def test_damage_card_no_longer_consumes_charge():
     assert abs((before - n.hp) - dmg) < 0.02
 
 
+def test_write_out_of_range_silent():
+    _, b = make_battle()
+    far = add_enemy(b, x=b.player_node.x + ws(400),
+                    y=b.player_node.y, hp=200.0)
+    b.mouse = (far.x, far.y)
+    b.write_cd = 0.0
+    seen = []
+    b.bus.subscribe(events.BATTLE_WRITE,
+                    lambda p: seen.append("write"))
+    b.bus.subscribe(events.BATTLE_WRITE_HIT,
+                    lambda p: seen.append("write_hit"))
+    before = far.hp
+    b.write_attack()
+    assert b.write_cd == 0.0, b.write_cd
+    assert seen == [], seen
+    assert far.hp == before
+
+    near = add_enemy(b, x=b.player_node.x + ws(80),
+                     y=b.player_node.y, hp=200.0)
+    b.mouse = (near.x, near.y)
+    b.write_cd = 0.0
+    seen.clear()
+    b.write_attack()
+    assert b.write_cd == getattr(b, "interval", 0.38)
+    assert seen == ["write", "write_hit"], seen
+    print("[ok] DeepSeek 超距离右键无动作/音效/冷却，射程内正常")
+
+
 def main():
     test_timer_and_isolation()
     test_kill_shortens_and_dedup()
@@ -218,6 +246,7 @@ def main():
     test_nonlethal_leaves_one_hp()
     test_charge_waits_without_enemy()
     test_damage_card_no_longer_consumes_charge()
+    test_write_out_of_range_silent()
     print("DEEPSEEK PASSIVE OK")
 
 

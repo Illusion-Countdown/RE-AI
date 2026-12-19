@@ -6,7 +6,7 @@ from . import final_boss_art
 from . import final_boss_fx
 from memory_run.ui import theme as T
 from memory_run.content.card_defs import (
-    SWEEP_RADIUS, LOSSY_RADIUS, CORRODE_RADIUS, OVERDUE_RADIUS, world_px,
+    SWEEP_RADIUS, LOSSY_RADIUS, CORRODE_RADIUS, world_px,
 )
 from memory_run.battle import constants as BC
 
@@ -17,7 +17,6 @@ _AREA_RADII = {
     "SWEEP": world_px(SWEEP_RADIUS),
     "LOSSY": world_px(LOSSY_RADIUS),
     "CORRODE": world_px(CORRODE_RADIUS),
-    "OVERDUE": world_px(OVERDUE_RADIUS),
 }
 
 class WorldMixin:
@@ -31,7 +30,7 @@ class WorldMixin:
             a = 24 + (i % 5) * 8
             pygame.draw.line(surf, with_alpha(c, a),
                              (px + ox, py + oy), (px + ox, py + oy + 4), 1)
-        # 卡牌地面效果（腐蚀 / 未来定时爆破）在引用边和节点之下
+        # 卡牌地面效果（腐蚀）在引用边和节点之下
         self.draw_zones(surf, b, ox, oy, self.t)
         # 梁文峰技能预警 / 技能特效也压在引用边和节点之下
         final_boss_fx.draw_world(surf, b, ox, oy, self.t)
@@ -54,6 +53,8 @@ class WorldMixin:
             if not n.alive or n is b.player_node:
                 continue
             self.draw_node(surf, b, n, ox, oy, n is b.hover_node)
+        # OVERDUE 挂在目标身上：倒计时环和目标狂暴都在节点之上。
+        self.draw_overdue_targets(surf, b, ox, oy, self.t)
         # SPLITTER 分裂残骸：灰色展示树，不进入 graph
         debris = list(getattr(b, "split_debris", []))
         for i, d in enumerate(debris):
@@ -89,12 +90,51 @@ class WorldMixin:
         self.draw_player(surf, b, ox, oy)
 
     def draw_zones(self, surf, b, ox, oy, t):
-        """持久区域：CORRODE 已是基础牌效果；OVERDUE 预警一并画出。"""
+        """持久区域：CORRODE 地面效果；OVERDUE 改为目标身上的倒计时。"""
         for z in getattr(b, "area_zones", []):
             self._draw_zone(surf, z, ox, oy, t, "CORRODE", 4.0,
                             z.get("color", PURPLE))
-        for z in getattr(b, "delayed_blasts", []):
-            self._draw_zone(surf, z, ox, oy, t, "OVERDUE", 5.0, GOLD)
+
+    def draw_overdue_targets(self, surf, b, ox, oy, t):
+        """OVERDUE：目标身上的 5 秒环/数字，以及仅目标的狂暴视觉。"""
+        blasts = [z for z in getattr(b, "delayed_blasts", [])
+                  if z.get("kind") == "overdue"]
+        if not blasts:
+            return
+        rage_drawn = set()
+        for z in blasts:
+            target = z.get("target")
+            alive = target is not None and getattr(target, "alive", False)
+            if alive:
+                x, y = target.x, target.y
+                r = max(8.0, float(target.r))
+            else:
+                x, y = float(z.get("x", 0.0)), float(z.get("y", 0.0))
+                r = 26.0
+            sx, sy = x + ox, y + oy
+            remain = max(0.0, float(z.get("t", 0.0)))
+            frac = clamp(remain / 5.0, 0.0, 1.0)
+            ring_r = r + 15
+            glow(surf, sx, sy, ring_r * 2.1, GOLD, 0.04 + 0.04 * frac)
+            rect = pygame.Rect(int(sx - ring_r), int(sy - ring_r),
+                               int(ring_r * 2), int(ring_r * 2))
+            pygame.draw.arc(surf, GOLD, rect, -math.pi / 2,
+                            -math.pi / 2 + frac * math.tau, 3)
+            pygame.draw.circle(surf, GOLD, (int(round(sx)),
+                                             int(round(sy - ring_r))), 3)
+            blit_text(surf, "OVERDUE %.1fs" % remain,
+                      (sx, sy - ring_r - 8), 12, GOLD,
+                      anchor="midbottom", mono=True, shadow=1)
+            if (alive and target.data.get("enrage_t", 0) > 0
+                    and id(target) not in rage_drawn):
+                rage_drawn.add(id(target))
+                pulse = 0.5 + 0.5 * math.sin(t * 7.0)
+                glow(surf, sx, sy, r * 2.4, (255, 90, 55), 0.08 + 0.08 * pulse)
+                dashed_circle(surf, (255, 96, 64), sx, sy, r + 11, 6, 5, 2,
+                              int(110 + 90 * pulse))
+                blit_text(surf, "RAGE +20% DMG / +40% SPD",
+                          (sx, sy + r + 40), 10, (255, 132, 90),
+                          anchor="midtop", mono=True, shadow=1)
 
     def _draw_zone(self, surf, z, ox, oy, t, label, max_t, col):
         radius = max(4, int(round(float(z.get("radius", 0)))))

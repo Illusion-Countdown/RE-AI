@@ -577,8 +577,30 @@ class BattleFx:
             self.fx.add_shake(1.8, 10)
 
     def _card_discard(self, p):
-        # 具体弃牌/重抽表现由 B 的 UI issue 接入；这里只保留事件接线。
         self._last_discard = p
+        n = p.get("player")
+        card, drawn = p.get("card"), p.get("drawn")
+        if n is None or card is None:
+            return
+        col = getattr(card, "color", AMBER)
+        returned = bool(p.get("returned"))
+        uses_left = int(p.get("uses_left", 0) or 0)
+        self.fx.add_flash(0.04, col, 10)
+        self.fx.add_ring(n.x, n.y, 8, 62, col, 0.36, 2)
+        self.fx.add_text(n.x, n.y - 250, "DISCARD " + card.name, col, 14, 0.9)
+        if drawn is not None:
+            self.fx.add_text(n.x, n.y - 226, "REDRAW " + drawn.name,
+                             GOLD, 14, 0.9)
+        else:
+            self.fx.add_text(n.x, n.y - 226, "PILE EMPTY · NO REDRAW",
+                             AMBER, 13, 1.0)
+        if returned:
+            self.fx.add_text(n.x, n.y - 202,
+                             "RETURN TO PILE · %d LEFT" % uses_left,
+                             AMBER, 12, 0.9)
+        else:
+            self.fx.add_text(n.x, n.y - 202, "FINAL USE · USED",
+                             RED, 13, 1.0)
 
     def _dead_code(self, p):
         self.fx.add_flash(0.2, CYAN, 5)

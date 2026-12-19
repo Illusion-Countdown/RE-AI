@@ -59,6 +59,19 @@ cases = [
     ("腐蚀", events.BATTLE_CARD_CAST,
      {"card": SimpleNamespace(key="CORRODE"), "player": None, "work": 4},
      ["corrode"]),
+    # G 弃牌：离手、重抽、空牌堆与最后次数淘汰分别反馈。
+    ("弃牌回堆", events.BATTLE_CARD_DISCARD,
+     {"card": SimpleNamespace(key="CUT"), "player": None,
+      "drawn": SimpleNamespace(key="STRIKE"), "returned": True,
+      "uses_left": 1}, ["place", "select"]),
+    ("弃牌最后使用", events.BATTLE_CARD_DISCARD,
+     {"card": SimpleNamespace(key="CUT"), "player": None,
+      "drawn": SimpleNamespace(key="STRIKE"), "returned": False,
+      "uses_left": 0}, ["place", "select", "gc"]),
+    ("弃牌牌堆为空", events.BATTLE_CARD_DISCARD,
+     {"card": SimpleNamespace(key="CUT"), "player": None,
+      "drawn": None, "returned": True, "uses_left": 1},
+     ["place", "deny"]),
 ]
 for label, ev, payload, expected in cases:
     got = cue(ev, **payload)

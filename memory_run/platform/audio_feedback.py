@@ -12,6 +12,7 @@ class BattleAudio:
         handlers = (
             (events.BATTLE_CARD_CAST, self._select),
             (events.BATTLE_CARD_RELEASED, self._select),
+            (events.BATTLE_CARD_DISCARD, self._discard),
             (events.BATTLE_EDGE_CUT, self._cut),
             (events.BATTLE_EDGE_BARRIER, self._weak),
             (events.BATTLE_LINK, self._link),
@@ -172,3 +173,13 @@ class BattleAudio:
     def _damage(self, p):
         if p.get("mode") == "immune":
             audio.play("boss_invuln", 0.45)
+
+    def _discard(self, p):
+        # 复用已有 cue：离手、重抽、空牌堆和最后一次淘汰各有反馈。
+        audio.play("place", 0.55)
+        if p.get("drawn") is not None:
+            audio.play("select", 0.45)
+        else:
+            audio.play("deny", 0.30)
+        if not p.get("returned"):
+            audio.play("gc", 0.35)

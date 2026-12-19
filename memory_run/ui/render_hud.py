@@ -10,6 +10,7 @@ from .render_deps import *
 from memory_run.ui import theme as T
 from memory_run.content import TUTORIAL_COUNT, RUN_ROOMS
 from memory_run.ui import card_art
+from memory_run.ui import application_ui
 
 
 def used_work_cells(work_used, cells):
@@ -151,6 +152,7 @@ class HudMixin:
                 label = f"{int(boss.hp)}/{int(boss.max_hp)}"
             T.txt(screen, label, (bx + bw, 165), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
+        application_ui.draw_contract_hud(screen, b)
 
     # ------------------------------------------------------------ 左侧内存块
 

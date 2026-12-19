@@ -11,7 +11,7 @@ from memory_run.content import GIRLS, GIRL_BY_ID, DEFAULT_GIRL_ID
 from memory_run.content.level_schema import (
     KEEP_ENEMIES, enemy_group, enemy_name, node_hp,
 )
-from memory_run.core.cards import CARD_DEFS
+from memory_run.core.cards import CARD_DEFS, RARITY_CN
 from memory_run.ui.render import draw_girl, draw_wrap, wrap
 from memory_run.ui import theme as T
 from memory_run.ui import card_art
@@ -398,7 +398,10 @@ def draw_card_select(screen, counts, level, t=0.0):
                              L.sx(54), d["color"])
         blit_text(screen, d["cn"], (r.x + L.sx(100), r.y + L.sy(12)), L.ss(25),
                   d["color"], bold=True)
-        blit_text(screen, d["en"], (r.x + L.sx(101), r.y + L.sy(48)), L.ss(12),
+        blit_text(screen, "%s / %s / W%d ×%d" % (
+                      d["en"], RARITY_CN[d["rarity"]], d["work"],
+                      d.get("uses", 2)),
+                  (r.x + L.sx(101), r.y + L.sy(48)), L.ss(12),
                   DIM2, mono=True)
         draw_wrap(screen, d.get("desc", ""),
                   (r.x + L.sx(276), r.y + L.sy(16)), L.ss(12), DIM,
@@ -636,7 +639,9 @@ def draw_shop(screen, run, items, title="黑市",
             import memory_run.core.cards as _cards
             d = _cards.CARD_DEFS[item["key"]]
             col, name = d["color"], d["cn"]
-            sub = "%s / CARD" % d["en"]
+            sub = "%s / %s / W%d ×%d" % (
+                d["en"], RARITY_CN[d["rarity"]], d["work"],
+                d.get("uses", 2))
             desc = d["desc"]
             tag = "CARD"
         else:

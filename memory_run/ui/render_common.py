@@ -89,7 +89,8 @@ def draw_card(screen, rect, key, up=False, selected=False, hover=False,
     # 目标 / 格数
     tag = {"edge": "划边", "two": "双目标", "node": "点对象",
            "area": "区域", "self": "自身", "dead": "修复"}[d["target"]]
-    blit_text(screen, f"{tag} · {SHAPE_NAMES.get(d['shape'], '?')}格",
+    blit_text(screen, f"{tag} · {RARITY_CN[d['rarity']]} · "
+              f"{SHAPE_NAMES.get(d['shape'], '?')}格",
               (rect.x + 9, rect.bottom - 18), 11, DIM, alpha=alpha)
     if not compact:
         blit_text(screen, f"工作 {d['work']}", (rect.right - 9, rect.bottom - 18),

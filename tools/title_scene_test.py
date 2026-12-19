@@ -62,6 +62,7 @@ def test_assets_interface_and_buttons():
         assert key in data["hotspots"]
     assets = title_scene._load_assets()
     assert assets is not None and assets["whale"] is not None
+    assert assets["logo"] is not None, "EXORIA 内联 SVG 词标未载入"
 
     title_scene.reset_title_state()
     surf = pygame.Surface((W, H))
@@ -81,6 +82,7 @@ def test_assets_interface_and_buttons():
     assert "开始远征" in seen, seen
     assert "操作与规则" in seen and "自定义关卡" in seen, seen
     assert "H 互动提示" in seen and "Esc 退出" in seen, seen
+    assert any("P 隐藏" in text for text in seen), seen
     assert "内存远征" not in seen and "DANGLING // RUN" not in seen, seen
     print("[ok] 新分层、hotspots.json、14 个热区与五个可见入口")
 
@@ -104,6 +106,23 @@ def test_parallax_limits_and_layer_multiplication():
     assert corner["girl_deepseek_name"] == center["girl_deepseek_name"]
     print("[ok] 四角视差：基准 11/8，back/people/front 分层倍率")
     return center, corner
+
+
+def test_parallax_easing():
+    surf = pygame.Surface((W, H))
+    title_scene.reset_title_state()
+    center = title_scene.draw_title_scene(
+        surf, 0.0, "deepseek", mouse=(W // 2, H // 2))
+    first = title_scene.draw_title_scene(
+        surf, 0.016, "deepseek", mouse=(0, 0))
+    moved = first["formal"].x - center["formal"].x
+    assert 0 < moved < 11, moved
+    last = first
+    for i in range(2, 90):
+        last = title_scene.draw_title_scene(
+            surf, i * 0.016, "deepseek", mouse=(0, 0))
+    assert abs((last["formal"].x - center["formal"].x) - 11) <= 1
+    print("[ok] 鼠标视差约 140ms 缓动并收敛至 11/8")
 
 
 def test_small_interactions_priority_and_no_selection():
@@ -186,6 +205,37 @@ def test_names_and_selection_flow():
     finally:
         app.quit = old_quit
     print("[ok] 名字点击、左右选人、Enter 进远征、Esc 仍接原流程")
+
+
+def test_p_hide_ui():
+    title_scene.reset_title_state()
+    app = App(fullscreen=False, headless=True)
+    app.draw()
+    key(app, pygame.K_p)
+    assert title_scene.is_ui_hidden() is True
+    app.draw()
+    assert list(app.ui) == ["show_ui"], app.ui
+    assert app.girl_id == "deepseek"
+
+    old_quit = app.quit
+    app.quit = lambda: setattr(app, "esc_quit", True)
+    try:
+        key(app, pygame.K_ESCAPE)
+        assert not getattr(app, "esc_quit", False), "隐藏态 Esc 只应恢复 UI"
+    finally:
+        app.quit = old_quit
+    assert title_scene.is_ui_hidden() is False
+    app.draw()
+    assert "girl_claude" in app.ui
+
+    key(app, pygame.K_p)
+    assert title_scene.is_ui_hidden() is True
+    app.draw()
+    click(app, (10, 10))
+    assert title_scene.is_ui_hidden() is False
+    app.draw()
+    assert app.girl_id == "deepseek"
+    print("[ok] P 隐藏界面：P/Esc/任意点击恢复，选角不变")
 
 
 def test_gate_and_hints_buttons():
@@ -271,8 +321,10 @@ def test_legacy_and_terminal_fallback():
 def main():
     test_assets_interface_and_buttons()
     test_parallax_limits_and_layer_multiplication()
+    test_parallax_easing()
     test_small_interactions_priority_and_no_selection()
     test_names_and_selection_flow()
+    test_p_hide_ui()
     test_gate_and_hints_buttons()
     test_stateful_interactions()
     test_legacy_and_terminal_fallback()

@@ -36,6 +36,8 @@ _TEXT_DIM = (154, 174, 194)
 _TEXT_MID = (198, 212, 228)
 _CLAUDE_COLOR = (255, 201, 141)
 _DEEPSEEK_COLOR = (134, 226, 255)
+_ACCENT = {"claude": (255, 191, 118), "deepseek": (131, 230, 255)}
+_WIRE_COLOR = {"claude": (255, 192, 125), "deepseek": (136, 237, 255)}
 _MARK_BG = (6, 16, 30)
 _MARK_LINE = (237, 188, 129)
 
@@ -149,12 +151,21 @@ def _load_assets():
         sx, sy, sw, sh = data["sprites"]["sofa_pair"]
         sofa = pygame.transform.smoothscale(
             sofa_raw, (max(1, int(sw)), max(1, int(sh))))
+        logo = None
+        logo_path = HOME_DIR / "logo_wordmark.png"
+        if logo_path.is_file():
+            # 由 D 的 preview.html 内联 EXORIA SVG 词标转成透明底位图；
+            # 中间的星芒仍由程序按当前角色色绘制。
+            logo = pygame.transform.smoothscale(
+                _convert(pygame.image.load(str(logo_path)), alpha=True),
+                (451, 85))
         _ASSETS = {
             "back": back,
             "front": front,
             "sofa": sofa,
             "sofa_rect": (int(sx), int(sy), int(sw), int(sh)),
             "whale": _load_whale_frames(data),
+            "logo": logo,
         }
     except Exception:
         _ASSETS = None
@@ -186,6 +197,10 @@ def _serif(size, bold=False):
 
 def _girl_color(gid):
     return _CLAUDE_COLOR if gid == "claude" else _DEEPSEEK_COLOR
+
+
+def _accent_color(gid):
+    return _ACCENT["claude"] if gid == "claude" else _ACCENT["deepseek"]
 
 
 def _panel(dst, rect, fill, border=None, radius=14, border_w=2):
@@ -224,6 +239,7 @@ class _TitleState:
     def reset(self):
         self.lamp_dark = False
         self.hints = False
+        self.ui_hidden = False
         self.book_t0 = None
         self.whale_t0 = None
         self.boat_west = False
@@ -232,6 +248,21 @@ class _TitleState:
         self.boat_from = 0.0
         self.boat_to = 0.0
         self.last_girl = None
+        self.par_x = 0.0
+        self.par_y = 0.0
+        self.par_t = None
+
+    def smooth_parallax(self, tx, ty, t):
+        """鼠标视差按约 140 ms 缓动；暂停/切入新场景时直接对齐。"""
+        dt = 0.0 if self.par_t is None else (t - self.par_t)
+        if dt <= 0.0 or dt > 0.5:
+            self.par_x, self.par_y = tx, ty
+        else:
+            factor = 1.0 - math.exp(-dt / 0.14)
+            self.par_x += (tx - self.par_x) * factor
+            self.par_y += (ty - self.par_y) * factor
+        self.par_t = t
+        return self.par_x, self.par_y
 
     def _boat_target(self, west, data):
         key = "boatClaude" if west else "boatDeepSeek"
@@ -328,6 +359,10 @@ class _TitleState:
             self.send_boat(not self.boat_west, t, data)
         elif key == "hints":
             self.hints = not self.hints
+        elif key == "hide_ui":
+            self.ui_hidden = True
+        elif key == "show_ui":
+            self.ui_hidden = False
 
 
 _STATE = _TitleState()
@@ -346,8 +381,26 @@ def activate(key, t):
         _STATE.activate(key, t, data)
 
 
+def is_ui_hidden():
+    """P 隐藏界面模式；只有新标题接入后有效。"""
+    return _new_assets_ready() and _STATE.ui_hidden
+
+
 # ---------------------------------------------------------------- 标签与叠加层
-def _draw_logo(screen):
+def _draw_logo(screen, gid):
+    assets = _load_assets()
+    logo = assets.get("logo") if assets else None
+    if logo is not None:
+        screen.blit(logo, (80, 29))
+        # D 的 SVG 星芒在 viewBox (510×96) 里，缩放后叠在词标中轴。
+        kx, ky = 451.0 / 510.0, 85.0 / 96.0
+        star = [(255, 0), (257, 39), (268, 45), (257, 50), (255, 96),
+                (253, 50), (242, 45), (253, 39)]
+        pts = [(int(round(80 + x * kx)), int(round(29 + y * ky)))
+               for x, y in star]
+        pygame.draw.polygon(screen, _accent_color(gid), pts)
+        return
+    # 如果只有旧素材或词标 PNG 缺失，仍保留一个可辨识的文字标题。
     font = _serif(92)
     surf = _spaced_text(font, "EXORIA", _WHITE, spacing=3)
     shadow = _spaced_text(font, "EXORIA", (4, 8, 14), spacing=3)
@@ -358,8 +411,8 @@ def _draw_logo(screen):
 def _draw_top_controls(screen, state, hovered, gid):
     hint_hover = hovered == "hints"
     quit_hover = hovered == "quit"
-    accent = _girl_color(gid)
-    blit_text(screen, "← → 选人", _ARROW_HINT_POS, 21, _TEXT_DIM,
+    accent = _accent_color(gid)
+    blit_text(screen, "← → 选人　 P 隐藏", _ARROW_HINT_POS, 21, _TEXT_DIM,
               anchor="midright")
     hint_col = accent if (hint_hover or state.hints) else _TEXT_MID
     if hint_hover:
@@ -400,11 +453,11 @@ def _draw_formal_label(screen, data, gid, girl, ox, oy, hovered):
     cx, cy = int(round(lx + ox)), int(round(ly + oy))
     hover = hovered in ("formal", "gate")
     if hover:
-        glow(screen, cx, cy, 240, _girl_color(gid), 0.09)
+        glow(screen, cx, cy, 240, _accent_color(gid), 0.09)
     blit_text(screen, "开始远征", (cx, cy - 4), 38, _WHITE,
               bold=True, anchor="center", shadow=2)
     blit_text(screen, str(girl["en"]), (cx, cy + 39), 19,
-              _girl_color(gid), mono=True, anchor="center", shadow=1)
+              _accent_color(gid), mono=True, anchor="center", shadow=1)
 
 
 def _draw_object_label(screen, data, key, gid, offsets, hovered):
@@ -414,7 +467,7 @@ def _draw_object_label(screen, data, key, gid, offsets, hovered):
     cx, cy = int(round(lx + ox)), int(round(ly + oy))
     hover = hovered == key
     if hover:
-        glow(screen, cx, cy, 170, _girl_color(gid), 0.05)
+        glow(screen, cx, cy, 170, _accent_color(gid), 0.05)
     blit_text(screen, data["hotspots"][key]["label"], (cx, cy), 30,
               _WHITE if hover else _WHITE_SOFT, bold=True,
               anchor="center", shadow=2)
@@ -440,7 +493,7 @@ def _draw_focus_lights(screen, gid, hovered_gid, t, offset):
         if not strong:
             continue
         fx, fy = _FOCUS_LIGHTS[who]
-        color = _girl_color(who)
+        color = _accent_color(who)
         pulse = 1.0 + 0.12 * math.sin(t * 1.7)
         glow(screen, fx + ox, fy + oy, 330, color, 0.055 * pulse)
 
@@ -553,7 +606,8 @@ def _draw_book_flip(screen, data, t, p, offset):
                   anchor="center", alpha=alpha, shadow=1)
 
 
-def _draw_whale(screen, assets, data, offset, dx, dy, flip, hovered):
+def _draw_whale(screen, assets, data, offset, dx, dy, flip, hovered,
+                swim_p=0.0):
     whale = assets.get("whale")
     if whale is None:
         return
@@ -561,22 +615,55 @@ def _draw_whale(screen, assets, data, offset, dx, dy, flip, hovered):
     ox, oy = offset
     x = int(round(hx + ox + dx))
     y = int(round(hy + oy + dy))
-    if hovered:
+    if hovered or swim_p > 0.0:
         glow(screen, x + hw // 2, y + hh // 2, 120,
-             _DEEPSEEK_COLOR, 0.06)
+             _accent_color("deepseek"),
+             0.06 if hovered else 0.035 * math.sin(math.pi * swim_p))
     frame = whale["flipped"] if flip else whale["normal"]
     screen.blit(frame, (x, y))
 
 
-def _draw_wire_highlight(screen, ox, oy, color, hovered):
-    if not hovered:
-        return
-    pts = [(1675, 981), (1795, 859), (2070, 859), (2176, 981)]
-    pts = [(int(x + ox), int(y + oy)) for x, y in pts]
-    glow(screen, 2107 + ox, 568 + oy, 120, color, 0.08)
-    pygame.draw.lines(screen, color, True, pts, 2)
-    pygame.draw.circle(screen, color, (int(2107 + ox), int(568 + oy)),
-                       18, 2)
+_WIRE_LAYER = None
+
+
+def _draw_wire(screen, ox, oy, gid, t, lit):
+    """地牌/远门的常亮导线与粒子，参考 D 的 preview.html。"""
+    global _WIRE_LAYER
+    x0, y0, ww, hh = 1620, 430, 620, 600
+    if _WIRE_LAYER is None:
+        _WIRE_LAYER = pygame.Surface((ww, hh), pygame.SRCALPHA)
+    surf = _WIRE_LAYER
+    surf.fill((0, 0, 0, 0))
+    color = _WIRE_COLOR.get(gid, _WIRE_COLOR["deepseek"])
+    alpha = int(255 * (0.98 if lit else 0.53))
+    points = [(1675 - x0, 981 - y0), (1795 - x0, 859 - y0),
+              (2070 - x0, 859 - y0), (2176 - x0, 981 - y0)]
+    pygame.draw.lines(surf, (*color, alpha), True, points, 2)
+    pygame.draw.circle(surf, (*color, alpha), (2107 - x0, 568 - y0),
+                       27 if lit else 19, 2)
+
+    # 沿斜线的八颗流光和远门前的三段小折线。
+    for i in range(8):
+        u = (i / 8.0 + t / 6.4) % 1.0
+        a = int(255 * 0.85 * math.sin(math.pi * u))
+        if a > 0:
+            px = int(1696 + u * 385.6) - x0
+            py = int(467.2 + u * 99.2) - y0
+            pygame.draw.rect(surf, (*color, a), (px, py, 6, 4))
+    for i in range(3):
+        u = (i / 3.0 + t / 1.8) % 1.0
+        a = int(255 * 0.62 * (1.0 - u))
+        if a <= 0:
+            continue
+        bx = 1904 + u * 193.6
+        by = 820.8 - u * 108.8
+        pts = [(bx, by), (bx + 9.6, by - 4.8), (bx + 16, by)]
+        pygame.draw.lines(surf, (*color, a), False,
+                          [(int(x - x0), int(y - y0)) for x, y in pts], 2)
+
+    if lit:
+        glow(screen, 2107 + ox, 568 + oy, 110, color, 0.065)
+    screen.blit(surf, (x0 + int(ox), y0 + int(oy)))
 
 
 # ---------------------------------------------------------------- 主绘制
@@ -594,8 +681,9 @@ def _draw_new(screen, t, girl_id, mouse):
     if mouse is not None:
         mx = clamp(mouse[0] / float(W), 0.0, 1.0)
         my = clamp(mouse[1] / float(H), 0.0, 1.0)
-    bx = (0.5 - mx) * _BASE_PARALLAX[0] * 2.0
-    by = (0.5 - my) * _BASE_PARALLAX[1] * 2.0
+    target_bx = (0.5 - mx) * _BASE_PARALLAX[0] * 2.0
+    target_by = (0.5 - my) * _BASE_PARALLAX[1] * 2.0
+    bx, by = _STATE.smooth_parallax(target_bx, target_by, t)
     parallax = data["parallax"]
     offsets = {
         key: (bx * float(parallax[key]), by * float(parallax[key]))
@@ -646,7 +734,7 @@ def _draw_new(screen, t, girl_id, mouse):
                 int(round(rx + ox)), int(round(ry + oy)), rw, rh)
 
     hovered_key = None
-    if mouse is not None:
+    if mouse is not None and not _STATE.ui_hidden:
         for key in order:
             r = rects.get(key)
             if r is not None and r.collidepoint(mouse):
@@ -670,8 +758,14 @@ def _draw_new(screen, t, girl_id, mouse):
         lamp = data["anchors"].get("lamp", (669, 592))
         glow(screen, lamp[0] + ox_back * 0.85, lamp[1] + oy_back * 0.85,
              300, (255, 185, 103), 0.035 + 0.008 * math.sin(t * 1.4))
-    _draw_wire_highlight(screen, ox_back, oy_back, _girl_color(girl_id),
-                         hovered_key in ("formal", "gate"))
+    _draw_wire(screen, ox_back, oy_back, girl_id, t,
+               hovered_key in ("formal", "gate"))
+
+    # D 的页面在鲸鱼绕到左侧时把它短暂压到人物层后面。
+    whale_behind = 0.08 < _whale_p < 0.46
+    if whale_behind:
+        _draw_whale(screen, assets, data, offsets["people"], whale_dx,
+                    whale_dy, whale_flip, hovered_key == "whale", _whale_p)
 
     # 人物的接地软影与沙发/双人层。
     _draw_ground_shadow(screen, data, offsets["people"])
@@ -683,11 +777,12 @@ def _draw_new(screen, t, girl_id, mouse):
     # 小互动：翻页、纸船、小蓝鲸。它们都在人物层之上、前景层之下。
     _draw_book_flip(screen, data, t, book_p, offsets["people"])
     _draw_boat(screen, boat_x + ox_people, boat_y + oy_people,
-               _girl_color("claude") if _STATE.boat_west
-               else _girl_color("deepseek"), boat_tilt,
+               _accent_color("claude") if _STATE.boat_west
+               else _accent_color("deepseek"), boat_tilt,
                0.04 if hovered_key == "boat" else 0.0)
-    _draw_whale(screen, assets, data, offsets["people"], whale_dx, whale_dy,
-                whale_flip, hovered_key == "whale")
+    if not whale_behind:
+        _draw_whale(screen, assets, data, offsets["people"], whale_dx,
+                    whale_dy, whale_flip, hovered_key == "whale", _whale_p)
 
     # 前景桌面/杯子/卡牌/连线盘。
     screen.blit(assets["front"], (int(round(px + ox_front)),
@@ -703,8 +798,12 @@ def _draw_new(screen, t, girl_id, mouse):
             _SHADOW_CACHE["dark"] = shade
         screen.blit(shade, (0, 0))
 
+    if _STATE.ui_hidden:
+        # P 隐藏界面：保留沙发、船和鲸鱼，点击任意处或 P/Esc 恢复。
+        return {"show_ui": pygame.Rect(0, 0, W, H)}
+
     # ---- 固定 UI ----
-    _draw_logo(screen)
+    _draw_logo(screen, girl_id)
     _draw_top_controls(screen, _STATE, hovered_key, girl_id)
     for gid in ("claude", "deepseek"):
         gdata = GIRL_BY_ID.get(gid) or GIRLS[0]

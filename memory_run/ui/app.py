@@ -575,7 +575,13 @@ class App:
         return None
 
     def ev_title(self, ev):
+        hidden = title_scene.is_ui_hidden()
         if ev.type == pygame.KEYDOWN:
+            if hidden:
+                if ev.key in (pygame.K_p, pygame.K_ESCAPE):
+                    title_scene.activate("show_ui", self.t)
+                    audio.play("ui")
+                return
             if ev.key == pygame.K_ESCAPE:
                 self.quit()
                 return
@@ -595,8 +601,16 @@ class App:
                 title_scene.activate("hints", self.t)
                 audio.play("ui")
                 return
+            if ev.key == pygame.K_p:
+                title_scene.activate("hide_ui", self.t)
+                audio.play("ui")
+                return
             return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            if hidden:
+                title_scene.activate("show_ui", self.t)
+                audio.play("ui")
+                return
             k = self._hit(ev.pos)
             if k is None:
                 return
@@ -618,6 +632,8 @@ class App:
                 self.quit()
             elif k in ("lamp", "book", "boat", "whale", "hints"):
                 title_scene.activate(k, self.t)
+            elif k == "show_ui":
+                title_scene.activate("show_ui", self.t)
             elif k and k.startswith("girl_"):
                 self.girl_id = "claude" if "claude" in k else "deepseek"
 

@@ -15,10 +15,12 @@ from memory_run.core.cards import CARD_DEFS
 from memory_run.content import (DEFAULT_GIRL_ID, GIRL_BY_ID, TUTORIAL_COUNT,
                                 RUN_ROOMS)
 from memory_run.content.level_schema import load_levels
+from memory_run.content.content_pools import get_event, get_reward
 from memory_run.ui import layout as L
 from memory_run.ui.battle_factory import create_battle
 from memory_run.run.runstate import DEFAULT_DECK, RunState
 from memory_run.run.mapstate import GOP_START, MapState
+from memory_run.run.runtime_flow import RuntimeSession
 from memory_run.run.mapsave import (
     SAVE_PATH, SaveError, capture_run, load_map_state, load_session,
     restore_run, save_session as save_map_file,
@@ -29,6 +31,7 @@ from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.map_scene import MapScene
 from memory_run.ui import title_scene
 from memory_run.ui.render import BattleRenderer
+from memory_run.ui.runtime_rooms import draw_runtime_session
 from memory_run.ui.screens import (
     draw_title, draw_help, draw_pause, draw_end, button, draw_title_bg,
     draw_shop, draw_level_select, draw_card_select,
@@ -83,6 +86,7 @@ class App:
         self.run = None
         self.map_state = None
         self.map_scene = None
+        self.runtime_session = None
         self.map_layer_index = 0
         self.battle = None
         self.editor = None
@@ -134,6 +138,7 @@ class App:
         self.last_deck_keys = list(deck_keys)
         self.run = RunState(level=level, deck_keys=deck_keys,
                             girl_id=self.girl_id)
+        self.runtime_session = None
         self.safehouse = False
         self.prep_context = "initial"
         self.start_battle()
@@ -200,6 +205,7 @@ class App:
             payload_provider=lambda: capture_run(self.run),
             payload_restorer=lambda data: restore_run(self.run, data))
         self.run.map = self.map_state
+        self.runtime_session = None
         self.state = "map"
         return True
 
@@ -210,18 +216,56 @@ class App:
         return self.map_state.enter(cid) if self.map_state else None
 
     def map_enter_node(self, cid=None):
-        """展开地图节点；战斗 / Boss / 守卫节点进入对应关卡。"""
+        """展开地图节点：战斗走关卡，事件/奖励打开内容面板，守卫前先播出口事件。"""
         if self.map_state is None:
+            return False
+        target = self.map_state.head if cid is None else cid
+        if target in self.map_state.cleared:
+            self.notice = "该 commit 已通关: %s" % target
+            self.notice_t = 2.0
+            self.state = "map"
             return False
         commit = self.map_state.enter(cid)
         if commit is None:
             return False
         ctype = commit.get("type")
-        if commit.get("status") == "placeholder" or ctype not in (
-                "battle", "boss", "guardian"):
+        if commit.get("status") == "placeholder":
             if ctype in ("event", "shop", "reward", "punishment"):
                 self.notice = "该房间暂未开放"
                 self.notice_t = 2.0
+            self.state = "map"
+            return True
+        if ctype == "event":
+            content = get_event(commit.get("event"))
+            if content is None:
+                self.notice = "缺少事件内容: %s" % commit.get("event")
+                self.notice_t = 2.0
+                self.state = "map"
+                return False
+            self.runtime_session = RuntimeSession(commit["id"], "event", content,
+                                                   complete_node=True)
+            self.state = "runtime_room"
+            return True
+        if ctype == "reward":
+            content = get_reward(commit.get("reward"))
+            if content is None:
+                self.notice = "缺少奖励内容: %s" % commit.get("reward")
+                self.notice_t = 2.0
+                self.state = "map"
+                return False
+            self.runtime_session = RuntimeSession(commit["id"], "reward", content,
+                                                   complete_node=True)
+            self.state = "runtime_room"
+            return True
+        if ctype == "guardian" and commit.get("event"):
+            content = get_event(commit.get("event"))
+            if content is not None:
+                self.runtime_session = RuntimeSession(
+                    commit["id"], "event", content,
+                    complete_node=False, exit_event=True)
+                self.state = "runtime_room"
+                return True
+        if ctype not in ("battle", "boss", "guardian"):
             self.state = "map"
             return True
         level = self._level_for_commit(commit)
@@ -231,6 +275,31 @@ class App:
             return False
         self.run.level = level
         self.start_battle()
+        return True
+
+    def finish_runtime_session(self):
+        """结束当前事件/奖励面板；奖励与事件提交节点，出口《歌词》继续进入守卫战。"""
+        session = self.runtime_session
+        if session is None or not session.can_finish:
+            return False
+        self.runtime_session = None
+        if session.exit_event:
+            commit = self.map_state.commit(session.commit_id) if self.map_state else None
+            if commit and commit.get("type") == "guardian":
+                level = self._level_for_commit(commit)
+                if level is None:
+                    self.notice = "缺少战斗关卡: %s" % commit.get("level")
+                    self.notice_t = 2.0
+                    self.state = "map"
+                    return False
+                self.run.level = level
+                self.start_battle()
+                return True
+        if session.complete_node:
+            if not self.map_complete():
+                self.notice = (self.map_state.last_error if self.map_state else "") or "地图提交失败"
+                self.notice_t = 2.0
+        self.state = "map"
         return True
 
     def _level_for_commit(self, commit):
@@ -299,6 +368,7 @@ class App:
         self.girl_id = getattr(run, "girl_id", self.girl_id)
         self.run.map = state
         self.map_state = state
+        self.runtime_session = None
         self.map_layer_index = int(session.get("layer_index", 0))
         self.state = "map"
         return True
@@ -565,6 +635,8 @@ class App:
             self.ev_retry(ev)
         elif self.state == "end":
             self.ev_end(ev)
+        elif self.state == "runtime_room":
+            self.ev_runtime_room(ev)
         elif self.state == "map":
             self.ev_map(ev)
 
@@ -1120,6 +1192,8 @@ class App:
             self.draw_retry()
         elif self.state == "end":
             self.ui = draw_end(self.screen, self.run, self.run.victory, self.t)
+        elif self.state == "runtime_room":
+            self.draw_runtime_room()
         elif self.state == "map":
             self.draw_map()
         self.draw_notice()
@@ -1174,6 +1248,138 @@ class App:
                 merge_fn=self.map_merge, revert_fn=self.map_revert,
                 leave_fn=lambda: setattr(self, "state", "title"))
         self.map_scene.handle(ev)
+
+    # ================================================================ 事件 / 奖励面板
+    def draw_runtime_room(self):
+        session = self.runtime_session
+        if session is None:
+            self.ui = {}
+            self.state = "map"
+            return
+        self.ui = draw_runtime_session(self.screen, session, self.run, self.t)
+
+    def ev_runtime_room(self, ev):
+        """事件 / 奖励面板输入：鼠标点选项，键盘 1-4 选、Enter 确认/继续、Esc 返回。"""
+        session = self.runtime_session
+        if session is None:
+            self.state = "map"
+            return
+        linear = session.kind == "event" and session.content.get("structure") == "linear"
+
+        if ev.type == pygame.KEYDOWN:
+            key = ev.key
+            go = key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER)
+            if key == pygame.K_ESCAPE:
+                if session.kind == "event" and session.phase == "preview":
+                    session.cancel_preview()
+                    audio.play("ui")
+                elif session.can_finish:
+                    self.finish_runtime_session()
+                    audio.play("select")
+                else:
+                    # 进入节点时 HEAD 已落到该 commit；未结算前不能直接退回地图，
+                    # 否则会跳过事件/奖励或把守卫前《歌词》卡在半途。
+                    audio.play("deny")
+                return
+            if linear:
+                if go:
+                    if session.phase == "intro":
+                        session.advance_linear()
+                        audio.play("ui")
+                    elif session.can_finish:
+                        self.finish_runtime_session()
+                        audio.play("select")
+                return
+            if session.kind == "event":
+                if session.phase == "choose":
+                    idx_map = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
+                               pygame.K_4: 3, pygame.K_KP1: 0, pygame.K_KP2: 1,
+                               pygame.K_KP3: 2, pygame.K_KP4: 3}
+                    idx = idx_map.get(key)
+                    if idx is not None:
+                        if session.choose(self.run, idx):
+                            audio.play("ui")
+                        else:
+                            audio.play("deny")
+                elif session.phase == "preview":
+                    if go:
+                        if session.confirm_event(self.run):
+                            audio.play("select")
+                        else:
+                            audio.play("deny")
+                elif session.phase == "feedback" and go:
+                    self.finish_runtime_session()
+                    audio.play("select")
+                return
+            if session.kind == "reward":
+                if session.phase == "choose":
+                    idx_map = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2,
+                               pygame.K_4: 3, pygame.K_KP1: 0, pygame.K_KP2: 1,
+                               pygame.K_KP3: 2, pygame.K_KP4: 3}
+                    if key in idx_map:
+                        if session.toggle_reward(idx_map[key]):
+                            audio.play("ui")
+                        else:
+                            audio.play("deny")
+                    elif go:
+                        if session.reward_ready and session.confirm_reward(self.run):
+                            audio.play("select")
+                        else:
+                            if not session.reward_ready:
+                                session.error = "还需要选择 %d 项" % (
+                                    session.pick - len(session.selected or []))
+                            audio.play("deny")
+                elif session.phase == "feedback" and go:
+                    self.finish_runtime_session()
+                    audio.play("select")
+                return
+
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            pos = ev.pos
+            options = self.ui.get("options") or []
+            for i, rect in enumerate(options):
+                if rect.collidepoint(pos):
+                    if session.kind == "reward":
+                        if session.toggle_reward(i):
+                            audio.play("ui")
+                        else:
+                            audio.play("deny")
+                    elif session.kind == "event" and session.phase == "choose":
+                        if session.choose(self.run, i):
+                            audio.play("ui")
+                        else:
+                            audio.play("deny")
+                    return
+            confirm = self.ui.get("confirm")
+            if confirm is not None and confirm.collidepoint(pos):
+                if session.kind == "reward" and session.phase == "choose":
+                    if session.reward_ready and session.confirm_reward(self.run):
+                        audio.play("select")
+                    else:
+                        if not session.reward_ready:
+                            session.error = "还需要选择 %d 项" % (
+                                session.pick - len(session.selected or []))
+                        audio.play("deny")
+                elif session.kind == "event" and session.phase == "preview":
+                    if session.confirm_event(self.run):
+                        audio.play("select")
+                    else:
+                        audio.play("deny")
+                return
+            back = self.ui.get("back")
+            if back is not None and back.collidepoint(pos):
+                if session.cancel_preview():
+                    audio.play("ui")
+                return
+            cont = self.ui.get("continue")
+            if cont is not None and cont.collidepoint(pos):
+                if linear and session.phase == "intro":
+                    session.advance_linear()
+                    audio.play("ui")
+                elif session.can_finish:
+                    self.finish_runtime_session()
+                    audio.play("select")
+                return
 
     def draw_battle(self):
         mouse = self._mouse_pos()

@@ -5,6 +5,7 @@ from . import deepseek_art
 from . import claude_art
 from . import final_boss_art
 from . import final_boss_fx
+from . import application_ui
 from . import refstorm_ui
 from memory_run.ui import theme as T
 from memory_run.content.card_defs import (
@@ -223,6 +224,9 @@ class WorldMixin:
                 and bool(e.dst.data.get("bind_active")))
         if bind:
             col = GREEN
+        functional = application_ui.edge_style(e)
+        if functional is not None:
+            col = functional[1]
         ref_layer = (e.kind == STRONG and getattr(e, "dst", None) is not None
                      and e.dst.data.get("boss") == "refstorm"
                      and e.src is not b.player_node)
@@ -265,6 +269,10 @@ class WorldMixin:
         if bind:
             mx, my = pts[len(pts) // 2]
             blit_text(surf, "BIND", (mx, my - 13), 11, GREEN,
+                      anchor="midbottom", mono=True, shadow=1)
+        if functional is not None:
+            mx, my = pts[len(pts) // 2]
+            blit_text(surf, functional[0], (mx, my - 13), 11, col,
                       anchor="midbottom", mono=True, shadow=1)
 
     def _draw_chain_lock(self, surf, x, y, col):
@@ -606,6 +614,8 @@ class WorldMixin:
             return
         enemy_fx = getattr(b.fx, "enemy_fx", None)
         col = NODE_COLOR.get(n.kind, DIM)
+        if n.kind in application_ui.APP_KINDS:
+            col = application_ui.color_of(n.kind)
         if n.kind == "REFSTORM":
             col = (refstorm_ui.BOSS_PHASE2_COLOR
                    if n.data.get("ref_phase2") else refstorm_ui.BOSS_COLOR)
@@ -667,6 +677,8 @@ class WorldMixin:
             self.shape_loh(surf, n, x, y, col, hover, b)
         elif n.kind == "REFSTORM":
             refstorm_ui.draw_boss(surf, b, n, x, y, hover, self.t)
+        elif n.kind in application_ui.APP_KINDS:
+            application_ui.draw_node(surf, b, n, x, y, hover, self.t)
         else:
             pygame.draw.circle(surf, dim(col, 0.3), (int(x), int(y)), n.r)
             pygame.draw.circle(surf, col, (int(x), int(y)), n.r, 2)
@@ -740,6 +752,8 @@ class WorldMixin:
             blit_text(surf, n.name, (x, y + n.r + 22), 10, dim(col, 0.9),
                       anchor="midtop", shadow=1)
         self._draw_special_node_overlays(surf, b, n, x, y)
+        if n.kind in application_ui.APP_KINDS:
+            application_ui.draw_overlays(surf, b, n, x, y, self.t)
 
     def _draw_special_node_overlays(self, surf, b, n, x, y):
         if n.data.get("bind_active"):

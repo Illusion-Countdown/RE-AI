@@ -21,6 +21,7 @@ class BattleFx:
         self.deepseek_last_strike_info = None
         self._last_damage = None
         self._last_cut_count = 0
+        self._full_gc_kills = 0
         handlers = (
             (events.BATTLE_DECK_ONLINE, self._deck_online),
             (events.BATTLE_DRAW, self._draw),
@@ -251,6 +252,39 @@ class BattleFx:
         elif key == "COMPRESS":
             self.fx.add_ring(n.x, n.y, 6, 100, RED, 0.5, 2)
             self.fx.add_parts(n.x, n.y, RED, 12, 130, 0.5, 2.0)
+        elif key == "RECHARGE":
+            self.fx.add_flash(0.08, TEAL, 6)
+            self.fx.add_ring(n.x, n.y, 10, 120, TEAL, 0.60, 3)
+            self.fx.add_parts(n.x, n.y, TEAL, 16, 150, 0.60, 2.0)
+            self.fx.add_text(n.x, n.y - 78, "RECHARGE ×4", TEAL, 18, 1.0)
+        elif key == "BIND":
+            self.fx.add_flash(0.09, PURPLE, 5)
+            self.fx.add_ring(n.x, n.y, 8, 92, PURPLE, 0.55, 3)
+            self.fx.add_parts(n.x, n.y, PURPLE, 12, 140, 0.55, 2.0)
+            self.fx.add_text(n.x, n.y - 78, "BIND", PURPLE, 18, 1.0)
+        elif key == "OVERDUE":
+            self.fx.add_flash(0.05, GOLD, 8)
+            self.fx.add_ring(n.x, n.y, 8, 96, GOLD, 0.55, 2)
+            self.fx.add_text(n.x, n.y - 78, "OVERDUE", GOLD, 18, 1.0)
+        elif key == "FULL_GC":
+            kills = self._full_gc_kills
+            self._full_gc_kills = 0
+            self.fx.full_gc_ms = pygame.time.get_ticks()
+            self.fx.full_gc_count = kills
+            self.fx.add_flash(0.16, GREEN, 4.5)
+            self.fx.add_glitch(0.35)
+            self.fx.add_shake(10.0, 4.0)
+            self.fx.add_ring(n.x, n.y, 16, 260, GREEN, 0.55, 4)
+            label = "FULL_GC ×%d" % kills if kills else "FULL_GC"
+            self.fx.add_text(n.x, n.y - 130, label, GREEN, 22, 1.25)
+        elif key == "TIMESTOP":
+            self.fx.add_flash(0.14, (190, 240, 255), 4.0)
+            self.fx.add_glitch(0.30)
+            self.fx.add_shake(3.0, 7.0)
+            self.fx.add_ring(n.x, n.y, 8, 190, CYAN, 0.65, 3)
+            self.fx.add_parts(n.x, n.y, (190, 240, 255), 18, 190, 0.65, 1.8)
+            self.fx.add_text(n.x, n.y - 78, "TIMESTOP", (190, 240, 255),
+                             20, 1.1)
 
     def _card_released(self, p):
         n, card = p["player"], p["card"]
@@ -389,6 +423,14 @@ class BattleFx:
 
     def _node_killed(self, p):
         n = p["node"]
+        source = p.get("source")
+        if source == "full_gc":
+            self._full_gc_kills += 1
+        if source == "bind":
+            self.fx.add_text(n.x, n.y - n.r - 18, "BIND EXPIRED",
+                             GREEN, 13, 1.0)
+            self.fx.add_ring(n.x, n.y, max(4.0, n.r + 4), n.r + 38,
+                             GREEN, 0.40, 2)
         manager = self._enemy_fx()
         if manager is not None and manager.handles_kill(n, p.get("source")):
             # D 的 enemy_break / short_blast / splitter_break 接管主体特效；

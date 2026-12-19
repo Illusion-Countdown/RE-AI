@@ -42,6 +42,7 @@ class BattleAudio:
             (events.BATTLE_NECRO_BOMB, self._boom),
             (events.BATTLE_DEAD_CODE, self._cast),
             (events.BATTLE_ROOM_CLEAR, self._clear),
+            (events.BATTLE_NODE_KILLED, self._node_killed),
             # --- 第一波机制：护盾 / Boss 阶段 / 全屏弹幕 / 核心暴露 ---
             (events.BATTLE_WARD, self._shield_up),
             (events.BATTLE_SHIELD_ABSORB, self._shield_hit),
@@ -68,8 +69,22 @@ class BattleAudio:
             audio.play("corrode")
         elif key == "SLICE":
             audio.play("slice")
+        elif key == "RECHARGE":
+            audio.play("recharge")
+        elif key == "BIND":
+            audio.play("bind")
+        elif key == "OVERDUE":
+            audio.play("overdue")
+        elif key == "FULL_GC":
+            audio.play("full_gc")
+        elif key == "TIMESTOP":
+            audio.play("timestop")
         else:
             audio.play("select")
+
+    def _node_killed(self, p):
+        if p.get("source") == "bind":
+            audio.play("bind_expire", 0.8)
 
     def _cut(self, p):
         audio.play("cut")

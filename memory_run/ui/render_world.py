@@ -54,6 +54,8 @@ class WorldMixin:
             if not n.alive or n is b.player_node:
                 continue
             self.draw_node(surf, b, n, ox, oy, n is b.hover_node)
+        # BIND 命中 Boss 时 A 只发通用断链/眩晕；在 Boss 身上补一条明确的抗性提示。
+        self.draw_bind_boss_feedback(surf, b, ox, oy)
         # OVERDUE 挂在目标身上：倒计时环和目标狂暴都在节点之上。
         self.draw_overdue_targets(surf, b, ox, oy, self.t)
         # SPLITTER 分裂残骸：灰色展示树，不进入 graph
@@ -67,18 +69,26 @@ class WorldMixin:
                    (gx - gr * 0.85, gy)]
             pygame.draw.polygon(surf, with_alpha((124, 124, 132),
                                                  60 + (i % 4) * 32), pts, 1)
-        # 子弹
+        # 子弹；时停期间弹道被 A 冻结，补上青色的冻结指示。
+        frozen = float(getattr(b, "timestop_t", 0.0) or 0.0) > 0.0
         for p in b.projectiles:
             x, y = p.x + ox, p.y + oy
-            for k in (1, 2, 3):
-                tx = p.x + ox - p.vx * 0.012 * k
-                ty = p.y + oy - p.vy * 0.012 * k
-                pygame.draw.circle(surf, with_alpha(p.color, 80 - k * 18),
-                                   (int(tx), int(ty)), max(1, p.r - k // 2))
+            if not frozen:
+                for k in (1, 2, 3):
+                    tx = p.x + ox - p.vx * 0.012 * k
+                    ty = p.y + oy - p.vy * 0.012 * k
+                    pygame.draw.circle(surf, with_alpha(p.color, 80 - k * 18),
+                                       (int(tx), int(ty)), max(1, p.r - k // 2))
             glow(surf, x, y, p.r * 5, p.color, 0.55)
             pygame.draw.circle(surf, mix(p.color, WHITE, 0.35), (int(x), int(y)),
                                p.r)
             pygame.draw.circle(surf, WHITE, (int(x), int(y)), max(1, p.r // 2))
+            if frozen:
+                pygame.draw.circle(surf, with_alpha(CYAN, 210),
+                                   (int(x), int(y)), int(p.r) + 5, 2)
+                pygame.draw.line(surf, with_alpha((205, 244, 255), 190),
+                                 (int(x), int(y) + int(p.r) + 8),
+                                 (int(x), int(y) + int(p.r) + 15), 2)
         # 特效
         b.fx.draw_world(surf, (ox, oy))
         draw_rings(surf, b.fx, (ox, oy))
@@ -202,6 +212,10 @@ class WorldMixin:
         pts = [(x + ox, y + oy) for x, y in e.points(20)]
         gate_locked = bool(getattr(e, "gate_lock", False))
         col = GOLD if gate_locked else e.color
+        bind = (e.src is b.player_node and e.dst.alive
+                and bool(e.dst.data.get("bind_active")))
+        if bind:
+            col = GREEN
         weak = e.kind == WEAK
         if weak:
             # 弱引用：稀疏短虚线 + 更暗的色
@@ -236,6 +250,10 @@ class WorldMixin:
             # 锁边用金色虚线，并在中段挂一把小锁，和普通强引用区分。
             mx, my = pts[len(pts) // 2]
             self._draw_chain_lock(surf, mx, my, col)
+        if bind:
+            mx, my = pts[len(pts) // 2]
+            blit_text(surf, "BIND", (mx, my - 13), 11, GREEN,
+                      anchor="midbottom", mono=True, shadow=1)
 
     def _draw_chain_lock(self, surf, x, y, col):
         """锁边中段的小锁图标；只用于 GATE 的手动/兜底锁边。"""
@@ -569,10 +587,13 @@ class WorldMixin:
     def draw_node(self, surf, b, n, ox, oy, hover=False):
         x, y = n.x + ox, n.y + oy
         if final_boss_art.draw_node(surf, b, n, x, y, hover, self.t):
+            self._draw_special_node_overlays(surf, b, n, x, y)
             return
         enemy_fx = getattr(b.fx, "enemy_fx", None)
         col = NODE_COLOR.get(n.kind, DIM)
         if n.hijacked if hasattr(n, "hijacked") else False:
+            col = GREEN
+        if n.data.get("bind_active"):
             col = GREEN
         base_col = col
         if n.hit_flash > 0:
@@ -698,6 +719,65 @@ class WorldMixin:
         if n.kind not in ("ROOT", "MINION", "PLAYER"):
             blit_text(surf, n.name, (x, y + n.r + 22), 10, dim(col, 0.9),
                       anchor="midtop", shadow=1)
+        self._draw_special_node_overlays(surf, b, n, x, y)
+
+    def _draw_special_node_overlays(self, surf, b, n, x, y):
+        if n.data.get("bind_active"):
+            bind_t = max(0.0, float(n.data.get("bind_t", 0.0) or 0.0))
+            glow(surf, x, y, n.r * 2.4, GREEN, 0.18)
+            pygame.draw.circle(surf, with_alpha(GREEN, 205),
+                               (int(x), int(y)), int(n.r + 8), 2)
+            blit_text(surf, "BIND %.1fs" % bind_t,
+                      (x, y - n.r - 30), 11, GREEN,
+                      anchor="midbottom", mono=True, shadow=1)
+        ts = float(getattr(b, "timestop_t", 0.0) or 0.0)
+        if ts > 0.0 and n.hostile:
+            if n.data.get("boss") and ts <= 1.5:
+                dashed_circle(surf, MAGENTA, x, y, n.r + 10,
+                              6, 4, 2, alpha=180)
+                blit_text(surf, "BOSS RESIST",
+                          (x, y - n.r - 34), 10, MAGENTA,
+                          anchor="midbottom", mono=True, shadow=1)
+            else:
+                dashed_circle(surf, CYAN, x, y, n.r + 9,
+                              7, 5, 2, alpha=185)
+                # 小“冻结”竖线，和普通受击/眩晕环区分。
+                for dx in (-5, 5):
+                    pygame.draw.line(
+                        surf, with_alpha((205, 244, 255), 190),
+                        (int(x + dx), int(y - n.r - 4)),
+                        (int(x + dx), int(y - n.r + 3)), 2)
+
+    def draw_bind_boss_feedback(self, surf, b, ox, oy):
+        """BIND 命中 Boss 时，A 用 toast 表示“不转化”；这里补 Boss 身上的抗性视觉。"""
+        fx = getattr(b, "fx", None)
+        card = getattr(fx, "last_cast_card", None)
+        if getattr(card, "key", None) != "BIND":
+            return
+        if getattr(b, "toast_t", 0.0) <= 0.0:
+            return
+        if "Boss 不转化" not in (getattr(b, "toast_msg", "") or ""):
+            return
+        ms = getattr(fx, "last_cast_ms", None)
+        if ms is None:
+            return
+        age = (pygame.time.get_ticks() - int(ms)) / 1000.0
+        if age < 0.0 or age > 2.0:
+            return
+        boss = next((n for n in b.graph.nodes
+                     if n.alive and n.data.get("boss")), None)
+        if boss is None:
+            return
+        x, y = boss.x + ox, boss.y + oy
+        r = max(10, int(boss.r + 12))
+        rect = pygame.Rect(int(x - r), int(y - r), r * 2, r * 2)
+        for start in (0.35, 2.20, 4.05):
+            pygame.draw.arc(surf, with_alpha(MAGENTA, 220), rect,
+                            start, start + 1.05, 3)
+        blit_text(surf, "BIND RESIST", (x, y - boss.r - 38),
+                  13, MAGENTA, anchor="midbottom", mono=True, shadow=1)
+        blit_text(surf, "CHAIN BREAK", (x, y - boss.r - 22),
+                  9, AMBER, anchor="midbottom", mono=True, shadow=1)
 
     # ------------------------------------------------------------ 形状
 

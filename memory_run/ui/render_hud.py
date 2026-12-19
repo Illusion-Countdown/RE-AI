@@ -166,7 +166,10 @@ class HudMixin:
         self.mini_grid(screen, pygame.Rect(x + 19, y + 45, w - 39, 189),
                        b.deck.grid)
         free = max(1, b.deck.grid.free_count())
-        T.txt(screen, f"WORK {int(b.work_used)}/{free}", (x + 19, y + 253), 13,
+        work_label = f"WORK {int(b.work_used)}/{free}"
+        if b.recharge_t > 0:
+            work_label += " ×4"
+        T.txt(screen, work_label, (x + 19, y + 253), 13,
               T.UI_CYAN, mono=True)
         # 工作内存恢复速率：0.25/s（回充时 1.00/s），让新数值变化一眼可见。
         scale = 4.0 if b.recharge_t > 0 else 1.0
@@ -292,7 +295,10 @@ class HudMixin:
         pygame.draw.rect(screen, d["color"], (rect.x, rect.y, rect.w, 5))
         T.txt_px(screen, "> CARD_DETAIL", (rect.x + 23, rect.y + 19), 13,
               T.UI_AMBER_L, mono=True)
-        T.txt_px(screen, "WORK %d · ×%d" % (d["work"], d.get("uses", 2)),
+        T.txt_px(screen, "%s · WORK %d · ×%d" % (
+                     RARITY_CN[min(len(RARITY_CN) - 1,
+                                   max(0, int(d.get("rarity", 0))))],
+                     d["work"], d.get("uses", 2)),
                  (rect.right - 23, rect.y + 16),
               13, T.UI_AMBER, mono=True, anchor="topright")
         T.txt(screen, d["cn"] + ("++" if card.up else ""),

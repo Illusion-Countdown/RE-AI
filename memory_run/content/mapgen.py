@@ -27,6 +27,7 @@ from memory_run.content.map_schema import (
     save_map,
     validate_map,
 )
+from memory_run.content import content_pools
 
 SRC_DIR = MAP_DIR / "_src"
 SKELETON_FILE = SRC_DIR / "layer_runtime.skeleton.json"
@@ -145,9 +146,27 @@ def check_constraints(skeleton, rules, types):
     return True
 
 
-def build(skeleton, rules, types, seed):
-    """把类型写进骨架，产出可过 validate_map 的地图。"""
+def _content_assignments(skeleton, types, seed):
+    """按固定内容 RNG 给事件/奖励槽分配具体内容；内容缺失时返回空表回退占位。"""
+    slots = []
+    for commit in skeleton["commits"]:
+        if commit.get("role") != "slot":
+            continue
+        name = types.get(commit["id"])
+        if name in content_pools.CONTENT_TYPES:
+            slots.append({"id": commit["id"], "type": name,
+                          "segment": commit.get("segment")})
+    try:
+        rng = random.Random("%s:content:%d" % (RNG_PREFIX, int(seed)))
+        return content_pools.draw_layer_slots(slots, rng)
+    except (content_pools.ContentError, OSError, ValueError, KeyError):
+        return {}
+
+
+def build(skeleton, rules, types, seed, assignments=None):
+    """把类型与具体内容写进骨架，产出可过 validate_map 的地图。"""
     payload = rules.get("payload") or {}
+    assignments = assignments or {}
     commits = []
     for commit in skeleton["commits"]:
         item = {
@@ -160,7 +179,11 @@ def build(skeleton, rules, types, seed):
             name = types[commit["id"]]
             item["type"] = name
             item.update(copy.deepcopy(payload.get(name) or {}))
-            if name != "battle":
+            assigned = assignments.get(commit["id"])
+            if assigned:
+                item.update(copy.deepcopy(assigned))
+                item.pop("status", None)
+            elif name != "battle":
                 item["status"] = PLACEHOLDER
         elif role == "start":
             item["type"] = "start"
@@ -168,6 +191,8 @@ def build(skeleton, rules, types, seed):
             item["type"] = role
             item["boss"] = commit.get("boss")
             item["buff_pool"] = commit.get("buff_pool") or "runtime"
+            if role == "guardian" and rules.get("exit_event"):
+                item["event"] = rules["exit_event"]
         else:
             raise MapError("未知 role: %r（%s）" % (role, commit["id"]))
         commits.append(item)
@@ -199,7 +224,8 @@ def generate(seed, skeleton=None, rules=None, attempts=ATTEMPTS):
         types = sample_types(skeleton, rules, rng)
         if not check_constraints(skeleton, rules, types):
             continue
-        data = build(skeleton, rules, types, seed)
+        assignments = _content_assignments(skeleton, types, seed)
+        data = build(skeleton, rules, types, seed, assignments)
         errors = validate_map(data)
         if errors:
             raise MapError("生成结果不合法: %s" % "；".join(errors))

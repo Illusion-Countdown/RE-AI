@@ -7,6 +7,7 @@ Battle 只发事实，不 import UI；这里把事实翻译成原来的 FX 调�
 from memory_run import events
 from memory_run.battle.constants import NODE_COLOR, ws
 from memory_run.const import *
+from memory_run.ui import refstorm_ui
 import math
 import pygame
 
@@ -66,6 +67,7 @@ class BattleFx:
             (events.BATTLE_CYCLER_LINK, self._cycler_link),
             (events.BATTLE_BOSS_EXPOSED, self._boss_exposed),
             (events.BATTLE_BOSS_RING, self._boss_ring),
+            (events.BATTLE_BOSS_PHASE, self._boss_phase),
             (events.BATTLE_AUDIT, self._audit),
             (events.BATTLE_BAD_ACCESS, self._bad_access),
             (events.BATTLE_PLAYER_HURT, self._player_hurt),
@@ -306,6 +308,13 @@ class BattleFx:
         self.fx.add_parts(dst.x, dst.y, CYAN, 6, 120, 0.35, 1.8)
         self.fx.add_flash(0.025, CYAN, 12)
         self.fx.add_shake(1.8, 8)
+        if (getattr(e.src, "data", {}).get("ref_anchor")
+                and dst.data.get("boss") == "refstorm"):
+            self.fx.add_text(e.src.x, e.src.y - e.src.r - 14,
+                             "引用锚切断", refstorm_ui.ANCHOR_COLOR,
+                             12, 0.9)
+            self.fx.add_ring(e.src.x, e.src.y, e.src.r, e.src.r + 28,
+                             refstorm_ui.ANCHOR_COLOR, 0.35, 2)
 
     def _edge_barrier(self, p):
         dst = p["dst"]
@@ -445,6 +454,9 @@ class BattleFx:
         if n.data.get("boss"):
             self.fx.add_flash(0.28, WHITE, 3)
             self.fx.add_shake(16, 2.5)
+        if n.data.get("boss") == "refstorm":
+            self.fx.add_text(n.x, n.y - n.r - 24, "REFSTORM PURGED",
+                             refstorm_ui.BOSS_COLOR, 16, 1.3)
 
     def _alias_pool_killed(self, p):
         self.fx.add_flash(0.35, MAGENTA, 3)
@@ -557,6 +569,12 @@ class BattleFx:
 
     def _boss_exposed(self, p):
         n = p["node"]
+        if n.data.get("boss") == "refstorm":
+            self.fx.add_flash(0.22, refstorm_ui.EXPOSED_COLOR, 4)
+            self.fx.add_shake(12, 3.5)
+            self.fx.add_ring(n.x, n.y, 20, 220,
+                             refstorm_ui.EXPOSED_COLOR, 0.7, 5)
+            return
         self.fx.add_flash(0.22, MAGENTA, 4)
         self.fx.add_shake(12, 3.5)
         self.fx.add_ring(n.x, n.y, 20, 220, MAGENTA, 0.7, 5)
@@ -564,7 +582,22 @@ class BattleFx:
 
     def _boss_ring(self, p):
         n = p["node"]
+        if n.data.get("boss") == "refstorm":
+            self.fx.add_ring(n.x, n.y, 20, 150,
+                             refstorm_ui.STORM_COLOR, 0.55, 4)
+            return
         self.fx.add_ring(n.x, n.y, 20, 120, MAGENTA, 0.5, 4)
+
+    def _boss_phase(self, p):
+        n = p["node"]
+        if n.data.get("boss") != "refstorm":
+            return
+        self.fx.add_flash(0.20, refstorm_ui.BOSS_PHASE2_COLOR, 4)
+        self.fx.add_shake(10, 3.0)
+        self.fx.add_ring(n.x, n.y, 20, 210,
+                         refstorm_ui.BOSS_PHASE2_COLOR, 0.65, 5)
+        self.fx.add_text(n.x, n.y - 70, "二阶段 · 溢出加剧",
+                         refstorm_ui.BOSS_PHASE2_COLOR, 22, 1.6)
 
     def _audit(self, p):
         n = p["node"]

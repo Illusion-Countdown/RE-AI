@@ -27,6 +27,7 @@ from memory_run.ui.deckui import DeckEditor
 from memory_run.ui.entry import draw_entry, format_seed, layer_for_seed
 from memory_run.ui.level_editor_scene import LevelEditorScene
 from memory_run.ui.map_scene import MapScene
+from memory_run.ui import title_scene
 from memory_run.ui.render import BattleRenderer
 from memory_run.ui.screens import (
     draw_title, draw_help, draw_pause, draw_end, button, draw_title_bg,
@@ -574,8 +575,26 @@ class App:
         return None
 
     def ev_title(self, ev):
-        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
-            self.quit()
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                self.quit()
+                return
+            if ev.key in (pygame.K_LEFT, pygame.K_a):
+                self.girl_id = "claude"
+                audio.play("ui")
+                return
+            if ev.key in (pygame.K_RIGHT, pygame.K_d):
+                self.girl_id = "deepseek"
+                audio.play("ui")
+                return
+            if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.open_entry()
+                audio.play("gcstart")
+                return
+            if ev.key in (pygame.K_h, pygame.K_TAB):
+                title_scene.activate("hints", self.t)
+                audio.play("ui")
+                return
             return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
             k = self._hit(ev.pos)
@@ -587,7 +606,7 @@ class App:
                 self.notice_t = 2.0
                 return
             audio.play("ui")
-            if k == "formal":
+            if k in ("formal", "gate"):
                 self.open_entry()
                 audio.play("gcstart")
             elif k == "custom":
@@ -597,8 +616,10 @@ class App:
                 self.state = "help"
             elif k == "quit":
                 self.quit()
+            elif k in ("lamp", "book", "boat", "whale", "hints"):
+                title_scene.activate(k, self.t)
             elif k and k.startswith("girl_"):
-                self.girl_id = k[5:]
+                self.girl_id = "claude" if "claude" in k else "deepseek"
 
     def ev_entry(self, ev):
         if ev.type == pygame.KEYDOWN:

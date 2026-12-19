@@ -1195,6 +1195,7 @@ class App:
         if self.map_scene is None or self.map_scene.map is not self.map_state:
             self.map_scene = MapScene(
                 self.map_state, enter_fn=self.map_enter_node,
+                merge_fn=self.map_merge, revert_fn=self.map_revert,
                 leave_fn=lambda: setattr(self, "state", "title"))
         self.map_scene.draw(screen, self.t, 1 / 60)
         self.ui = {}
@@ -1207,6 +1208,7 @@ class App:
         if self.map_scene is None or self.map_scene.map is not self.map_state:
             self.map_scene = MapScene(
                 self.map_state, enter_fn=self.map_enter_node,
+                merge_fn=self.map_merge, revert_fn=self.map_revert,
                 leave_fn=lambda: setattr(self, "state", "title"))
         self.map_scene.handle(ev)
 

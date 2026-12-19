@@ -9,6 +9,8 @@
 | [COLLABORATION.md](COLLABORATION.md) | 父子 Issue、队友互提需求、事件契约、@lead 边界、通知规则 |
 | [EVENT_NAMING.md](EVENT_NAMING.md) | 事件命名规则、公共注册表、Review 清单 |
 | [BATTLE_EVENTS.md](BATTLE_EVENTS.md) | 现有战斗事件 payload 契约、监听方与测试要求 |
+| [EVENT_EFFECTS.md](EVENT_EFFECTS.md) | 运行层事件/奖励效果白名单（含卡牌升级、插件授予/扩槽）、原子结算与内容规则 |
+| [RUNTIME_EVENT_STORIES.md](RUNTIME_EVENT_STORIES.md) | 运行层偶遇事件 16 篇人物交互/独立决策重写文案与 4 个奖励（单一文案文件） |
 | [CONTENT.md](CONTENT.md) | 当前 16 张手牌（基础 11 + 特殊 5）、14 种敌人、自定义关卡、经济与测试清单 |
 | [ENEMIES.md](ENEMIES.md) | v0.6 新增敌人的内容层接入、编辑器字段与 GATE 双锁配置 |
 | [design/FINAL_BOSS_P1_MARK.md](design/FINAL_BOSS_P1_MARK.md) | 最终 Boss P1 Mark 内容配置、四标记/游标占位与债务回声规则（数值暂定） |
@@ -18,7 +20,7 @@
 | [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md) | 新功能一页式需求模板、A/B/C/D 拆单、验收写法 |
 | [LABELS.md](LABELS.md) | Issue / PR 类型标签与五级优先级规则 |
 | [DESIGN.md](DESIGN.md) | 原始设计稿与实现修订记录 |
-| [PLUGIN_SYSTEM.md](PLUGIN_SYSTEM.md) | 插件系统设计（#120/#175）：4 名额、复制、触发、效果与套装合成 |
+| [PLUGIN_SYSTEM.md](PLUGIN_SYSTEM.md) | 插件系统设计（#120）：占用、获取、触发、效果与套装合成 |
 | [worldbuilding/RE-AI_设定总稿.docx](worldbuilding/RE-AI_设定总稿.docx) | 计算机世界五层、AI 娘自机、现有玩法的世界观解释 |
 | [design/FINAL_BOSS_P2_SWEEP.md](design/FINAL_BOSS_P2_SWEEP.md) | 最终 Boss P2 Sweep 遭遇、六技能占位表、标记挂载、Buff 与阶段过渡 |
 | [design/FINAL_BOSS_P3_COMPACT.md](design/FINAL_BOSS_P3_COMPACT.md) | 最终 Boss P3 Compact 遭遇、30% 锁定/回血、四标记受击与回收、十技能占位参数及调优表（数值暂定） |
@@ -30,6 +32,7 @@
 - 改协作/Issue/通知规则 → `COLLABORATION.md`
 - 新增/修改跨层事件名 → `EVENT_NAMING.md`
 - 新增/修改战斗事件 payload → `BATTLE_EVENTS.md`
+- 新增/修改运行层事件、奖励或效果 → `EVENT_EFFECTS.md` / `RUNTIME_EVENT_STORIES.md` / `CONTENT.md`
 - 加卡/敌人/自定义关卡 → `CONTENT.md`
 - 提新玩法 → `FEATURE_REQUESTS.md`
 - 改标签/优先级 → `LABELS.md`

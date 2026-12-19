@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "pool": "runtime_plugin",
+  "plugins": [
+    {
+      "id": "PLG_STATIC_INLINE", "name": "静态内联", "en": "STATIC INLINE", "rarity": 2, "price": 9,
+      "desc": "WRITE 伤害 +50%；卡牌伤害 −50%。",
+      "triggers": [{"type": "passive", "effects": [{"type": "stat", "stat": "write_damage", "op": "mul", "value": 1.5}, {"type": "stat", "stat": "card_damage", "op": "mul", "value": 0.5}]}]
+    },
+    {
+      "id": "PLG_MEM_DEFRAG", "name": "内存整理", "en": "MEMORY DEFRAG", "rarity": 2, "price": 9,
+      "desc": "战斗内点击插件图标：修复 2 个坏死格；下一张使用的卡牌 Work 消耗 +1。每场 1 次。",
+      "triggers": [{"type": "active", "scene": "battle", "uses": {"max": 1, "per": "battle"}, "effects": [{"type": "repair_dead", "count": 2}, {"type": "buff", "stat": "card_work_cost", "op": "add", "value": 1, "stack_max": 1, "consume_on": "BATTLE_CARD_CAST"}]}]
+    },
+    {
+      "id": "PLG_CRON_WRITE", "name": "时基调度", "en": "CRON JOB", "rarity": 2, "price": 9,
+      "desc": "战斗中每 12 秒获得 1 层「下一次 WRITE 伤害 +8」，最多 2 层。",
+      "triggers": [{"type": "time", "every_s": 12, "effects": [{"type": "buff", "stat": "write_damage", "op": "add", "value": 8, "stack_max": 2, "consume_on": "BATTLE_WRITE_HIT"}]}]
+    },
+    {
+      "id": "PLG_COPY", "name": "复制", "en": "COPY", "rarity": 2, "price": 12,
+      "desc": "复制前一张插件完整能力（含代价）；放在第一位或没有前一张时不生效。",
+      "copy": "previous"
+    },
+    {
+      "id": "PLG_OPTIMIZER", "name": "编译器优化", "en": "OPTIMIZER", "rarity": 2, "price": 9,
+      "desc": "所有卡牌 Work 消耗 −2（最低 0）；每张卡每场使用次数 −1（最低 1）。",
+      "triggers": [{"type": "passive", "effects": [{"type": "stat", "stat": "card_work_cost", "op": "add", "value": -2}, {"type": "stat", "stat": "card_uses", "op": "add", "value": -1}]}]
+    },
+    {
+      "id": "PLG_OFFLINE_SYNC", "name": "离线同步", "en": "OFFLINE SYNC", "rarity": 1, "price": 7,
+      "desc": "战斗胜利结算后回复 4 生命；每场限 1 次。",
+      "triggers": [{"type": "out_of_battle", "on": "RUN_ROOM_CLEARED", "uses": {"max": 1, "per": "battle"}, "effects": [{"type": "heal", "amount": 4}]}]
+    },
+    {
+      "id": "PLG_RECEIPT", "name": "事件回执", "en": "RECEIPT", "rarity": 1, "price": 7,
+      "desc": "事件结算完成且本次消耗过生命时回复 2 生命；每层最多 2 次。",
+      "triggers": [{"type": "event", "on": "MAP_EVENT_FINISHED", "when": {"cost_hp": {"gt": 0}}, "uses": {"max": 2, "per": "layer"}, "effects": [{"type": "heal", "amount": 2}]}]
+    }
+  ],
+  "sets": []
+}

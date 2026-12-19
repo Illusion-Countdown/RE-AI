@@ -39,6 +39,10 @@ class RunState:
         self.step = 0
         self.modules = []
         self.rules = []
+        # 插件系统 v0.2 运行时接口（#175）：有序已装 ID 与可变名额上限。
+        # 事件/奖励只负责 grant_plugin / plugin_capacity，触发效果由 #175 运行时消费。
+        self.plugins = []
+        self.plugin_capacity = 4
         self.bosses_cleared = 0
         self.rooms_cleared = 0
         self.perfects = 0

@@ -23,7 +23,7 @@ _RUN_FIELDS = (
     "tutorial", "seed", "girl_id", "max_hp", "hp", "speed", "work_regen",
     "refs", "shards", "score", "step", "bosses_cleared", "rooms_cleared",
     "perfects", "grid_bonus", "rd_choice", "ended", "victory",
-    "tutorial_done",
+    "tutorial_done", "plugin_capacity", "plugins",
 )
 
 

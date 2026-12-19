@@ -5,6 +5,7 @@ from . import deepseek_art
 from . import claude_art
 from . import final_boss_art
 from . import final_boss_fx
+from . import refstorm_ui
 from memory_run.ui import theme as T
 from memory_run.content.card_defs import (
     SWEEP_RADIUS, LOSSY_RADIUS, CORRODE_RADIUS, world_px,
@@ -58,6 +59,8 @@ class WorldMixin:
         self.draw_bind_boss_feedback(surf, b, ox, oy)
         # OVERDUE 挂在目标身上：倒计时环和目标狂暴都在节点之上。
         self.draw_overdue_targets(surf, b, ox, oy, self.t)
+        # REFSTORM 的引用锚/外溢预警/暴露窗口也压在节点之上。
+        refstorm_ui.draw_world(surf, b, ox, oy, self.t)
         # SPLITTER 分裂残骸：灰色展示树，不进入 graph
         debris = list(getattr(b, "split_debris", []))
         for i, d in enumerate(debris):
@@ -71,6 +74,7 @@ class WorldMixin:
                                                  60 + (i % 4) * 32), pts, 1)
         # 子弹；时停期间弹道被 A 冻结，补上青色的冻结指示。
         frozen = float(getattr(b, "timestop_t", 0.0) or 0.0) > 0.0
+        refstorm_boss = refstorm_ui.boss_of(b)
         for p in b.projectiles:
             x, y = p.x + ox, p.y + oy
             if not frozen:
@@ -89,6 +93,9 @@ class WorldMixin:
                 pygame.draw.line(surf, with_alpha((205, 244, 255), 190),
                                  (int(x), int(y) + int(p.r) + 8),
                                  (int(x), int(y) + int(p.r) + 15), 2)
+            if refstorm_boss is not None:
+                refstorm_ui.draw_bullet_overlay(
+                    surf, b, p, x, y, self.t, boss=refstorm_boss)
         # 特效
         b.fx.draw_world(surf, (ox, oy))
         draw_rings(surf, b.fx, (ox, oy))
@@ -216,6 +223,11 @@ class WorldMixin:
                 and bool(e.dst.data.get("bind_active")))
         if bind:
             col = GREEN
+        ref_layer = (e.kind == STRONG and getattr(e, "dst", None) is not None
+                     and e.dst.data.get("boss") == "refstorm"
+                     and e.src is not b.player_node)
+        if ref_layer:
+            col = refstorm_ui.LINK_COLOR
         weak = e.kind == WEAK
         if weak:
             # 弱引用：稀疏短虚线 + 更暗的色
@@ -586,11 +598,17 @@ class WorldMixin:
 
     def draw_node(self, surf, b, n, ox, oy, hover=False):
         x, y = n.x + ox, n.y + oy
+        if n.kind == "REF_ANCHOR":
+            refstorm_ui.draw_anchor(surf, b, n, x, y, hover, self.t)
+            return
         if final_boss_art.draw_node(surf, b, n, x, y, hover, self.t):
             self._draw_special_node_overlays(surf, b, n, x, y)
             return
         enemy_fx = getattr(b.fx, "enemy_fx", None)
         col = NODE_COLOR.get(n.kind, DIM)
+        if n.kind == "REFSTORM":
+            col = (refstorm_ui.BOSS_PHASE2_COLOR
+                   if n.data.get("ref_phase2") else refstorm_ui.BOSS_COLOR)
         if n.hijacked if hasattr(n, "hijacked") else False:
             col = GREEN
         if n.data.get("bind_active"):
@@ -647,6 +665,8 @@ class WorldMixin:
             self.shape_gate(surf, n, x, y, col, hover, b)
         elif n.kind == "LOH":
             self.shape_loh(surf, n, x, y, col, hover, b)
+        elif n.kind == "REFSTORM":
+            refstorm_ui.draw_boss(surf, b, n, x, y, hover, self.t)
         else:
             pygame.draw.circle(surf, dim(col, 0.3), (int(x), int(y)), n.r)
             pygame.draw.circle(surf, col, (int(x), int(y)), n.r, 2)

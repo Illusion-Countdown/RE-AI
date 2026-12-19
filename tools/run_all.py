@@ -24,6 +24,7 @@ TESTS = [
     "enemy_batch01_test.py",
     "application_enemies_test.py",
     "refstorm_test.py",
+    "refstorm_ui_test.py",
     "final_boss_interface_test.py",
     "final_boss_art_test.py",
     "final_boss_feedback_test.py",

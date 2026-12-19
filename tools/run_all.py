@@ -16,6 +16,7 @@ TESTS = [
     "card_expansion_test.py",
     "card_content_test.py",
     "card_ui_test.py",
+    "work_hud_test.py",
     "enemy_v06_test.py",
     "enemy_art_v06_test.py",
     "enemy_fx_test.py",

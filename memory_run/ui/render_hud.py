@@ -12,6 +12,28 @@ from memory_run.content import TUTORIAL_COUNT, RUN_ROOMS
 from memory_run.ui import card_art
 
 
+def used_work_cells(work_used, cells):
+    """把工作内存占用换算成格子数；只要还有未恢复的点就至少占 1 格。"""
+    cells = max(1, int(cells))
+    try:
+        used = math.ceil(max(0.0, float(work_used)) - 1e-9)
+    except (TypeError, ValueError):
+        used = 0
+    return max(0, min(cells, int(used)))
+
+
+def draw_work_cells(dst, x, y, w, h, work_used, cells, gap=2):
+    """1 点 = 1 格：已用/恢复中的工作内存用琥珀色，剩余可用格用青色。"""
+    cells = max(1, int(cells))
+    used = used_work_cells(work_used, cells)
+    cw = max(1.0, (w - gap * (cells - 1)) / float(cells))
+    for i in range(cells):
+        bx = int(round(x + i * (cw + gap)))
+        col = T.UI_AMBER if i < used else T.UI_CYAN
+        pygame.draw.rect(dst, col, (bx, int(y), max(1, int(round(cw))), int(h)))
+    return used
+
+
 def _wrap_t(s, size, maxw):
     """按 T.txt 的实际像素宽度换行（theme.txt 内部会放大字号）。"""
     lines, cur = [], ""
@@ -92,7 +114,12 @@ class HudMixin:
         for i, (label, frac, val, col, segs) in enumerate(rows):
             y = 9 + i * 39
             T.txt_px(screen, label, (2083, y + 2), 13, T.UI_AMBER_L, mono=True)
-            T.seg_bar(screen, 2170, y, 224, frac, col, segs=segs, h=13)
+            if label == "WORK":
+                # 顶栏同样按 1 点 = 1 格，与左侧 MEMORY_GRID 的 WORK 一致。
+                draw_work_cells(screen, 2170, y, 224, 13, b.work_used,
+                                max(1, int(round(free))), gap=1)
+            else:
+                T.seg_bar(screen, 2170, y, 224, frac, col, segs=segs, h=13)
             T.txt(screen, val, (2515, y), 13, T.UI_WHITE, mono=True,
                   anchor="topright")
         T.txt_px(screen, "REF", (2083, 128), 13, T.UI_AMBER_L, mono=True)
@@ -146,8 +173,10 @@ class HudMixin:
         rate = scale / max(0.01, b.work_regen)
         T.txt(screen, f"+{rate:.2f}/s", (x + w - 19, y + 253), 11,
               T.UI_CYAN, mono=True, anchor="topright")
-        T.seg_bar(screen, x + 19, y + 279, w - 39, 1 - b.work_used / free,
-                  T.UI_CYAN, segs=10, h=9)
+        # 工作内存按点显示：已用/恢复中的点用琥珀色，剩余可用点用青色。
+        # 不按比例切 10 段，避免 5/20 看起来只亮 2.5 段。
+        draw_work_cells(screen, x + 19, y + 279, w - 39, 9,
+                        b.work_used, max(1, int(round(free))))
         T.txt(screen, f"PILE {len(b.pile)}   RECYCLE {b.returned}   "
                       f"USED {len(b.used)}", (x + 19, y + 304), 13,
               T.UI_AMBER_M, mono=True)
